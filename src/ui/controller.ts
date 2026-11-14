@@ -155,17 +155,34 @@ export async function runAskFlow(
 		};
 	}
 	return withWaitingIndicator(ctx, params.questions.length, (onTabChange) =>
-		ctx.ui.custom<AskResult>((...args) =>
-			createAskFlowController(args, {
-				...params,
-				config,
-				configNotice: notice?.text,
-				cwd: ctx.cwd,
-				ctx,
-				flowOptions: { ...flowOptions, onTabChange },
-			})
+		ctx.ui.custom<AskResult>(
+			(...args) =>
+				createAskFlowController(args, {
+					...params,
+					config,
+					configNotice: notice?.text,
+					cwd: ctx.cwd,
+					ctx,
+					flowOptions: { ...flowOptions, onTabChange },
+				}),
+			blockedOptions(params)
 		)
 	);
+}
+
+type CustomOptions = Parameters<ExtensionContext["ui"]["custom"]>[1];
+
+/**
+ * Asks pi to report itself blocked on a question (OSC 7501) while the form waits, so terminals such as Herdr show
+ * that it needs the user. pi before 1.5 neither types nor reads `blocked`, hence the cast.
+ */
+function blockedOptions(params: AskParams): CustomOptions {
+	const [first] = params.questions;
+	const message =
+		params.questions.length === 1 && first
+			? first.prompt
+			: `${params.questions.length} questions`;
+	return { blocked: { kind: "question", message } } as CustomOptions;
 }
 
 function createAskFlowController(

@@ -23,6 +23,7 @@ type IndicatorEvent =
 function setup(mode: "tui" | "rpc") {
 	const events: IndicatorEvent[] = [];
 	const dialogs: Array<(answer: string | undefined) => void> = [];
+	const customOptions: unknown[] = [];
 	let input: (key: string) => void = () => {
 		throw new Error("Ask did not open");
 	};
@@ -36,7 +37,8 @@ function setup(mode: "tui" | "rpc") {
 		setWorkingVisible() {
 			// Working visibility does not affect the waiting indicator.
 		},
-		custom(factory: (...args: any[]) => any) {
+		custom(factory: (...args: any[]) => any, options?: unknown) {
+			customOptions.push(options);
 			return new Promise((resolve) => {
 				const component = factory(
 					{
@@ -80,6 +82,7 @@ function setup(mode: "tui" | "rpc") {
 	return {
 		events,
 		dialogs,
+		customOptions,
 		abort,
 		ctx,
 		get input() {
@@ -189,6 +192,18 @@ for (const mode of ["tui", "rpc"] as const) {
 		});
 	}
 }
+
+// Pi reports a blocked custom component to the terminal (OSC 7501) only when asked, so Herdr can show it waiting.
+test("tui asks pi to report blocked on a question while the form waits", async () => {
+	const flow = setup("tui");
+	const pending = flow.start();
+	await waitForOpen(flow);
+	assert.deepEqual(flow.customOptions, [
+		{ blocked: { kind: "question", message: "2 questions" } },
+	]);
+	flow.input("\u001b");
+	await pending;
+});
 
 test("recovered TUI flow clears indicators if opening its screen throws", async () => {
 	const flow = setup("tui");
