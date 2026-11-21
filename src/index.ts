@@ -5,6 +5,7 @@ import {
 } from "./answer-commands.ts";
 import { registerAskSettingsCommand } from "./ask-settings-command.ts";
 import { registerAskTool } from "./ask-tool.ts";
+import { installBlockedStatusGateFromContext } from "./blocked-status-gate.ts";
 import { resetAskConfigStore } from "./config/store.ts";
 import {
 	hasActiveConfigMessage,
@@ -34,6 +35,9 @@ export default async function askExtension(pi: ExtensionAPI) {
 			};
 		}
 		return {};
+	});
+	pi.on("session_start", (_event, ctx) => {
+		installBlockedStatusGateFromContext(ctx);
 	});
 	const remoteAsk = createRemoteAskRuntime(pi.events);
 	const shutdown = new AbortController();

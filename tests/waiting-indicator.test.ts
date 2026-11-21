@@ -1,6 +1,7 @@
 import assert from "node:assert/strict";
 import test from "node:test";
 import { registerAskTool } from "../src/ask-tool.ts";
+import { installBlockedStatusGate } from "../src/blocked-status-gate.ts";
 import type { AskParams } from "../src/types.ts";
 import { runAskFlow } from "../src/ui/controller.ts";
 
@@ -203,6 +204,26 @@ test("tui asks pi to report blocked on a question while the form waits", async (
 	]);
 	flow.input("\u001b");
 	await pending;
+});
+
+// pi reports every extension dialog blocked; the gate lets only the open ask form through, so Herdr's "needs you" means ask_user.
+test("tui lets blocked reports reach the terminal only while the form waits", async () => {
+	const written: string[] = [];
+	const terminal = {
+		setProgramStatus(status: { state: string }) {
+			written.push(status.state);
+		},
+	};
+	installBlockedStatusGate(terminal);
+	const flow = setup("tui");
+	const pending = flow.start();
+	await waitForOpen(flow);
+	terminal.setProgramStatus({ state: "blocked" });
+	flow.input("\u001b");
+	await pending;
+	terminal.setProgramStatus({ state: "idle" });
+	terminal.setProgramStatus({ state: "blocked" });
+	assert.deepEqual(written, ["blocked", "idle"]);
 });
 
 test("recovered TUI flow clears indicators if opening its screen throws", async () => {

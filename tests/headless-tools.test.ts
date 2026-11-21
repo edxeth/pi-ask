@@ -24,7 +24,7 @@ for (const mode of ["print", "json", "rpc", "tui"]) {
   ]) {
     active.splice(0, active.length, ...initial);
     for (const handler of handlers.get("session_start")) {
-      handler({ reason: "new" }, { mode, hasUI: mode === "rpc" || mode === "tui" });
+      handler({ reason: "new" }, { mode, hasUI: mode === "rpc" || mode === "tui", ui: { setWidget() {} } });
     }
     results.push({ mode, initial, active: [...active] });
   }

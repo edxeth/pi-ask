@@ -9,6 +9,7 @@ import {
 	type Editor,
 	type TuiMouseEvent,
 } from "@earendil-works/pi-tui";
+import { openAskGate } from "../blocked-status-gate.ts";
 import type { AskConfig } from "../config/schema.ts";
 import { getAskConfigStore } from "../config/store.ts";
 import {
@@ -154,20 +155,28 @@ export async function runAskFlow(
 			cancelReason: "ui_unavailable",
 		};
 	}
-	return withWaitingIndicator(ctx, params.questions.length, (onTabChange) =>
-		ctx.ui.custom<AskResult>(
-			(...args) =>
-				createAskFlowController(args, {
-					...params,
-					config,
-					configNotice: notice?.text,
-					cwd: ctx.cwd,
-					ctx,
-					flowOptions: { ...flowOptions, onTabChange },
-				}),
-			blockedOptions(params)
-		)
-	);
+	const closeAskGate = openAskGate();
+	try {
+		return await withWaitingIndicator(
+			ctx,
+			params.questions.length,
+			(onTabChange) =>
+				ctx.ui.custom<AskResult>(
+					(...args) =>
+						createAskFlowController(args, {
+							...params,
+							config,
+							configNotice: notice?.text,
+							cwd: ctx.cwd,
+							ctx,
+							flowOptions: { ...flowOptions, onTabChange },
+						}),
+					blockedOptions(params)
+				)
+		);
+	} finally {
+		closeAskGate();
+	}
 }
 
 type CustomOptions = Parameters<ExtensionContext["ui"]["custom"]>[1];
