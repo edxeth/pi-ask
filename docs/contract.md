@@ -1,6 +1,6 @@
 # Ask tool contract
 
-`ask_user` is a pi-native clarification tool for cases where implementation depends on user preference or missing requirements.
+`ask_user` collects user decisions, missing requirements and approvals. The first guideline directs the agent to ask about scope, behavior and design preferences, and to honor requested questions and workflow checkpoints. Several valid implementations alone do not warrant a question. The agent chooses internal names, architecture and implementation unless the user reserves those decisions.
 
 This document defines the stable external behavior. It does not explain internal helper-by-helper implementation.
 

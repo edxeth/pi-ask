@@ -58,7 +58,7 @@ function registeredText(mode: string | undefined) {
 }
 
 const compactGuideline =
-	"Use `ask_user` before preference-sensitive decisions (scope, tone, UX, naming, architecture, docs, implementation direction), or when several valid directions exist; ask 1-3 concise questions instead of choosing one path yourself.";
+	"Use `ask_user` for decisions the user owns (scope, behavior, design preferences), missing information only they can supply, and questions or approvals they or the workflow require. Ask 1-3 concise questions. Choose internal names, architecture and implementation yourself unless the user reserves those decisions.";
 const contextGuideline =
 	"Put each question and its options only in the `ask_user` form, and mark your recommended option there. Put everything that explains only in `context`, not in message text. Never restate a question or list its options in `context` or message text, even when a skill or prompt gives a text format for questions. The user does not see your thinking, tool output, or files.";
 const followUpGuideline =
@@ -100,7 +100,7 @@ test("registered tool uses the concise text and label-only schema", () => {
 	);
 	assert.equal(
 		tool.promptSnippet,
-		"Clarify ambiguous or preference-sensitive decisions with a short interactive interview before proceeding"
+		"Collect user decisions, missing requirements and approvals in a short form"
 	);
 	const option =
 		tool.parameters.properties.questions.items.properties.options.items;
@@ -134,6 +134,9 @@ test("registered tool uses the concise text and label-only schema", () => {
 test("tool description bounds a specific decision without expanding the ask", () => {
 	const description = compact.tools[0].description;
 	assert.ok(description.includes("ask that question only"));
+	assert.ok(
+		!description.includes("choosing between multiple valid directions")
+	);
 	assert.ok(
 		description.includes(
 			"do not add other requirements or confirmation questions"
@@ -238,7 +241,7 @@ test("rule inventory has a single observed home for each rule", () => {
 	// Inventory from the rule allocation in spec #1.
 	// The config home is its trigger text.
 	const rules: [string, string, string][] = [
-		["G1", "guideline.1", "before preference-sensitive decisions"],
+		["G1", "guideline.1", "decisions the user owns"],
 		["G2", "guideline.1", "1-3 concise questions"],
 		["G3", "parameters.questions[].prompt", "one decision at a time"],
 		["G4", "parameters.questions[].id", "stable question identifier"],

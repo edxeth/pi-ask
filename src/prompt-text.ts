@@ -4,12 +4,12 @@ import { Type } from "typebox";
 import { AskOptionSchema, AskParamsSchema } from "./schema.ts";
 
 export const ASK_TOOL_PROMPT_SNIPPET =
-	"Clarify ambiguous or preference-sensitive decisions with a short interactive interview before proceeding";
+	"Collect user decisions, missing requirements and approvals in a short form";
 
 export const ASK_TOOL_DESCRIPTION =
-	"Interactive clarification tool for cases where the next step depends on user preferences, missing requirements, or choosing between multiple valid directions. Ask only for the decisions needed now, collect normalized answers, and continue using those answers explicitly instead of guessing. When the user requests a specific decision, ask that question only; do not add other requirements or confirmation questions. The user reads `context` in the chat, then this form, which shows only the prompts, option labels and descriptions and disappears after Submit.";
+	"Interactive clarification tool for decisions that need user input. Ask only for the decisions needed now, collect normalized answers, and continue using those answers explicitly instead of guessing. When the user requests a specific decision, ask that question only; do not add other requirements or confirmation questions. The user reads `context` in the chat, then this form, which shows only the prompts, option labels and descriptions and disappears after Submit.";
 export const ASK_TOOL_PROMPT_GUIDELINES = [
-	"Use `ask_user` before preference-sensitive decisions (scope, tone, UX, naming, architecture, docs, implementation direction), or when several valid directions exist; ask 1-3 concise questions instead of choosing one path yourself.",
+	"Use `ask_user` for decisions the user owns (scope, behavior, design preferences), missing information only they can supply, and questions or approvals they or the workflow require. Ask 1-3 concise questions. Choose internal names, architecture and implementation yourself unless the user reserves those decisions.",
 	"Put each question and its options only in the `ask_user` form, and mark your recommended option there. Put everything that explains only in `context`, not in message text. Never restate a question or list its options in `context` or message text, even when a skill or prompt gives a text format for questions. The user does not see your thinking, tool output, or files.",
 	"If a submitted answer or note asks a question or asks for an explanation, answer it in `context` when you ask again, or in message text when you do not. If the user asks only for an explanation, or asks you not to use the form, do not call `ask_user`. If a choice is still needed, use another structured `ask_user` call, not plain-text choices in chat. When prior answers narrow the branch, bundle the next 2-3 related unresolved decisions into one follow-up when possible; ask one at a time only when the next question materially depends on the previous answer.",
 ] as const;
