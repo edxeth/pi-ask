@@ -1,4 +1,5 @@
 import {
+	isLegacyFlatKeymaps,
 	normalizeConfiguredKeymaps,
 	normalizeKeyId,
 } from "../constants/keymaps.ts";
@@ -56,7 +57,12 @@ export function migrateAskConfig(raw: unknown): AskConfigMigrationResult {
 		typeof replay === "string" && !normalizeKeyId(replay).ok
 			? "Invalid replay shortcut. Using the default replay shortcut for this session. Edit the config and restart pi or run /reload."
 			: undefined;
-	const keymapsResult = normalizeConfiguredKeymaps(currentFile.keymaps);
+	// The v3-to-v4 step keeps only the actions a flat file set; the rest are defaults.
+	const keymapsResult = normalizeConfiguredKeymaps(currentFile.keymaps, {
+		fillUnsetActions: isLegacyFlatKeymaps(
+			(raw as { keymaps?: unknown }).keymaps
+		),
+	});
 	if (!keymapsResult.ok) {
 		return {
 			config: {

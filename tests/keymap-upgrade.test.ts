@@ -18,6 +18,8 @@ const MINIMIZE_NOTICE = /global\.minimize.*Alt\+\?/;
 const PREVIEW_LEFT_NOTICE = /main\.previewLeft.*</;
 const DEFAULT_KEYMAPS_FALLBACK = /Using default ask keymaps/;
 const PREVIEW_RIGHT_NOTICE = /main\.previewRight.*>/;
+const SETTINGS_NOTICE = /global\.settings.*\?/;
+const TYPE_NOTICE = /main\.changeQuestionType.*T/;
 
 type PartialKeymaps = {
 	[C in keyof AskConfigKeymaps]: Partial<AskConfigKeymaps[C]>;
@@ -163,4 +165,88 @@ test("the pan hint shows only the bound key when previewLeft stays unbound", () 
 	const { config } = migrateAskConfig(v5File(keymaps));
 	const hints = getFooterHints(config, "default", { pan: true, scroll: false });
 	assert.ok(hints.some((hint) => hint.text === "> pan"));
+});
+
+// F6 round 2: a legacy flat file (v1-v3) keeps its bindings; actions it never set get only free defaults.
+test("legacy flat keymaps keep optionNote on < and confirm on ctrl+k, leaving previewLeft unbound", async () => {
+	const dir = await mkdtemp(join(tmpdir(), "pi-ask-flat-upgrade-"));
+	const path = join(dir, "pi-ask.json");
+	const content = JSON.stringify({
+		schemaVersion: 3,
+		keymaps: { optionNote: "<", confirm: "ctrl+k" },
+	});
+	await writeFile(path, content);
+	try {
+		const { config, notice } = await new AskConfigStore(path).ensureLoaded();
+		assert.equal(await readFile(path, "utf-8"), content);
+		assert.deepEqual(config.keymaps.main.optionNote, ["<"]);
+		assert.deepEqual(config.keymaps.main.confirm, ["ctrl+k"]);
+		assert.deepEqual(config.keymaps.editor.submit, ["ctrl+k"]);
+		assert.deepEqual(config.keymaps.noteEditor.save, ["ctrl+k"]);
+		assert.deepEqual(config.keymaps.main.previewLeft, []);
+		assert.deepEqual(config.keymaps.main.previewRight, [">"]);
+		assert.deepEqual(config.keymaps.global.minimize, ["alt+?"]);
+		assert.match(notice?.text ?? "", PREVIEW_LEFT_NOTICE);
+		assert.doesNotMatch(notice?.text ?? "", DEFAULT_KEYMAPS_FALLBACK);
+	} finally {
+		await rm(dir, { force: true, recursive: true });
+	}
+});
+
+// F6 round 2: an old flat dismiss on alt+? stays; minimize, which the file never set, stays unbound.
+test("legacy flat dismiss on alt+? keeps its key and leaves minimize unbound", () => {
+	const result = migrateAskConfig({
+		schemaVersion: 3,
+		keymaps: { dismiss: "alt+?", confirm: "ctrl+k" },
+	});
+	assert.deepEqual(result.config.keymaps.global.dismiss, ["alt+?"]);
+	assert.deepEqual(result.config.keymaps.main.confirm, ["ctrl+k"]);
+	assert.deepEqual(result.config.keymaps.global.minimize, []);
+	assert.match(result.notice ?? "", MINIMIZE_NOTICE);
+	assert.doesNotMatch(result.notice ?? "", DEFAULT_KEYMAPS_FALLBACK);
+});
+
+// F6 round 2: schema v1 flat files take the same path through every migration step.
+test("schema v1 flat questionNote on > keeps its key and leaves previewRight unbound", () => {
+	const result = migrateAskConfig({
+		schemaVersion: 1,
+		keymaps: { questionNote: ">" },
+	});
+	assert.deepEqual(result.config.keymaps.main.questionNote, [">"]);
+	assert.deepEqual(result.config.keymaps.main.previewRight, []);
+	assert.deepEqual(result.config.keymaps.main.previewLeft, ["<"]);
+	assert.match(result.notice ?? "", PREVIEW_RIGHT_NOTICE);
+});
+
+// F6 round 2: every action a flat file did not set is a default, so global.settings yields to a flat cancel on ?.
+test("legacy flat cancel on ? keeps its key and leaves global.settings unbound", () => {
+	const result = migrateAskConfig({
+		schemaVersion: 3,
+		keymaps: { cancel: "?", confirm: "ctrl+k" },
+	});
+	assert.deepEqual(result.config.keymaps.main.cancel, ["?"]);
+	assert.deepEqual(result.config.keymaps.editor.close, ["?"]);
+	assert.deepEqual(result.config.keymaps.main.confirm, ["ctrl+k"]);
+	assert.deepEqual(result.config.keymaps.global.settings, []);
+	assert.deepEqual(result.config.keymaps.settingsModal.close, [
+		"esc",
+		"ctrl+c",
+		"?",
+	]);
+	assert.match(result.notice ?? "", SETTINGS_NOTICE);
+	assert.doesNotMatch(result.notice ?? "", DEFAULT_KEYMAPS_FALLBACK);
+});
+
+// F6 round 2: changeQuestionType came with schema v5; a v4 file that uses t keeps it.
+test("schema v4 keymaps keep a user's toggle on t and leave changeQuestionType unbound", () => {
+	const keymaps = keymapsBeforeNewActions();
+	keymaps.main.changeQuestionType = undefined;
+	keymaps.main.toggle = ["t"];
+
+	const result = migrateAskConfig({ schemaVersion: 4, keymaps });
+
+	assert.deepEqual(result.config.keymaps.main.toggle, ["t"]);
+	assert.deepEqual(result.config.keymaps.main.changeQuestionType, []);
+	assert.match(result.notice ?? "", TYPE_NOTICE);
+	assert.doesNotMatch(result.notice ?? "", DEFAULT_KEYMAPS_FALLBACK);
 });

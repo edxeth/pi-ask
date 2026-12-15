@@ -42,30 +42,10 @@ const ASK_CONFIG_MIGRATIONS: AskConfigMigration[] = [
 				...((config.behaviour as Record<string, unknown> | undefined) ?? {}),
 				presentSingleAsMulti: false,
 			},
-			keymaps: addV5Keymaps(config.keymaps),
 			schemaVersion: 5,
 		}),
 	},
 ];
-
-function addV5Keymaps(keymaps: unknown): unknown {
-	if (!(keymaps && typeof keymaps === "object" && "main" in keymaps)) {
-		return keymaps;
-	}
-	const current = keymaps as Record<string, unknown>;
-	const main = current.main;
-	if (!(main && typeof main === "object")) {
-		return keymaps;
-	}
-	return {
-		...current,
-		main: {
-			...(main as Record<string, unknown>),
-			changeQuestionType: (main as Record<string, unknown>)
-				.changeQuestionType ?? ["t"],
-		},
-	};
-}
 
 export class AskConfigVersionMigrationError extends Error {
 	readonly reason: "invalid_or_unsupported" | "migration_failed";

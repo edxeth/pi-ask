@@ -477,15 +477,24 @@ export type NormalizedKeymapsResult =
 	| { ok: true; keymaps: AskConfigKeymaps; notices: string[] }
 	| { ok: false; error: string };
 
+export interface NormalizeKeymapsOptions {
+	/** Every action the keymaps leave out is a default, as in a legacy flat file. */
+	fillUnsetActions?: boolean;
+}
+
 /**
- * Validates configured keymaps. An action added after the user's config was
- * written gets each default key that no binding active at the same time uses;
- * a default key left out is named in `notices` and the action may stay unbound.
+ * Validates configured keymaps. An action the user's config did not set (one
+ * added after the file's version, or any action of a legacy flat file) gets
+ * each default key that no binding active at the same time uses; a default
+ * key left out is named in `notices` and the action may stay unbound.
  */
 export function normalizeConfiguredKeymaps(
-	keymaps: unknown
+	keymaps: unknown,
+	options: NormalizeKeymapsOptions = {}
 ): NormalizedKeymapsResult {
-	const candidate = normalizeLegacyFlatKeymaps(keymaps) ?? keymaps;
+	const flat = normalizeLegacyFlatKeymaps(keymaps);
+	const fillUnset = options.fillUnsetActions === true || flat !== undefined;
+	const candidate = flat ?? keymaps;
 	if (!candidate) {
 		return {
 			ok: true,
@@ -497,27 +506,11 @@ export function normalizeConfiguredKeymaps(
 		return { ok: false, error: "Keymaps must be an object." };
 	}
 
-	const normalized = {} as AskConfigKeymaps;
-	const pending: { action: string; context: AskKeymapContext }[] = [];
-	for (const context of Object.keys(
-		DEFAULT_ASK_KEYMAPS
-	) as AskKeymapContext[]) {
-		const rawContext = (candidate as Record<string, unknown>)[context];
-		if (!(rawContext && typeof rawContext === "object")) {
-			return { ok: false, error: `Missing keymap context ${context}.` };
-		}
-		const contextResult = normalizeContextKeymaps(
-			context,
-			rawContext as Record<string, unknown>
-		);
-		if (!contextResult.ok) {
-			return contextResult;
-		}
-		normalized[context] = contextResult.keymaps as never;
-		pending.push(
-			...contextResult.unbound.map((action) => ({ action, context }))
-		);
+	const contexts = normalizeKeymapContexts(candidate, fillUnset);
+	if (!contexts.ok) {
+		return contexts;
 	}
+	const { normalized, pending } = contexts;
 
 	const conflict = findKeymapConflict(normalized);
 	if (conflict) {
@@ -528,6 +521,44 @@ export function normalizeConfiguredKeymaps(
 		bindFreeDefaultKeys(normalized, context, action)
 	);
 	return { ok: true, keymaps: normalized, notices };
+}
+
+interface PendingKeymapAction {
+	action: string;
+	context: AskKeymapContext;
+}
+
+function normalizeKeymapContexts(
+	candidate: object,
+	fillUnset: boolean
+):
+	| { ok: true; normalized: AskConfigKeymaps; pending: PendingKeymapAction[] }
+	| { ok: false; error: string } {
+	const normalized = {} as AskConfigKeymaps;
+	const pending: PendingKeymapAction[] = [];
+	for (const context of Object.keys(
+		DEFAULT_ASK_KEYMAPS
+	) as AskKeymapContext[]) {
+		const rawContext =
+			(candidate as Record<string, unknown>)[context] ??
+			(fillUnset ? {} : undefined);
+		if (!(rawContext && typeof rawContext === "object")) {
+			return { ok: false, error: `Missing keymap context ${context}.` };
+		}
+		const contextResult = normalizeContextKeymaps(
+			context,
+			rawContext as Record<string, unknown>,
+			fillUnset
+		);
+		if (!contextResult.ok) {
+			return contextResult;
+		}
+		normalized[context] = contextResult.keymaps as never;
+		pending.push(
+			...contextResult.unbound.map((action) => ({ action, context }))
+		);
+	}
+	return { ok: true, normalized, pending };
 }
 
 /** Configured keymaps for the config file: an unbound added action is left out, so a later load can bind its default. */
@@ -553,7 +584,8 @@ export function toConfiguredKeymapsFile(
 
 function normalizeContextKeymaps(
 	context: AskKeymapContext,
-	rawContext: Record<string, unknown>
+	rawContext: Record<string, unknown>,
+	fillUnset: boolean
 ):
 	| { ok: true; keymaps: Record<string, string[]>; unbound: string[] }
 	| { ok: false; error: string } {
@@ -565,11 +597,10 @@ function normalizeContextKeymaps(
 	const unbound: string[] = [];
 	for (const action of Object.keys(defaults)) {
 		const rawValue = rawContext[action];
-		if (
-			isOptionalKeymapAction(context, action) &&
-			(rawValue === undefined ||
-				(Array.isArray(rawValue) && rawValue.length === 0))
-		) {
+		const unset =
+			rawValue === undefined ||
+			(Array.isArray(rawValue) && rawValue.length === 0);
+		if (unset && (fillUnset || isOptionalKeymapAction(context, action))) {
 			normalized[action] = [];
 			unbound.push(action);
 			continue;
@@ -601,6 +632,7 @@ function isOptionalKeymapAction(
 ): boolean {
 	if (context === "main") {
 		return [
+			"changeQuestionType",
 			"pageUp",
 			"pageDown",
 			"previewUp",
@@ -809,7 +841,7 @@ function bindFreeDefaultKeys(
 		const owner = findKeyOwner(keymaps, { action, context }, key);
 		if (owner) {
 			notices.push(
-				`New keymap ${id} did not get its default key ${formatKeybindingLabel(key)}, because ${owner} already uses it.`
+				`Keymap ${id} did not get its default key ${formatKeybindingLabel(key)}, because ${owner} already uses it.`
 			);
 			continue;
 		}
@@ -832,49 +864,45 @@ function flattenBindings(
 	);
 }
 
+/** Legacy flat keymaps (config versions 1 to 3): no `main` or `global` context. */
+export function isLegacyFlatKeymaps(keymaps: unknown): boolean {
+	return (
+		!!keymaps &&
+		typeof keymaps === "object" &&
+		!("main" in keymaps || "global" in keymaps)
+	);
+}
+
+/**
+ * Maps legacy flat keymaps to contexts. Only the actions the flat file set are
+ * present; the rest stay unset, so normalization gives them only free defaults.
+ */
 export function normalizeLegacyFlatKeymaps(
 	keymaps: unknown
-): AskConfigKeymaps | undefined {
-	if (!(keymaps && typeof keymaps === "object")) {
-		return;
-	}
-	if ("main" in keymaps || "global" in keymaps) {
+): Record<AskKeymapContext, Record<string, string[]>> | undefined {
+	if (!isLegacyFlatKeymaps(keymaps)) {
 		return;
 	}
 	const raw = keymaps as Record<string, unknown>;
-	const defaults = cloneKeymaps(DEFAULT_ASK_KEYMAPS);
+	const pick = (entries: Record<string, unknown>) =>
+		Object.fromEntries(
+			Object.entries(entries)
+				.filter(([, value]) => typeof value === "string")
+				.map(([action, value]) => [action, [value as string]])
+		);
 	return {
-		...defaults,
-		global: {
-			...defaults.global,
-			dismiss: coerceLegacyBinding(raw.dismiss, defaults.global.dismiss),
-		},
-		main: {
-			...defaults.main,
-			confirm: coerceLegacyBinding(raw.confirm, defaults.main.confirm),
-			cancel: coerceLegacyBinding(raw.cancel, defaults.main.cancel),
-			toggle: coerceLegacyBinding(raw.toggle, defaults.main.toggle),
-			optionNote: coerceLegacyBinding(raw.optionNote, defaults.main.optionNote),
-			questionNote: coerceLegacyBinding(
-				raw.questionNote,
-				defaults.main.questionNote
-			),
-		},
-		editor: {
-			...defaults.editor,
-			submit: coerceLegacyBinding(raw.confirm, defaults.editor.submit),
-			close: coerceLegacyBinding(raw.cancel, defaults.editor.close),
-		},
-		noteEditor: {
-			...defaults.noteEditor,
-			save: coerceLegacyBinding(raw.confirm, defaults.noteEditor.save),
-			close: coerceLegacyBinding(raw.cancel, defaults.noteEditor.close),
-		},
+		global: pick({ dismiss: raw.dismiss }),
+		main: pick({
+			confirm: raw.confirm,
+			cancel: raw.cancel,
+			toggle: raw.toggle,
+			optionNote: raw.optionNote,
+			questionNote: raw.questionNote,
+		}),
+		editor: pick({ submit: raw.confirm, close: raw.cancel }),
+		noteEditor: pick({ save: raw.confirm, close: raw.cancel }),
+		settingsModal: {},
 	};
-}
-
-function coerceLegacyBinding(value: unknown, fallback: string[]): string[] {
-	return typeof value === "string" ? [value] : fallback;
 }
 
 export function normalizeKeyId(
