@@ -3,6 +3,7 @@ import {
 	DEFAULT_ASK_KEYMAPS,
 	normalizeConfiguredKeymaps,
 	normalizeKeyId,
+	toConfiguredKeymapsFile,
 } from "../constants/keymaps.ts";
 import type {
 	AskConfig,
@@ -106,7 +107,7 @@ export function toAskConfigFileV5(config: AskConfig): AskConfigFileV5 {
 			presentSingleAsMulti: normalized.behaviour.presentSingleAsMulti,
 			showFooterHints: normalized.behaviour.showFooterHints,
 		},
-		keymaps: cloneKeymaps(normalized.keymaps),
+		keymaps: toConfiguredKeymapsFile(normalized.keymaps),
 		notifications: {
 			channels: normalized.notifications.channels,
 			enabled: normalized.notifications.enabled,

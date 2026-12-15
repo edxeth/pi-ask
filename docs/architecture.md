@@ -35,6 +35,7 @@ The codebase is split so the implementation reads through file boundaries and na
 - `src/state/transitions.ts` — navigation, selection, notes, input, submit, cancel
 - `src/state/result.ts` — convert UI state to `AskResult`
 - `src/state/view.ts` — view-mode helpers
+- `src/state/form-layout.ts` — pure layout rules of the scrolling form: height budget, frame rules, pinned prompt and hints, scroll window, arrow edge scrolling, scrollbar thumb and count, minimized-bar layout
 - `src/state.ts` — state barrel used by UI and tests
 
 ### Config
@@ -44,6 +45,7 @@ The codebase is split so the implementation reads through file boundaries and na
 - `src/config/migrate.ts` — persisted-file validation boundary, including schema migration and context-aware keymap normalization/fallback
 - `src/config/migrations/` — ordered schema-version migration framework for persisted config shape changes
 - `src/config/store.ts` — non-destructive current/legacy config discovery, load, save, notice, and runtime subscription store
+- `src/constants/keymaps.ts` — default keymaps, key matching (equivalent encodings included), keymap normalization, conflict validation across contexts active at the same time, and free-key defaults for actions added after a config version
 
 ### UI
 
@@ -51,6 +53,7 @@ The codebase is split so the implementation reads through file boundaries and na
 - `src/ui/input.ts` — raw input to commands using resolved context-aware config-backed keymaps
 - `src/ui/dismiss-guard.ts` — pure helpers for dirty-flow exit confirmation behavior
 - `src/ui/render.ts` and `src/ui/render-*.ts` — screen rendering, including config-backed footer/keymap hints
+- `src/ui/render-minimized.ts` — the one-row minimized bar, laid out by `src/state/form-layout.ts`
 - `src/ui/settings-list.ts` / `src/ui/show-settings.ts` — lightweight ask settings list rendering and launcher
 - `src/ui/constants.ts` and `src/ui/render-types.ts` — rendering constants/contracts
 

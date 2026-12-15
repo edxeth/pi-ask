@@ -385,14 +385,10 @@ export function getFooterHints(
 	);
 	const previewHints: FooterHint[] = [];
 	if (preview.scroll) {
-		previewHints.push({
-			text: `${main.previewUp.label} ${main.previewDown.label} scroll`,
-		});
+		previewHints.push(...pairHint(main.previewUp, main.previewDown, "scroll"));
 	}
 	if (preview.pan) {
-		previewHints.push({
-			text: `${main.previewLeft.label} ${main.previewRight.label} pan`,
-		});
+		previewHints.push(...pairHint(main.previewLeft, main.previewRight, "pan"));
 	}
 	const move = { text: `${moveLabel} move` };
 	const tab = { text: questionHint };
@@ -453,6 +449,16 @@ export function getFooterHints(
 	return hintsByContext[context];
 }
 
+/** A hint for a key pair; an unbound action (an upgrade can leave one) adds no label. */
+function pairHint(
+	first: AskKeyBinding,
+	second: AskKeyBinding,
+	action: string
+): FooterHint[] {
+	const labels = [first.label, second.label].filter(Boolean);
+	return labels.length > 0 ? [{ text: `${labels.join(" ")} ${action}` }] : [];
+}
+
 export function renderFooterKeymaps(
 	config: AskConfig,
 	context: FooterKeymapContext
@@ -467,18 +473,32 @@ export function renderSettingsFooterKeymaps(config: AskConfig): string {
 	return `${bindings.toggle.label} to change · ${bindings.close.label} to close`;
 }
 
+export type NormalizedKeymapsResult =
+	| { ok: true; keymaps: AskConfigKeymaps; notices: string[] }
+	| { ok: false; error: string };
+
+/**
+ * Validates configured keymaps. An action added after the user's config was
+ * written gets each default key that no binding active at the same time uses;
+ * a default key left out is named in `notices` and the action may stay unbound.
+ */
 export function normalizeConfiguredKeymaps(
 	keymaps: unknown
-): { ok: true; keymaps: AskConfigKeymaps } | { ok: false; error: string } {
+): NormalizedKeymapsResult {
 	const candidate = normalizeLegacyFlatKeymaps(keymaps) ?? keymaps;
 	if (!candidate) {
-		return { ok: true, keymaps: cloneKeymaps(DEFAULT_ASK_KEYMAPS) };
+		return {
+			ok: true,
+			keymaps: cloneKeymaps(DEFAULT_ASK_KEYMAPS),
+			notices: [],
+		};
 	}
 	if (!(candidate && typeof candidate === "object")) {
 		return { ok: false, error: "Keymaps must be an object." };
 	}
 
 	const normalized = {} as AskConfigKeymaps;
+	const pending: { action: string; context: AskKeymapContext }[] = [];
 	for (const context of Object.keys(
 		DEFAULT_ASK_KEYMAPS
 	) as AskKeymapContext[]) {
@@ -494,31 +514,64 @@ export function normalizeConfiguredKeymaps(
 			return contextResult;
 		}
 		normalized[context] = contextResult.keymaps as never;
+		pending.push(
+			...contextResult.unbound.map((action) => ({ action, context }))
+		);
 	}
 
-	const globalDuplicates = validateCrossContextConflicts(normalized);
-	if (globalDuplicates) {
-		return { ok: false, error: globalDuplicates };
+	const conflict = findKeymapConflict(normalized);
+	if (conflict) {
+		return { ok: false, error: conflict };
 	}
 
-	return { ok: true, keymaps: normalized };
+	const notices = pending.flatMap(({ context, action }) =>
+		bindFreeDefaultKeys(normalized, context, action)
+	);
+	return { ok: true, keymaps: normalized, notices };
+}
+
+/** Configured keymaps for the config file: an unbound added action is left out, so a later load can bind its default. */
+export function toConfiguredKeymapsFile(
+	keymaps: AskConfigKeymaps
+): Record<AskKeymapContext, Record<string, string[]>> {
+	const contexts = Object.entries(cloneKeymaps(keymaps)) as [
+		AskKeymapContext,
+		Record<string, string[]>,
+	][];
+	return Object.fromEntries(
+		contexts.map(([context, actions]) => [
+			context,
+			Object.fromEntries(
+				Object.entries(actions).filter(
+					([action, keys]) =>
+						keys.length > 0 || !isOptionalKeymapAction(context, action)
+				)
+			),
+		])
+	) as Record<AskKeymapContext, Record<string, string[]>>;
 }
 
 function normalizeContextKeymaps(
 	context: AskKeymapContext,
 	rawContext: Record<string, unknown>
 ):
-	| { ok: true; keymaps: Record<string, string[]> }
+	| { ok: true; keymaps: Record<string, string[]>; unbound: string[] }
 	| { ok: false; error: string } {
 	const defaults = DEFAULT_ASK_KEYMAPS[context] as Record<
 		string,
 		readonly string[]
 	>;
 	const normalized: Record<string, string[]> = {};
+	const unbound: string[] = [];
 	for (const action of Object.keys(defaults)) {
 		const rawValue = rawContext[action];
-		if (rawValue === undefined && isOptionalKeymapAction(context, action)) {
-			normalized[action] = [...defaults[action]];
+		if (
+			isOptionalKeymapAction(context, action) &&
+			(rawValue === undefined ||
+				(Array.isArray(rawValue) && rawValue.length === 0))
+		) {
+			normalized[action] = [];
+			unbound.push(action);
 			continue;
 		}
 		if (rawValue === undefined) {
@@ -534,13 +587,14 @@ function normalizeContextKeymaps(
 		normalized[action] = parsed.keys;
 	}
 
-	const duplicateError = validateContextBindings(context, normalized);
-	return duplicateError
-		? { ok: false, error: duplicateError }
-		: { ok: true, keymaps: normalized };
+	const reservedError = validateReservedBindings(context, normalized);
+	return reservedError
+		? { ok: false, error: reservedError }
+		: { ok: true, keymaps: normalized, unbound };
 }
 
-// Actions added after a config file version default when the file lacks them.
+// Actions added after a config file version. Absent or empty, they get each
+// default key that is still free.
 function isOptionalKeymapAction(
 	context: AskKeymapContext,
 	action: string
@@ -584,55 +638,161 @@ function normalizeBindingList(
 	return { ok: true, keys };
 }
 
-function validateContextBindings(
+function validateReservedBindings(
 	context: AskKeymapContext,
 	bindings: Record<string, readonly string[]>
 ): string | undefined {
-	const seen = new Map<string, string>();
 	for (const { action, key } of flattenBindings(bindings)) {
 		if (RESERVED_BINDINGS.has(key)) {
 			return `Reserved keymap for ${context}.${action}: ${formatKeybindingLabel(key)}.`;
 		}
-		const existing = seen.get(key);
-		if (existing) {
-			return `Duplicate keymap ${formatKeybindingLabel(key)} for ${context}.${existing} and ${context}.${action}.`;
-		}
-		seen.set(key, action);
 	}
 	return;
 }
 
-function validateCrossContextConflicts(
-	keymaps: AskConfigKeymaps
-): string | undefined {
-	const globalSeen = new Map(
-		flattenBindings(keymaps.global).flatMap(({ action, key }) =>
-			getKeyVariants(key).map((variant) => [variant, `global.${action}`])
-		)
-	);
-	for (const { context, action, key } of flattenNonGlobalBindings(keymaps)) {
-		const existing = getKeyVariants(key)
-			.map((variant) => globalSeen.get(variant))
-			.find(Boolean);
-		if (existing) {
-			return `Duplicate global keymap ${formatKeybindingLabel(key)} for ${existing} and ${context}.${action}.`;
-		}
+/** One id per key press: a shifted symbol is the same key as Shift plus its US-layout base key. */
+function getCanonicalKeyId(key: string): string {
+	const parts = key.split("+");
+	const base = parts.at(-1) ?? "";
+	const unshifted = SHIFTED_SYMBOL_BASE[base];
+	if (!unshifted) {
+		return key;
 	}
-	return;
+	const modifiers = parts.slice(0, -1);
+	return [
+		...MODIFIER_ORDER.filter(
+			(modifier) => modifier === "shift" || modifiers.includes(modifier)
+		),
+		unshifted,
+	].join("+");
 }
 
-function flattenNonGlobalBindings(keymaps: AskConfigKeymaps): Array<{
-	action: string;
+interface KeymapScope {
+	/** Only these actions run in the set; all when absent. */
+	actions?: readonly string[];
 	context: AskKeymapContext;
+}
+
+// Contexts whose bindings are read for the same key press. Global keys run
+// before the main flow and both editors; in the settings overlay only its own
+// keys and the minimize key run.
+const SIMULTANEOUS_SCOPES: readonly (readonly KeymapScope[])[] = [
+	[{ context: "global" }, { context: "main" }],
+	[{ context: "global" }, { context: "editor" }],
+	[{ context: "global" }, { context: "noteEditor" }],
+	[{ context: "global", actions: ["minimize"] }, { context: "settingsModal" }],
+];
+
+interface BindingRef {
+	context: AskKeymapContext;
+	id: string;
 	key: string;
-}> {
-	return (Object.keys(keymaps) as AskKeymapContext[])
-		.filter((context) => context !== "global" && context !== "settingsModal")
-		.flatMap((context) =>
-			flattenBindings(
-				keymaps[context] as Record<string, readonly string[]>
-			).map((binding) => ({ ...binding, context }))
+}
+
+function bindingsInScopes(
+	keymaps: AskConfigKeymaps,
+	scopes: readonly KeymapScope[]
+): BindingRef[] {
+	return scopes.flatMap(({ context, actions }) =>
+		flattenBindings(keymaps[context] as Record<string, readonly string[]>)
+			.filter(({ action }) => !actions || actions.includes(action))
+			.map(({ action, key }) => ({ context, id: `${context}.${action}`, key }))
+	);
+}
+
+function isInScopes(
+	scopes: readonly KeymapScope[],
+	context: AskKeymapContext,
+	action: string
+): boolean {
+	return scopes.some(
+		(scope) =>
+			scope.context === context &&
+			(!scope.actions || scope.actions.includes(action))
+	);
+}
+
+/** Two actions that run for the same key press share no key, in any of its encodings. */
+function findKeymapConflict(keymaps: AskConfigKeymaps): string | undefined {
+	for (const scopes of SIMULTANEOUS_SCOPES) {
+		const seen = new Map<string, BindingRef>();
+		for (const binding of bindingsInScopes(keymaps, scopes)) {
+			const canonical = getCanonicalKeyId(binding.key);
+			const first = seen.get(canonical);
+			if (!first) {
+				seen.set(canonical, binding);
+				continue;
+			}
+			if (first.id !== binding.id) {
+				return formatConflict(first, binding);
+			}
+		}
+	}
+	return;
+}
+
+function formatConflict(first: BindingRef, second: BindingRef): string {
+	const scope = first.context === second.context ? "" : "global ";
+	const label =
+		first.key === second.key
+			? formatKeybindingLabel(first.key)
+			: `${formatKeybindingLabel(first.key)} / ${formatKeybindingLabel(second.key)} (one key)`;
+	return `Duplicate ${scope}keymap ${label} for ${first.id} and ${second.id}.`;
+}
+
+/** The action, other than `self`, that runs with `self` and is bound to the same key. */
+function findKeyOwner(
+	keymaps: AskConfigKeymaps,
+	self: { action: string; context: AskKeymapContext },
+	key: string
+): string | undefined {
+	const canonical = getCanonicalKeyId(key);
+	const selfId = `${self.context}.${self.action}`;
+	for (const scopes of SIMULTANEOUS_SCOPES) {
+		if (!isInScopes(scopes, self.context, self.action)) {
+			continue;
+		}
+		const owner = bindingsInScopes(keymaps, scopes).find(
+			(binding) =>
+				binding.id !== selfId && getCanonicalKeyId(binding.key) === canonical
 		);
+		if (owner) {
+			return owner.id;
+		}
+	}
+	return;
+}
+
+/** Binds each free default key of an added action; returns a notice per key left out. */
+function bindFreeDefaultKeys(
+	keymaps: AskConfigKeymaps,
+	context: AskKeymapContext,
+	action: string
+): string[] {
+	const id = `${context}.${action}`;
+	const bound: string[] = [];
+	const notices: string[] = [];
+	const defaults =
+		(DEFAULT_ASK_KEYMAPS[context] as Record<string, readonly string[]>)[
+			action
+		] ?? [];
+	for (const key of defaults) {
+		const owner = findKeyOwner(keymaps, { action, context }, key);
+		if (owner) {
+			notices.push(
+				`New keymap ${id} did not get its default key ${formatKeybindingLabel(key)}, because ${owner} already uses it.`
+			);
+			continue;
+		}
+		bound.push(key);
+	}
+	(keymaps[context] as Record<string, string[]>)[action] = bound;
+	if (bound.length === 0 && notices.length > 0) {
+		notices.push(
+			`${id} has no key; set one in the config and restart pi or run /reload.`
+		);
+	}
+	return notices;
 }
 
 function flattenBindings(
