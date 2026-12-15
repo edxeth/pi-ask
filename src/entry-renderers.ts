@@ -1,5 +1,5 @@
 import type { ExtensionAPI, Theme } from "@earendil-works/pi-coding-agent";
-import { truncateToWidth } from "@earendil-works/pi-tui";
+import { wrapTextWithAnsi } from "@earendil-works/pi-tui";
 import {
 	ASK_PAYLOAD_ENTRY_TYPE,
 	type AskPayloadEntryData,
@@ -8,9 +8,11 @@ import { ASK_PENDING_DISMISSED_ENTRY_TYPE } from "./pending-ask.ts";
 
 function marker(label: string, theme: Theme) {
 	return {
-		render: (width: number) => [
-			truncateToWidth(theme.fg("muted", label), width),
-		],
+		// Shown in full: a long label wraps at the transcript width.
+		render: (width: number) =>
+			wrapTextWithAnsi(label, Math.max(1, width)).map((line) =>
+				theme.fg("muted", line)
+			),
 		invalidate() {
 			// The marker has no cached state to invalidate.
 		},

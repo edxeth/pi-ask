@@ -6,15 +6,7 @@ import {
 	getMarkdownTheme,
 	stripFrontmatter,
 } from "@earendil-works/pi-coding-agent";
-import {
-	Box,
-	Container,
-	Markdown,
-	Spacer,
-	Text,
-	truncateToWidth,
-} from "@earendil-works/pi-tui";
-import { UI_DIMENSIONS } from "./constants/ui.ts";
+import { Box, Container, Markdown, Spacer, Text } from "@earendil-works/pi-tui";
 import { ASK_ELABORATION_INSTRUCTION } from "./prompt-text.ts";
 import { renderResultText } from "./result.ts";
 import {
@@ -318,10 +310,7 @@ export function askToolCallText(params: AskParams, theme: ToolTheme): string {
 	let text = theme.fg("toolTitle", theme.bold("ask_user "));
 	text += theme.fg("muted", `${params.questions?.length ?? 0} question(s)`);
 	if (labels) {
-		text += theme.fg(
-			"dim",
-			` (${truncateToWidth(labels, UI_DIMENSIONS.callLabelTruncateWidth)})`
-		);
+		text += theme.fg("dim", ` (${labels})`);
 	}
 	return text;
 }

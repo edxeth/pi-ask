@@ -5,7 +5,7 @@ import {
 	initTheme,
 	ToolExecutionComponent,
 } from "@earendil-works/pi-coding-agent";
-import { Text } from "@earendil-works/pi-tui";
+import { Text, visibleWidth } from "@earendil-works/pi-tui";
 import { Value } from "typebox/value";
 import { registerAskTool } from "../src/ask-tool.ts";
 import { askToolCallText, askToolResultText } from "../src/ask-tool-helpers.ts";
@@ -37,6 +37,7 @@ const BLANK_CONTEXT_ISSUE = {
 // Strips SGR escape codes, so rendered rows compare as plain text.
 // biome-ignore lint/suspicious/noControlCharactersInRegex: ANSI escapes start with ESC.
 const ANSI_RE = /\x1b\[[0-9;]*m/g;
+const BG_TAG_RE = /<tool\w+Bg>/g;
 const noop = () => {
 	// intentional test callback
 };
@@ -935,6 +936,36 @@ test("a finished call puts its header and result in a box with the result's back
 			"<toolErrorBg>",
 		]
 	);
+});
+
+// DESIGN.md Overview: everything shown in full. The header keeps every question label and wraps at the width.
+test("the ask_user header shows every label in full and wraps within the width", () => {
+	const words = Array.from(
+		{ length: 12 },
+		(_, index) => `Rollbackstrategy${String.fromCharCode(65 + index)}`
+	);
+	const questions = words.map((label, index) => ({
+		label,
+		options: [],
+		prompt: "Q?",
+		id: `q${index}`,
+	}));
+	const { tool } = registerMockTool();
+	for (const state of [pending, succeeded, { ...pending, outputPad: 3 }]) {
+		// The plain theme marks a background with a <token> tag, which takes no columns.
+		const lines = tool
+			.renderCall({ questions }, plainTheme, state)
+			.render(46)
+			.map((line) => line.replace(ANSI_RE, "").replace(BG_TAG_RE, ""));
+		const text = lines.join(" ");
+		for (const word of words) {
+			assert(text.includes(word), `${word} in ${JSON.stringify(state)}`);
+		}
+		for (const line of lines) {
+			assert(visibleWidth(line) <= 46, line);
+		}
+		assert(lines.length > 2, "the header wraps to several lines");
+	}
 });
 
 test("answers reported while the form is open show without a box", () => {
