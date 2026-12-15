@@ -79,6 +79,8 @@ export function migrateAskConfig(raw: unknown): AskConfigMigrationResult {
 			keymaps: keymapsResult.keymaps,
 		},
 		migrated: migratedFile.migrated,
-		notice: shortcutNotice,
+		notice:
+			[...keymapsResult.notices, shortcutNotice].filter(Boolean).join(" ") ||
+			undefined,
 	};
 }
