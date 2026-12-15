@@ -20,6 +20,21 @@ const theme = {
 const emptyEditor = { getText: () => "", render: () => [] } as never;
 const words = (count: number, word: string) =>
 	Array.from({ length: count }, (_, index) => `${word}${index}`).join(" ");
+const BAR_GLYPHS = /[│┃]/g;
+const WHITESPACE = /\s+/;
+/** Distinct tokens: none is a prefix or substring of another (`t1z` is not inside `t10z`). */
+const tokens = (count: number, stem: string) =>
+	Array.from({ length: count }, (_, index) => `${stem}${index}z`);
+/** The exact words of a set of frames, without the scrollbar. */
+const wordSet = (frames: string[][]) =>
+	new Set(
+		frames
+			.flat()
+			.join(" ")
+			.replace(BAR_GLYPHS, " ")
+			.split(WHITESPACE)
+			.filter(Boolean)
+	);
 
 function viewportFor(rows: number): AskViewport {
 	return {
@@ -106,8 +121,10 @@ const type = (component: { handleInput(data: string): void }, text: string) => {
 };
 
 // F1: the form never renders more rows than its budget, and nothing is cut.
-test("a long title stays within the height budget and every title word is reachable", () => {
-	const title = words(90, "t");
+// Rendering completeness over direct scroll offsets; reachability with real
+// arrows is covered in notice-reach.test.ts (layout F18).
+test("a long title stays within the height budget and every title word renders at some scroll offset", () => {
+	const title = tokens(90, "t").join(" ");
 	const state = createInitialState({
 		title,
 		questions: [
@@ -119,33 +136,32 @@ test("a long title stays within the height budget and every title word is reacha
 			},
 		],
 	});
-	const { frames, text } = allFrames(state, 46, 18);
+	const { frames } = allFrames(state, 46, 18);
 	for (const frame of frames) {
 		assert.ok(frame.length <= getFormRowBudget(18), `${frame.length} rows`);
 		assert.ok(frame.some((line) => line.includes("[ – ]")));
 	}
-	for (let index = 0; index < 90; index++) {
-		assert.ok(text.includes(`t${index}`), `t${index} missing`);
+	const seen = wordSet(frames);
+	for (const token of tokens(90, "t")) {
+		assert.ok(seen.has(token), `${token} missing`);
 	}
 });
 
-test("long notices and wrapped tab labels stay within the budget and stay reachable", () => {
-	const label = words(30, "label");
+test("long notices and wrapped tab labels stay within the budget and render at some scroll offset", () => {
+	const label = tokens(30, "label").join(" ");
 	const state = createInitialState({
 		questions: [
 			{ id: "q", label, prompt: "Pick", options: [{ value: "a", label: "A" }] },
 		],
 	});
-	const notice = words(40, "notice");
-	const { frames, text } = allFrames(state, 46, 18, { footerNotice: notice });
+	const notice = tokens(40, "notice").join(" ");
+	const { frames } = allFrames(state, 46, 18, { footerNotice: notice });
 	for (const frame of frames) {
 		assert.ok(frame.length <= getFormRowBudget(18), `${frame.length} rows`);
 	}
-	for (let index = 0; index < 40; index++) {
-		assert.ok(text.includes(`notice${index}`), `notice${index} missing`);
-	}
-	for (let index = 0; index < 30; index++) {
-		assert.ok(text.includes(`label${index}`), `label${index} missing`);
+	const seen = wordSet(frames);
+	for (const token of [...tokens(40, "notice"), ...tokens(30, "label")]) {
+		assert.ok(seen.has(token), `${token} missing`);
 	}
 });
 
@@ -196,15 +212,13 @@ test("forms of fewer than 4 rows never exceed the available rows", () => {
 		],
 	});
 	for (const rows of [1, 2, 3]) {
-		const { frames, text } = allFrames(state, 30, rows);
+		const { frames } = allFrames(state, 30, rows);
 		for (const frame of frames) {
 			assert.ok(frame.length <= rows, `${frame.length} rows of ${rows}`);
 		}
+		const seen = wordSet(frames);
 		for (let index = 0; index < 10; index++) {
-			assert.ok(
-				text.includes(`p${index}`),
-				`p${index} missing at ${rows} rows`
-			);
+			assert.ok(seen.has(`p${index}`), `p${index} missing at ${rows} rows`);
 		}
 	}
 });
