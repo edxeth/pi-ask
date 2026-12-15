@@ -6,6 +6,8 @@ import {
 import { UI_DIMENSIONS, UI_TEXT } from "../constants/ui.ts";
 import { getAnswer } from "../state/selectors.ts";
 import {
+	fitIndent,
+	getEditorTextWidth,
 	getPreviewRightWidth,
 	measurePreviewLeftWidth,
 	mergeColumns,
@@ -207,14 +209,17 @@ function renderStackedPreviewLayout(
 	leftPane.forEach(add);
 	add("");
 	// No border when stacked: the content starts at column 1, like the option rows.
+	// Narrow rows give the margins back to the preview text.
+	const margin = width >= 2 ? " " : "";
+	const rightMargin = width > 8 ? UI_DIMENSIONS.contentRightMargin : 0;
 	const preview = renderStackedPreviewContent(
 		selectedOption,
 		theme,
-		width - 1 - UI_DIMENSIONS.contentRightMargin,
+		width - margin.length - rightMargin,
 		context.previewPanOffset ?? 0
 	);
 	for (const line of preview.lines) {
-		add(line ? ` ${line}` : "");
+		add(line ? `${margin}${line}` : "");
 	}
 	if (preview.pan) {
 		context.onPreviewPan?.(preview.pan);
@@ -261,7 +266,10 @@ function renderOptionDetail(
 	if (!detail) {
 		return;
 	}
-	const indent = options.indent ?? OPTION_SUBTITLE_INDENT;
+	const indent = fitIndent(
+		options.indent ?? OPTION_SUBTITLE_INDENT,
+		context.width
+	);
 	if (detail.withGap && !options.suppressLeadingGap) {
 		lines.push("");
 	}
@@ -306,20 +314,20 @@ function renderEditorWithIndent(args: {
 	placeholder: string;
 }) {
 	const { lines, editor, width, theme, indent, placeholder } = args;
-	const availableWidth =
-		width - visibleWidth(indent) - UI_DIMENSIONS.contentRightMargin;
+	const fitted = fitIndent(indent, width);
+	const room = width - visibleWidth(fitted);
+	// Narrow rows give the right margin back to the text.
+	const availableWidth = Math.max(
+		1,
+		room - (room > 8 ? UI_DIMENSIONS.contentRightMargin : 0)
+	);
 	renderEditorBlock({
 		lines,
 		// Wrap at the text width inside the background bar, or lines get "...".
-		editorLines: editor.render(
-			Math.max(
-				UI_DIMENSIONS.editorMinWidth,
-				availableWidth - UI_DIMENSIONS.editorBarPadding
-			)
-		),
+		editorLines: editor.render(getEditorTextWidth(availableWidth)),
 		width,
 		theme,
-		indent,
+		indent: fitted,
 		availableWidth,
 		placeholder,
 		isEmpty: editor.getText().length === 0,
@@ -377,11 +385,12 @@ function renderOptionSubtitle(
 	const text =
 		theme.fg("warning", UI_TEXT.recommendedMarker) +
 		(description ? theme.fg("muted", ` | ${description}`) : "");
+	const indent = fitIndent(OPTION_SUBTITLE_INDENT, width);
 	for (const line of wrapTextWithAnsi(
 		text,
-		Math.max(1, width - visibleWidth(OPTION_SUBTITLE_INDENT))
+		Math.max(1, width - visibleWidth(indent))
 	)) {
 		// Safety guard only: the line is wrapped to the width above.
-		lines.push(truncateToWidth(`${OPTION_SUBTITLE_INDENT}${line}`, width));
+		lines.push(truncateToWidth(`${indent}${line}`, width));
 	}
 }

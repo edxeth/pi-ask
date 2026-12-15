@@ -7,6 +7,7 @@ import type { AskConfigNotice } from "../src/config/store.ts";
 import { AskSettingsList, SETTINGS } from "../src/ui/settings-list.ts";
 
 const WHITESPACE = /\s+/;
+const SETTING_VALUE = /\[(?:on|off|resetall)\]/g;
 
 const savedConfig: AskConfig = {
 	shortcuts: DEFAULT_ASK_CONFIG.shortcuts,
@@ -467,6 +468,67 @@ test("settings view lists the minimize key with its configured label", () => {
 			"Minimize / restore: Ctrl+G"
 		)
 	);
+});
+
+// Requirement: an empty minimize binding reads as unbound, never as a dangling label.
+test("settings view names an unbound minimize key", () => {
+	const unbound = {
+		...savedConfig,
+		keymaps: {
+			...savedConfig.keymaps,
+			global: { ...savedConfig.keymaps.global, minimize: [] },
+		},
+	};
+	const text = createList({ savedConfig: unbound })
+		.render(72)
+		.map((line) => line.replace(/[│┃]/g, " ").trim())
+		.join(" ")
+		.replace(/\s+/g, " ");
+	assert(text.includes("Minimize / restore: unbound"), text);
+});
+
+// F4: below 26 columns the settings overlay follows the real width: no line is wider, nothing is cut.
+test("settings overlay fits every width of 2 or more without cutting a label", () => {
+	for (const width of [2, 3, 4, 6, 8, 12, 20, 25]) {
+		// A tall terminal shows the whole overlay at once; a short one scrolls it.
+		const whole = createList({ rows: 5000 }).render(width);
+		const short = createList({ rows: 20 });
+		const frames = [whole];
+		for (let press = 0; press < 40; press++) {
+			frames.push(short.render(width));
+			short.handleInput("\x1b[B");
+		}
+		for (const line of frames.flat()) {
+			assert.ok(
+				visibleWidth(line) <= width,
+				`width ${width}: ${JSON.stringify(line)}`
+			);
+			assert.ok(
+				!(line.includes("...") || line.includes("…")),
+				`width ${width}: ${JSON.stringify(line)}`
+			);
+		}
+		// The value sits after the first label row, so values are dropped before matching labels.
+		const compact = whole
+			.join("")
+			.replace(/[\s│┃┌┐└┘─▶]/g, "")
+			.replace(SETTING_VALUE, "");
+		for (const setting of SETTINGS) {
+			assert.ok(
+				compact.includes(setting.label.replace(/\s/g, "")),
+				`width ${width}: ${setting.label}`
+			);
+			assert.ok(
+				compact.includes(setting.description.replace(/\s/g, "")),
+				`width ${width}: ${setting.description}`
+			);
+		}
+		assert.ok(compact.includes("@fasalzein/pi-ask"), `width ${width}: title`);
+		assert.ok(
+			compact.includes("Minimize/restore:Alt+?"),
+			`width ${width}: minimize row`
+		);
+	}
 });
 
 // Phone and short sizes from DESIGN.md as [name, terminal rows, overlay width]:
