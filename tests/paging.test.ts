@@ -275,7 +275,9 @@ test("flow page key scrolls a page, focus lands in the new page, and pi move ali
 		...DEFAULT_ASK_CONFIG,
 		keymaps: {
 			...DEFAULT_ASK_CONFIG.keymaps,
-			main: { ...DEFAULT_ASK_CONFIG.keymaps.main, pageDown: ["ctrl+j"] },
+			// Not ctrl+j: legacy terminals send it as \n, which pi-tui also matches as Enter,
+			// so it conflicts with main.confirm and the config falls back to the defaults.
+			main: { ...DEFAULT_ASK_CONFIG.keymaps.main, pageDown: ["ctrl+n"] },
 		},
 	});
 	const { component, flow } = await openFlow(
@@ -296,7 +298,7 @@ test("flow page key scrolls a page, focus lands in the new page, and pi move ali
 	assert.ok(component.render(80).join("\n").includes("▶ 2. Option 2"));
 	component.handleInput("z");
 	assert.ok(component.render(80).join("\n").includes("▶ 2. Option 2"));
-	component.handleInput("\n");
+	component.handleInput("\x0e");
 	const page = component.render(80);
 	const text = page.join("\n");
 	assert.ok(!text.includes("2. Option 2"));

@@ -667,6 +667,37 @@ function getCanonicalKeyId(key: string): string {
 	].join("+");
 }
 
+// Key pairs that pi-tui's matchesKey fires for the same input: control
+// characters (Ctrl+[ is Esc, Ctrl+I is Tab, Ctrl+M and Ctrl+J are Enter in
+// legacy terminals; Ctrl+J is Shift+Enter under kitty) and the Alt+letter
+// arrow aliases. tests/keymap-conflicts.test.ts derives them from matchesKey.
+const TERMINAL_KEY_ALIASES: readonly (readonly [string, string])[] = [
+	["ctrl+[", "esc"],
+	["ctrl+i", "tab"],
+	["ctrl+m", "enter"],
+	["ctrl+j", "enter"],
+	["ctrl+j", "shift+enter"],
+	["ctrl+alt+m", "alt+enter"],
+	["ctrl+h", "backspace"],
+	["ctrl+alt+h", "alt+backspace"],
+	["ctrl+-", "ctrl+_"],
+	["ctrl+alt+-", "ctrl+alt+_"],
+	["alt+b", "alt+left"],
+	["alt+f", "alt+right"],
+	["alt+n", "alt+down"],
+	["alt+p", "alt+up"],
+];
+
+/** Two normalized keys that dispatch can match for the same key press. */
+function keysOverlap(first: string, second: string): boolean {
+	if (getCanonicalKeyId(first) === getCanonicalKeyId(second)) {
+		return true;
+	}
+	return TERMINAL_KEY_ALIASES.some(
+		([a, b]) => (a === first && b === second) || (a === second && b === first)
+	);
+}
+
 interface KeymapScope {
 	/** Only these actions run in the set; all when absent. */
 	actions?: readonly string[];
@@ -715,16 +746,16 @@ function isInScopes(
 /** Two actions that run for the same key press share no key, in any of its encodings. */
 function findKeymapConflict(keymaps: AskConfigKeymaps): string | undefined {
 	for (const scopes of SIMULTANEOUS_SCOPES) {
-		const seen = new Map<string, BindingRef>();
-		for (const binding of bindingsInScopes(keymaps, scopes)) {
-			const canonical = getCanonicalKeyId(binding.key);
-			const first = seen.get(canonical);
-			if (!first) {
-				seen.set(canonical, binding);
-				continue;
-			}
-			if (first.id !== binding.id) {
-				return formatConflict(first, binding);
+		const bindings = bindingsInScopes(keymaps, scopes);
+		for (const [index, second] of bindings.entries()) {
+			const first = bindings
+				.slice(0, index)
+				.find(
+					(earlier) =>
+						earlier.id !== second.id && keysOverlap(earlier.key, second.key)
+				);
+			if (first) {
+				return formatConflict(first, second);
 			}
 		}
 	}
@@ -746,15 +777,13 @@ function findKeyOwner(
 	self: { action: string; context: AskKeymapContext },
 	key: string
 ): string | undefined {
-	const canonical = getCanonicalKeyId(key);
 	const selfId = `${self.context}.${self.action}`;
 	for (const scopes of SIMULTANEOUS_SCOPES) {
 		if (!isInScopes(scopes, self.context, self.action)) {
 			continue;
 		}
 		const owner = bindingsInScopes(keymaps, scopes).find(
-			(binding) =>
-				binding.id !== selfId && getCanonicalKeyId(binding.key) === canonical
+			(binding) => binding.id !== selfId && keysOverlap(binding.key, key)
 		);
 		if (owner) {
 			return owner.id;
