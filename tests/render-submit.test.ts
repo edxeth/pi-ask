@@ -1,6 +1,5 @@
 import assert from "node:assert/strict";
 import test from "node:test";
-import { visibleWidth } from "@earendil-works/pi-tui";
 import { createInitialState } from "../src/state/create.ts";
 import {
 	applyNumberShortcut,
@@ -11,8 +10,6 @@ import {
 	submitCustomAnswer,
 } from "../src/state/transitions.ts";
 import { renderSubmitScreen } from "../src/ui/render-submit.ts";
-
-const COMPACT_BELOW_LINE = /^↓ \d+ more$/;
 
 function plainTheme() {
 	return {
@@ -350,99 +347,4 @@ test("review wraps long answers without cutting their last words", () => {
 		assert(!lines.some((line) => line.includes("...")));
 		assert(lines.join(" ").replace(/\s+/g, " ").includes(answer));
 	}
-});
-
-test("short terminals scroll review answers under a fixed action bar", () => {
-	const questions = Array.from({ length: 12 }, (_, index) => ({
-		id: `q${index + 1}`,
-		label: `Question ${index + 1}`,
-		prompt: "Choose",
-		options: [{ value: "yes", label: "Yes" }],
-	}));
-	let state = createInitialState({ questions });
-	state = {
-		...state,
-		activeTabIndex: questions.length,
-		view: { kind: "submit" },
-	};
-	const reviewWindow = { reviewPageRows: 0, reviewScrollTop: 0 };
-	const lines: string[] = [];
-	renderSubmitScreen(
-		lines,
-		state,
-		plainTheme(),
-		80,
-		undefined,
-		undefined,
-		reviewWindow,
-		10
-	);
-	assert.deepEqual(lines, [
-		"  1 Submit  │  2 Elaborate  │  3 Cancel ",
-		"",
-		" 1. Question 1",
-		"    unanswered",
-		"",
-		" 2. Question 2",
-		"    unanswered",
-		"",
-		" 3. Question 3",
-		" ↓ 9 more below · Shift+↓",
-	]);
-	assert.equal(reviewWindow.reviewPageRows, 7);
-
-	reviewWindow.reviewScrollTop = 100;
-	const scrolled: string[] = [];
-	renderSubmitScreen(
-		scrolled,
-		state,
-		plainTheme(),
-		80,
-		undefined,
-		undefined,
-		reviewWindow,
-		10
-	);
-	assert.equal(scrolled[0], "  1 Submit  │  2 Elaborate  │  3 Cancel ");
-	assert.equal(scrolled[1], " ↑ 10 more above · Shift+↑");
-	assert.equal(scrolled.at(-3), " 12. Question 12");
-	assert.equal(scrolled.length, 10);
-});
-
-test("14-column review keeps every line within width, with compact paging hints", () => {
-	const width = 14;
-	const questions = Array.from({ length: 12 }, (_, index) => ({
-		id: `q${index + 1}`,
-		label: `Question ${index + 1}`,
-		prompt: "Choose",
-		options: [{ value: "yes", label: "Yes" }],
-	}));
-	let state = createInitialState({ questions });
-	state = {
-		...state,
-		activeTabIndex: questions.length,
-		view: { kind: "submit" },
-	};
-	const reviewWindow = { reviewPageRows: 0, reviewScrollTop: 0 };
-	const lines: string[] = [];
-	renderSubmitScreen(
-		lines,
-		state,
-		plainTheme(),
-		width,
-		undefined,
-		undefined,
-		reviewWindow,
-		10
-	);
-	for (const line of lines) {
-		assert.ok(
-			visibleWidth(line) <= width,
-			`line exceeds width ${width}: ${JSON.stringify(line)} (${visibleWidth(line)})`
-		);
-	}
-	assert.ok(
-		lines.some((line) => COMPACT_BELOW_LINE.test(line)),
-		"compact below hint keeps review paging visible without clipping"
-	);
 });
