@@ -1,7 +1,11 @@
 import assert from "node:assert/strict";
 import test from "node:test";
 import type { EntryRenderer } from "@earendil-works/pi-coding-agent";
+import { visibleWidth } from "@earendil-works/pi-tui";
 import askExtension from "../src/index.ts";
+
+const TAG_RE = /<\/?muted>/g;
+const MUTED_LINE_RE = /^<muted>.*<\/muted>$/;
 
 function renderers() {
 	const registered = new Map<string, EntryRenderer>();
@@ -45,7 +49,7 @@ function renderedLine(renderer: EntryRenderer, data: unknown, width = 80) {
 	return component.render(width);
 }
 
-test("stored asks render a themed one-line marker with their title or question count", () => {
+test("stored asks render a themed marker with their title or question count", () => {
 	const renderer = renderers().get("ask:payload");
 	assert.ok(renderer);
 	assert.deepEqual(
@@ -65,12 +69,33 @@ test("stored asks render a themed one-line marker with their title or question c
 		renderedLine(renderer, { params: { title: "Project\nsetup" } }),
 		["<muted>ask saved: Project setup</muted>"]
 	);
-	assert.equal(
-		renderedLine(renderer, { params: { title: "A long project title" } }, 12)
-			.length,
-		1,
-		"a narrow transcript still uses one line"
+});
+
+// DESIGN.md Overview: everything shown in full. A long marker wraps at the width instead of being cut.
+test("a stored ask's marker shows its whole title, wrapped within the width", () => {
+	const renderer = renderers().get("ask:payload");
+	assert.ok(renderer);
+	const words = Array.from(
+		{ length: 12 },
+		(_, index) => `Rollbackstrategy${String.fromCharCode(65 + index)}`
 	);
+	const lines = renderedLine(
+		renderer,
+		{ params: { title: words.join(" ") } },
+		46
+	);
+	const plain = lines.map((line) => line.replace(TAG_RE, ""));
+	const text = plain.join(" ");
+	for (const word of words) {
+		assert(text.includes(word), word);
+	}
+	for (const line of plain) {
+		assert(visibleWidth(line) <= 46, line);
+	}
+	assert(lines.length > 1, "the marker wraps to several lines");
+	for (const line of lines) {
+		assert.match(line, MUTED_LINE_RE, "every line keeps the muted color");
+	}
 });
 
 test("dismissed pending asks render a themed one-line marker", () => {

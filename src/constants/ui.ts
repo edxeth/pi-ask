@@ -1,7 +1,6 @@
 export const UI_DIMENSIONS = {
 	boxMinWidth: 10,
 	boxPadding: 1,
-	callLabelTruncateWidth: 50,
 	editorBarPadding: 2,
 	editorMinWidth: 8,
 	// Keeps editor bars and the preview box off the last column; some terminals extend its color into the padding.
