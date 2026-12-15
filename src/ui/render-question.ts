@@ -163,7 +163,10 @@ function renderPreviewQuestion(
 	}
 
 	renderOptionDetail(lines, model.selectedOptionDetail, context);
-	if (model.previewLayout !== "custom") {
+	if (
+		model.previewLayout !== "custom" ||
+		model.selectedOptionDetail?.kind === "editor"
+	) {
 		context.onPreviewEnd?.(lines.length);
 	}
 }

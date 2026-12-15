@@ -58,7 +58,14 @@ export function renderPinnedHeader(args: {
 	state: AskState;
 	theme: Theme;
 	width: number;
-}): { button: MinimizeButtonRegion; lines: string[] } {
+}): {
+	button: MinimizeButtonRegion;
+	lines: string[];
+	/** Title rows after the first, then tab rows after the first: they may scroll. */
+	movable: string[];
+	/** The rule, the first title row and the first tab row. */
+	pinned: string[];
+} {
 	const { spacers, state, theme, width } = args;
 	const lines =
 		args.rules === false
@@ -70,19 +77,37 @@ export function renderPinnedHeader(args: {
 		start: buttonX,
 		end: buttonX + visibleWidth(MINIMIZE_BUTTON),
 	};
+	const pinned = [...lines];
+	const movable: string[] = [];
 	if (state.title) {
-		lines.push(...renderTitleRows(state.title, theme, width, buttonX));
+		const [first = "", ...rest] = renderTitleRows(
+			state.title,
+			theme,
+			width,
+			buttonX
+		);
+		lines.push(first, ...rest);
+		pinned.push(first);
+		movable.push(...rest);
 		if (spacers) {
 			lines.push("");
 		}
 	} else {
 		button.y = lines.length;
 	}
-	lines.push(...renderTabRow(state, theme, width, !state.title));
+	const [firstTab = "", ...restTabs] = renderTabRow(
+		state,
+		theme,
+		width,
+		!state.title
+	);
+	lines.push(firstTab, ...restTabs);
+	pinned.push(firstTab);
+	movable.push(...restTabs);
 	if (spacers) {
 		lines.push("");
 	}
-	return { button, lines };
+	return { button, lines, movable, pinned };
 }
 
 /** Wrapped title; the minimize button sits at the right end of its first row. */
@@ -244,7 +269,10 @@ export function renderPinnedFooter(args: {
 }
 
 /** A notice keeps the form's 1-space left margin on every wrapped line. */
-function wrapNotice(notice: string | undefined, width: number): string[] {
+export function wrapNotice(
+	notice: string | undefined,
+	width: number
+): string[] {
 	if (!notice) {
 		return [];
 	}

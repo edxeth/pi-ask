@@ -1,7 +1,10 @@
 import { visibleWidth } from "@earendil-works/pi-tui";
 import type { AskConfig } from "../config/schema.ts";
 import { formatKeybindingLabel } from "../constants/keymaps.ts";
-import { layoutMinimizedBar } from "../state/form-layout.ts";
+import {
+	getMinimizedBarPadding,
+	layoutMinimizedBar,
+} from "../state/form-layout.ts";
 import { isQuestionAnswered } from "../state/selectors.ts";
 import type { AskState } from "../types.ts";
 import type { Theme } from "./render-types.ts";
@@ -25,12 +28,13 @@ export function renderMinimizedBar(args: {
 		title: state.title,
 		width,
 	});
+	const pad = " ".repeat(getMinimizedBarPadding(width));
 	return lines.map(({ left, right }) => {
 		const gap = Math.max(
 			0,
-			width - 2 - visibleWidth(left) - visibleWidth(right)
+			width - 2 * pad.length - visibleWidth(left) - visibleWidth(right)
 		);
-		const text = ` ${theme.fg("accent", left)}${" ".repeat(gap)}${theme.fg("text", right)} `;
+		const text = `${pad}${theme.fg("accent", left)}${" ".repeat(gap)}${theme.fg("text", right)}${pad}`;
 		return theme.bg("selectedBg", text);
 	});
 }

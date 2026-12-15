@@ -931,9 +931,6 @@ function commitState(
 	options: { finish?: boolean; syncSelection?: boolean } = {}
 ) {
 	if (nextState.activeTabIndex !== controller.state.activeTabIndex) {
-		// A new tab opens at the top, so a scrolling prompt is read first.
-		controller.viewport.scrollTop = 0;
-		controller.viewport.followFocus = false;
 		clearFooterNotices(controller);
 	}
 	controller.suppressAutoInputForSelection = false;
@@ -944,9 +941,7 @@ function commitState(
 	}
 	reportAnswerChange(controller);
 	controller.state = maybeAutoSubmitState(controller.state, controller.config);
-	if (controller.state.activeTabIndex !== previousTab) {
-		controller.flowOptions.onTabChange?.(controller.state.activeTabIndex);
-	}
+	reportTabChange(controller, previousTab);
 	hydrateEditor(controller);
 	refresh(controller);
 	if (options.finish) {
@@ -965,12 +960,20 @@ function submitEditor(controller: AskFlowController, value: string) {
 	syncSelection(controller);
 	reportAnswerChange(controller);
 	controller.state = maybeAutoSubmitState(controller.state, controller.config);
-	if (controller.state.activeTabIndex !== previousTab) {
-		controller.flowOptions.onTabChange?.(controller.state.activeTabIndex);
-	}
+	reportTabChange(controller, previousTab);
 	hydrateEditor(controller);
 	refresh(controller);
 	maybeFinish(controller);
+}
+
+/** Every tab change opens the new tab at the top, so a scrolling prompt is read first. */
+function reportTabChange(controller: AskFlowController, previousTab: number) {
+	if (controller.state.activeTabIndex === previousTab) {
+		return;
+	}
+	controller.viewport.scrollTop = 0;
+	controller.viewport.followFocus = false;
+	controller.flowOptions.onTabChange?.(controller.state.activeTabIndex);
 }
 
 function commitSavedEditorNavigation(

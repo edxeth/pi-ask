@@ -538,6 +538,7 @@ function previewScreen(
 	return { frames, lines };
 }
 
+const SCROLLBAR_COLUMN = / *[│┃]$/;
 const hundredLines = Array.from(
 	{ length: 100 },
 	(_, i) => `line ${i + 1}`
@@ -651,15 +652,30 @@ test("footer notices keep the 1-space left margin on every wrapped line", () => 
 		},
 	];
 	for (const viewport of viewports) {
-		const lines = renderAskScreen({
-			config: DEFAULT_ASK_CONFIG,
-			editor: mockEditor(),
-			footerNotice: notice,
-			state,
-			theme: plainTheme(),
-			width: 30,
-			viewport,
-		});
+		const renderForm = () =>
+			renderAskScreen({
+				config: DEFAULT_ASK_CONFIG,
+				editor: mockEditor(),
+				footerNotice: notice,
+				state,
+				theme: plainTheme(),
+				width: 30,
+				viewport,
+			});
+		let lines = renderForm();
+		// A notice that would push pinned rows past half the form scrolls at the
+		// end of the region (DESIGN.md height budget): scroll to it, drop the scrollbar.
+		for (let top = 0; viewport && top <= viewport.maxTop; top++) {
+			if (
+				lines.some((line) => line.includes("Unsaved")) &&
+				lines.some((line) => line.includes("ask."))
+			) {
+				break;
+			}
+			viewport.scrollTop = top;
+			viewport.followFocus = false;
+			lines = renderForm().map((line) => line.replace(SCROLLBAR_COLUMN, ""));
+		}
 		const first = lines.findIndex((line) => line.includes("Unsaved"));
 		const last = lines.findIndex((line) => line.includes("ask."));
 		assert.ok(first >= 0 && last > first, "notice wraps");
