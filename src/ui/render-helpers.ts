@@ -183,8 +183,17 @@ function getEditorContentLines(editorLines: string[]): string[] {
 		return editorLines;
 	}
 
+	// The editor renders its top border, every text line, its bottom border,
+	// then any autocomplete rows. The bottom border is found from the end, so a
+	// typed line of box-drawing characters is never taken for it.
 	const contentLines = editorLines.slice(1);
-	const trailingBorderIndex = contentLines.findIndex(isEditorBorderLine);
+	let trailingBorderIndex = contentLines.length - 1;
+	while (
+		trailingBorderIndex >= 0 &&
+		!isEditorBorderLine(contentLines[trailingBorderIndex] ?? "")
+	) {
+		trailingBorderIndex--;
+	}
 	if (trailingBorderIndex === -1) {
 		return contentLines;
 	}
@@ -320,37 +329,55 @@ export function wrapPreviewLine(line: string, width: number): string[] {
 		1,
 		rowWidth - visibleWidth(PREVIEW_CONTINUATION)
 	);
+	// One pass over the graphemes: each row scans only its own cells.
+	const segments = Array.from(GRAPHEMES.segment(line), (part) => part.segment);
+	const widths = segments.map((segment) => visibleWidth(segment));
+	let remaining = widths.reduce((sum, cells) => sum + cells, 0);
 	const parts: string[] = [];
-	let rest = Array.from(line);
+	let start = 0;
 	let room = rowWidth;
-	while (visibleWidth(rest.join("")) > room) {
-		const cut = breakPreviewRow(rest, room);
-		parts.push(rest.slice(0, cut).join(""));
-		rest = rest.slice(cut);
+	while (remaining > room) {
+		const cut = breakPreviewRow(segments, widths, start, room);
+		parts.push(segments.slice(start, cut).join(""));
+		for (let index = start; index < cut; index++) {
+			remaining -= widths[index] ?? 0;
+		}
+		start = cut;
 		room = continuationRoom;
 	}
-	parts.push(rest.join(""));
+	parts.push(segments.slice(start).join(""));
 	return parts.map((part, index) =>
 		index === 0 ? part : `${PREVIEW_CONTINUATION}${part}`
 	);
 }
 
-/** Characters of the next row: up to the last space that fits, else as many as fit (at least one). */
-function breakPreviewRow(chars: string[], room: number): number {
+/** End of the row from `start`: after the last space that fits, else as many graphemes as fit (at least one). */
+function breakPreviewRow(
+	segments: string[],
+	widths: number[],
+	start: number,
+	room: number
+): number {
 	let used = 0;
-	let fit = 0;
+	let fit = start;
 	let afterSpace = 0;
-	for (const [index, char] of chars.entries()) {
-		used += visibleWidth(char);
+	let seenText = false;
+	for (let index = start; index < segments.length; index++) {
+		used += widths[index] ?? 0;
 		if (used > room) {
 			break;
 		}
 		fit = index + 1;
-		if (char === " " && chars.slice(0, index).join("").trim()) {
+		const segment = segments[index] ?? "";
+		if (segment === " " && seenText) {
 			afterSpace = index + 1;
 		}
+		if (segment.trim()) {
+			seenText = true;
+		}
 	}
-	return Math.max(1, afterSpace > 0 && fit < chars.length ? afterSpace : fit);
+	const cut = afterSpace > 0 && fit < segments.length ? afterSpace : fit;
+	return Math.max(start + 1, cut);
 }
 
 /** Widest line of a preview, in cells. */

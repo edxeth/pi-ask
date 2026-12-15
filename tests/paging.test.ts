@@ -414,6 +414,8 @@ test("preview keys scroll the form's region by half its height without changing 
 						(_, index) => `line ${index + 1}`
 					).join("\n"),
 				},
+				// A second option, so a scroll that moved focus would change the answer.
+				{ value: "b", label: "B", preview: "other" },
 			],
 		},
 	];
@@ -474,21 +476,29 @@ test("preview keys scroll the form's region by half its height without changing 
 	component.handleInput("[");
 	const back = component.render(80);
 	assert.equal((lineNumbers(end)[0] ?? 0) - (lineNumbers(back)[0] ?? 0), step);
-	// Focus never moved: Enter still picks A.
-	assert.ok(lineNumbers(next).length > 0);
-	component.handleInput("\u0003");
-	assert.equal((await flow).cancelled, true);
+	// Focus never moved: Enter still picks A, and the review submits it.
+	component.handleInput("\r");
+	component.render(80);
+	component.handleInput("\r");
+	const result = await flow;
+	assert.equal(result.cancelled, false);
+	assert.deepEqual(result.answers.q?.values, ["a"]);
 });
 
 test("review with wrapped shortcut hint keeps all actions and the pinned hint inside a short form", () => {
 	const state = reviewState(12, 45);
-	const lines = render(state, 45, viewportFor(18), {
-		reviewShortcutHint: "Press 1, 2, or 3 twice to confirm a review action.",
-	});
+	const viewport = viewportFor(18);
+	const hint = "Press 1, 2, or 3 twice to confirm a review action.";
+	const lines = render(state, 45, viewport, { reviewShortcutHint: hint });
 	assert.equal(lines.length, getFormRowBudget(18));
 	assert(lines.some((line) => line.includes(" 3 Cancel ")));
-	assert(lines.some((line) => line.includes("action.")));
 	assert(lines.at(-1)?.includes("─"));
+	// Pinned rows past half the form move the notice to the end of the region.
+	viewport.scrollTop = viewport.maxTop;
+	viewport.followFocus = false;
+	const end = render(state, 45, viewport, { reviewShortcutHint: hint });
+	assert.equal(end.length, getFormRowBudget(18));
+	assert(end.some((line) => line.includes("action.")));
 });
 
 test("ask render takes at most half of the rows left by pi's footer, status, and widgets", async () => {

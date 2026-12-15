@@ -218,7 +218,8 @@ export interface MinimizedBarLine {
 /**
  * Lines of the minimized bar. Parts drop in this order as the width shrinks:
  * the title, the answered count, the key inside the button; only then the
- * bar wraps, word by word, never mid-word.
+ * bar wraps word by word; a word wider than the bar breaks across rows, so
+ * no row is wider than the terminal. Bars under 3 cells drop the side padding.
  */
 export function layoutMinimizedBar(
 	input: MinimizedBarInput
@@ -245,7 +246,10 @@ export function layoutMinimizedBar(
 			return [candidate];
 		}
 	}
-	const inner = Math.max(1, input.width - 2);
+	const inner = Math.max(
+		1,
+		input.width - 2 * getMinimizedBarPadding(input.width)
+	);
 	return [
 		...wrapWords(left([waiting]), inner, input.measure).map((line) => ({
 			left: line,
@@ -258,6 +262,37 @@ export function layoutMinimizedBar(
 	];
 }
 
+/** Side padding of the minimized bar, in cells. */
+export function getMinimizedBarPadding(width: number): number {
+	return width >= 3 ? 1 : 0;
+}
+
+/** Splits a word wider than `width` into pieces that fit, one grapheme at a time. */
+function breakWord(
+	word: string,
+	width: number,
+	measure: (text: string) => number
+): string[] {
+	if (measure(word) <= width) {
+		return [word];
+	}
+	const pieces: string[] = [];
+	let current = "";
+	for (const { segment } of GRAPHEMES.segment(word)) {
+		if (current && measure(current + segment) > width) {
+			pieces.push(current);
+			current = "";
+		}
+		current += segment;
+	}
+	if (current) {
+		pieces.push(current);
+	}
+	return pieces;
+}
+
+const GRAPHEMES = new Intl.Segmenter(undefined, { granularity: "grapheme" });
+
 function wrapWords(
 	text: string,
 	width: number,
@@ -265,7 +300,10 @@ function wrapWords(
 ): string[] {
 	const lines: string[] = [];
 	let current = "";
-	for (const word of text.split(" ")) {
+	const words = text
+		.split(" ")
+		.flatMap((word) => breakWord(word, width, measure));
+	for (const word of words) {
 		const next = current ? `${current} ${word}` : word;
 		if (current && measure(next) > width) {
 			lines.push(current);

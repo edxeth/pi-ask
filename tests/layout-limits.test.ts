@@ -1,0 +1,416 @@
+import assert from "node:assert/strict";
+import test from "node:test";
+import { visibleWidth } from "@earendil-works/pi-tui";
+import { DEFAULT_ASK_CONFIG } from "../src/config/defaults.ts";
+import { getAskConfigStore } from "../src/config/store.ts";
+import { createInitialState } from "../src/state/create.ts";
+import { getFormRowBudget } from "../src/state/form-layout.ts";
+import type { AskParams } from "../src/types.ts";
+import { runAskFlow } from "../src/ui/controller.ts";
+import { type AskViewport, renderAskScreen } from "../src/ui/render.ts";
+import { wrapPreviewLine } from "../src/ui/render-helpers.ts";
+import { renderMinimizedBar } from "../src/ui/render-minimized.ts";
+
+const theme = {
+	fg: (_: string, value: string) => value,
+	bg: (_: string, value: string) => value,
+	bold: (value: string) => value,
+} as never;
+const emptyEditor = { getText: () => "", render: () => [] } as never;
+const words = (count: number, word: string) =>
+	Array.from({ length: count }, (_, index) => `${word}${index}`).join(" ");
+
+function viewportFor(rows: number): AskViewport {
+	return {
+		rows,
+		scrollTop: 0,
+		optionStarts: [],
+		regionRows: 0,
+		maxTop: 0,
+		formRows: 0,
+	};
+}
+
+/** Every distinct line the form shows over all its scroll positions. */
+function allFrames(
+	state: ReturnType<typeof createInitialState>,
+	width: number,
+	rows: number,
+	extra: Partial<Parameters<typeof renderAskScreen>[0]> = {}
+): { frames: string[][]; text: string } {
+	const viewport = viewportFor(rows);
+	const args = {
+		config: DEFAULT_ASK_CONFIG,
+		state,
+		theme,
+		width,
+		editor: emptyEditor,
+		viewport,
+		...extra,
+	};
+	const frames = [renderAskScreen(args)];
+	// The first render follows focus, so every scroll position is visited after it.
+	for (let top = 0; top <= viewport.maxTop; top++) {
+		viewport.scrollTop = top;
+		viewport.followFocus = false;
+		frames.push(renderAskScreen(args));
+	}
+	return { frames, text: frames.flat().join("\n") };
+}
+
+async function startFlow(params: AskParams, rows: number, columns: number) {
+	getAskConfigStore().setConfig(DEFAULT_ASK_CONFIG);
+	let component:
+		| {
+				render(width: number): string[];
+				handleInput(data: string): void;
+				focused?: boolean;
+		  }
+		| undefined;
+	const flow = runAskFlow(
+		{
+			cwd: process.cwd(),
+			mode: "tui",
+			ui: {
+				custom(factory: (...args: unknown[]) => unknown) {
+					return new Promise((resolve) => {
+						component = factory(
+							{
+								terminal: { rows, columns },
+								requestRender() {
+									/* no paint loop */
+								},
+							},
+							theme,
+							{},
+							resolve
+						) as typeof component;
+					});
+				},
+			},
+		} as never,
+		params,
+		{ exec: async () => ({ stdout: "", stderr: "", code: 0, killed: false }) }
+	);
+	await new Promise((resolve) => setImmediate(resolve));
+	assert.ok(component);
+	component.focused = true;
+	return { component, flow };
+}
+
+const type = (component: { handleInput(data: string): void }, text: string) => {
+	for (const char of text) {
+		component.handleInput(char);
+	}
+};
+
+// F1: the form never renders more rows than its budget, and nothing is cut.
+test("a long title stays within the height budget and every title word is reachable", () => {
+	const title = words(90, "t");
+	const state = createInitialState({
+		title,
+		questions: [
+			{
+				id: "q",
+				label: "Q",
+				prompt: "Pick",
+				options: [{ value: "a", label: "A" }],
+			},
+		],
+	});
+	const { frames, text } = allFrames(state, 46, 18);
+	for (const frame of frames) {
+		assert.ok(frame.length <= getFormRowBudget(18), `${frame.length} rows`);
+		assert.ok(frame.some((line) => line.includes("[ – ]")));
+	}
+	for (let index = 0; index < 90; index++) {
+		assert.ok(text.includes(`t${index}`), `t${index} missing`);
+	}
+});
+
+test("long notices and wrapped tab labels stay within the budget and stay reachable", () => {
+	const label = words(30, "label");
+	const state = createInitialState({
+		questions: [
+			{ id: "q", label, prompt: "Pick", options: [{ value: "a", label: "A" }] },
+		],
+	});
+	const notice = words(40, "notice");
+	const { frames, text } = allFrames(state, 46, 18, { footerNotice: notice });
+	for (const frame of frames) {
+		assert.ok(frame.length <= getFormRowBudget(18), `${frame.length} rows`);
+	}
+	for (let index = 0; index < 40; index++) {
+		assert.ok(text.includes(`notice${index}`), `notice${index} missing`);
+	}
+	for (let index = 0; index < 30; index++) {
+		assert.ok(text.includes(`label${index}`), `label${index} missing`);
+	}
+});
+
+test("pinned rows never take more than half the form, also with key hints off", () => {
+	const config = {
+		...DEFAULT_ASK_CONFIG,
+		behaviour: { ...DEFAULT_ASK_CONFIG.behaviour, showFooterHints: false },
+	};
+	const state = createInitialState({
+		title: "Demo",
+		questions: [
+			{
+				id: "q",
+				prompt: words(16, "p"),
+				options: Array.from({ length: 12 }, (_, i) => ({
+					value: `${i}`,
+					label: `Option ${i}`,
+				})),
+			},
+		],
+	});
+	const viewport = viewportFor(18);
+	const lines = renderAskScreen({
+		config,
+		state,
+		theme,
+		width: 46,
+		editor: emptyEditor,
+		viewport,
+	});
+	const budget = getFormRowBudget(18);
+	assert.ok(lines.length <= budget);
+	assert.ok(
+		lines.length - viewport.regionRows <= Math.floor(budget / 2),
+		`pinned ${lines.length - viewport.regionRows} of ${lines.length}`
+	);
+});
+
+test("forms of fewer than 4 rows never exceed the available rows", () => {
+	const state = createInitialState({
+		title: words(10, "t"),
+		questions: [
+			{
+				id: "q",
+				prompt: words(10, "p"),
+				options: [{ value: "a", label: "A" }],
+			},
+		],
+	});
+	for (const rows of [1, 2, 3]) {
+		const { frames, text } = allFrames(state, 30, rows);
+		for (const frame of frames) {
+			assert.ok(frame.length <= rows, `${frame.length} rows of ${rows}`);
+		}
+		for (let index = 0; index < 10; index++) {
+			assert.ok(
+				text.includes(`p${index}`),
+				`p${index} missing at ${rows} rows`
+			);
+		}
+	}
+});
+
+// F2: a preview question's custom-answer editor keeps its cursor in view under its sticky label.
+test("a long custom answer on a preview question keeps the cursor and the option label in view", async () => {
+	const { component, flow } = await startFlow(
+		{
+			questions: [
+				{
+					id: "q",
+					type: "preview",
+					prompt: "Pick",
+					options: [{ value: "a", label: "A", preview: "preview" }],
+				},
+			],
+		},
+		18,
+		46
+	);
+	component.render(46);
+	component.handleInput("\u001b[B");
+	component.render(46);
+	type(component, "0123456789".repeat(18));
+	type(component, "ENDMARK");
+	const frame = component.render(46).join("\n");
+	assert.ok(frame.includes("ENDMARK"), frame);
+	assert.ok(frame.includes("Type your own"), frame);
+	component.handleInput("\u0003");
+	component.handleInput("\u0003");
+	await flow;
+});
+
+// F3: a typed line of box-drawing characters is user text, not the editor's border.
+test("a typed line of box-drawing characters stays visible in the editor", async () => {
+	const { component, flow } = await startFlow(
+		{
+			questions: [
+				{ id: "q", prompt: "Pick", options: [{ value: "a", label: "A" }] },
+			],
+		},
+		30,
+		46
+	);
+	component.render(46);
+	component.handleInput("\u001b[B");
+	component.render(46);
+	type(component, "────");
+	component.handleInput("\n");
+	type(component, "ENDMARK");
+	const frame = component.render(46);
+	const typed = frame.findIndex((line) => line.trim() === "────");
+	assert.ok(typed >= 0, JSON.stringify(frame));
+	assert.ok(frame[typed + 1]?.includes("ENDMARK"), JSON.stringify(frame));
+	component.handleInput("\u0003");
+	component.handleInput("\u0003");
+	await flow;
+});
+
+// F4: at every width of 2 or more nothing is cut and no line is wider than the width.
+// todo: F4 is not fixed yet; this test fails today (width 2 cuts the description).
+test("narrow widths wrap every text and never truncate", {
+	todo: "F4 narrow-width wrapping not implemented",
+}, () => {
+	const state = createInitialState({
+		title: "Title",
+		questions: [
+			{
+				id: "q",
+				label: "Q",
+				prompt: "Pick",
+				options: [
+					{ value: "a", label: "Alpha", description: "ABCDEFGHIJK" },
+					{
+						value: "b",
+						label: "Beta",
+						description: "LMNOPQRSTUV",
+						recommended: true,
+					},
+				],
+			},
+		],
+	});
+	for (const width of [2, 3, 4, 5, 6, 8, 10, 12]) {
+		const { frames, text } = allFrames(state, width, 400);
+		for (const line of frames.flat()) {
+			assert.ok(
+				visibleWidth(line) <= width,
+				`width ${width}: ${JSON.stringify(line)}`
+			);
+			assert.ok(
+				!(line.includes("...") || line.includes("…")),
+				`width ${width}: ${JSON.stringify(line)}`
+			);
+		}
+		const compact = text.replace(/[\s│┃]/g, "");
+		for (const needle of [
+			"ABCDEFGHIJK",
+			"LMNOPQRSTUV",
+			"Alpha",
+			"Beta",
+			"Pick",
+			"Title",
+		]) {
+			assert.ok(compact.includes(needle), `width ${width}: ${needle} missing`);
+		}
+	}
+});
+
+// F5: the minimized bar never emits a line wider than the terminal.
+test("the minimized bar fits every width, breaking words that cannot fit", () => {
+	const state = createInitialState({
+		questions: [
+			{ id: "q", prompt: "Pick", options: [{ value: "a", label: "A" }] },
+		],
+	});
+	for (const width of [2, 3, 4, 5, 6, 8, 10, 12]) {
+		const lines = renderMinimizedBar({
+			config: DEFAULT_ASK_CONFIG,
+			state,
+			theme,
+			width,
+		});
+		for (const line of lines) {
+			assert.ok(
+				visibleWidth(line) <= width,
+				`width ${width}: ${JSON.stringify(line)}`
+			);
+		}
+		const compact = lines.join("").replace(/\s/g, "");
+		assert.ok(
+			compact.includes("questionwaiting") ||
+				compact.includes("1questionwaiting"),
+			`width ${width}: ${compact}`
+		);
+		assert.ok(compact.includes("[Show]"), `width ${width}: ${compact}`);
+	}
+});
+
+// F8: submitting a custom answer that moves to the next tab opens it at the top.
+test("submitting a custom answer opens the next tab at the top of its prompt", async () => {
+	const { component, flow } = await startFlow(
+		{
+			questions: [
+				{ id: "one", prompt: "First?", options: [{ value: "a", label: "A" }] },
+				{
+					id: "two",
+					prompt: `PROMPTSTART ${words(100, "explanation")}`,
+					options: [{ value: "b", label: "B" }],
+				},
+			],
+		},
+		18,
+		46
+	);
+	component.render(46);
+	component.handleInput("\u001b[B");
+	component.render(46);
+	type(component, "x");
+	component.handleInput("\r");
+	const frame = component.render(46).join("\n");
+	assert.ok(frame.includes("PROMPTSTART"), frame);
+	component.handleInput("\u0003");
+	component.handleInput("\u0003");
+	await flow;
+});
+
+// F9: preview wrapping is linear: a 200,000-character line wraps in well under a second.
+test("wrapping a very long preview line takes linear time", () => {
+	const line = "a".repeat(200_000);
+	const start = performance.now();
+	const rows = wrapPreviewLine(line, 40);
+	const elapsed = performance.now() - start;
+	assert.equal(rows.length, 1 + Math.ceil((200_000 - 40) / 38));
+	assert.ok(elapsed < 1000, `${Math.round(elapsed)} ms`);
+});
+
+// F9: an overflowing interactive render builds the form body once.
+test("an overflowing render builds the form body once", () => {
+	let calls = 0;
+	const editor = {
+		getText: () => "x",
+		render: () => {
+			calls++;
+			return ["─", "x", "─"];
+		},
+	} as never;
+	const state = createInitialState({
+		questions: [
+			{
+				id: "q",
+				prompt: words(60, "p"),
+				options: [{ value: "a", label: "A" }],
+			},
+		],
+	});
+	const inNote = {
+		...state,
+		view: { kind: "note" as const, questionId: "q" },
+	} as typeof state;
+	renderAskScreen({
+		config: DEFAULT_ASK_CONFIG,
+		state: inNote,
+		theme,
+		width: 46,
+		editor,
+		viewport: viewportFor(18),
+	});
+	assert.equal(calls, 1);
+});
