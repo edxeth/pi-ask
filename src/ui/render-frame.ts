@@ -1,9 +1,9 @@
 import { truncateToWidth, visibleWidth } from "@earendil-works/pi-tui";
 import type { AskConfig } from "../config/schema.ts";
 import {
-	type FooterHint,
 	type FooterKeymapContext,
 	getFooterHints,
+	type PreviewHintFlags,
 } from "../constants/keymaps.ts";
 import {
 	getCurrentQuestion,
@@ -21,6 +21,7 @@ export function renderFrameHeader(args: {
 	width: number;
 }) {
 	const { lines, state, theme, width } = args;
+	// Safety guard only: the title and tab rows are wrapped to the width.
 	const add = (text = "") => lines.push(truncateToWidth(text, width));
 
 	add(theme.fg("border", "─".repeat(Math.max(1, width))));
@@ -30,29 +31,263 @@ export function renderFrameHeader(args: {
 		}
 		add();
 	}
-	add(renderTabs(state, theme, width));
+	for (const line of renderTabs(state, theme, width).lines) {
+		add(line);
+	}
 	add();
+}
+
+export const MINIMIZE_BUTTON = "[ – ]";
+
+/** Cell range of the minimize button in the rows a pinned header returns. */
+export interface MinimizeButtonRegion {
+	end: number;
+	start: number;
+	y: number;
+}
+
+/**
+ * Pinned top of the interactive form: rule, title (minimize button at the
+ * right end), tab row (position `n/N` when tabs are hidden). Spacer rows only
+ * when the whole form fits.
+ */
+export function renderPinnedHeader(args: {
+	/** Forms under 10 rows drop the top rule. */
+	rules?: boolean;
+	spacers: boolean;
+	state: AskState;
+	theme: Theme;
+	width: number;
+}): { button: MinimizeButtonRegion; lines: string[] } {
+	const { spacers, state, theme, width } = args;
+	const lines =
+		args.rules === false
+			? []
+			: [theme.fg("border", "─".repeat(Math.max(1, width)))];
+	const buttonX = Math.max(0, width - visibleWidth(MINIMIZE_BUTTON));
+	const button = {
+		y: lines.length,
+		start: buttonX,
+		end: buttonX + visibleWidth(MINIMIZE_BUTTON),
+	};
+	if (state.title) {
+		lines.push(...renderTitleRows(state.title, theme, width, buttonX));
+		if (spacers) {
+			lines.push("");
+		}
+	} else {
+		button.y = lines.length;
+	}
+	lines.push(...renderTabRow(state, theme, width, !state.title));
+	if (spacers) {
+		lines.push("");
+	}
+	return { button, lines };
+}
+
+/** Wrapped title; the minimize button sits at the right end of its first row. */
+function renderTitleRows(
+	title: string,
+	theme: Theme,
+	width: number,
+	buttonX: number
+): string[] {
+	const titleWidth = Math.max(1, buttonX - 2);
+	return wrapText(title, titleWidth).map((line, index) => {
+		const text = ` ${theme.fg("accent", theme.bold(line))}`;
+		return index === 0
+			? fitLine(
+					`${padTo(text, buttonX)}${theme.fg("dim", MINIMIZE_BUTTON)}`,
+					width
+				)
+			: fitLine(text, width);
+	});
+}
+
+/** Tabs, then `n/N` when not every tab fits, then the button when there is no title. */
+function renderTabRow(
+	state: AskState,
+	theme: Theme,
+	width: number,
+	withButton: boolean
+): string[] {
+	const trailing: string[] = [];
+	if (withButton) {
+		trailing.push(theme.fg("dim", MINIMIZE_BUTTON));
+	}
+	const trailingWidth = () =>
+		trailing.reduce((sum, part) => sum + visibleWidth(part) + 1, 0);
+	let tabs = renderTabs(state, theme, Math.max(1, width - trailingWidth()));
+	if (!tabs.complete) {
+		const position = Math.min(state.activeTabIndex, state.questions.length) + 1;
+		trailing.unshift(
+			theme.fg("dim", `${position}/${state.questions.length + 1}`)
+		);
+		tabs = renderTabs(state, theme, Math.max(1, width - trailingWidth()));
+	}
+	const tail = trailing.join(" ");
+	const [first = "", ...rest] = tabs.lines;
+	return [
+		fitLine(
+			`${padTo(first, Math.max(0, width - visibleWidth(tail)))}${tail}`,
+			width
+		),
+		...rest.map((line) => fitLine(line, width)),
+	];
+}
+
+/**
+ * Key-hint rows: every hint, wrapped hint by hint to as many rows as needed,
+ * with the scroll count right-aligned on the last row. The row layout leaves
+ * `reserve` cells for the count, so a changing count never moves a hint.
+ */
+export function renderHintRows(args: {
+	config: AskConfig;
+	preview?: PreviewHintFlags;
+	reserve?: string;
+	scrollCount: string;
+	state: AskState;
+	theme: Theme;
+	width: number;
+}): string[] {
+	const { config, scrollCount, state, theme, width } = args;
+	const hints = config.behaviour.showFooterHints
+		? getFooterHints(config, getFooterContext(state), args.preview).map(
+				(hint) => hint.text
+			)
+		: [];
+	const rows = wrapHints(hints, width);
+	const reserveWidth = Math.max(
+		visibleWidth(scrollCount),
+		visibleWidth(args.reserve ?? "")
+	);
+	if (reserveWidth === 0) {
+		return rows.map((row) => fitLine(theme.fg("dim", row), width));
+	}
+	const last = rows.at(-1);
+	if (last === undefined || visibleWidth(last) + 1 + reserveWidth > width) {
+		rows.push("");
+	}
+	const lastIndex = rows.length - 1;
+	return rows.map((row, index) => {
+		const text =
+			index === lastIndex
+				? `${padTo(row, Math.max(0, width - visibleWidth(scrollCount)))}${scrollCount}`
+				: row;
+		return fitLine(theme.fg("dim", text), width);
+	});
+}
+
+/** Joins hints with ` · ` and starts a new row where the next hint does not fit; a hint wider than the row wraps. */
+function wrapHints(hints: readonly string[], width: number): string[] {
+	const rows: string[] = [];
+	let current = "";
+	for (const hint of hints) {
+		const next = current ? `${current} · ${hint}` : ` ${hint}`;
+		if (visibleWidth(next) <= width) {
+			current = next;
+			continue;
+		}
+		if (current) {
+			rows.push(current);
+		}
+		const single = ` ${hint}`;
+		if (visibleWidth(single) <= width) {
+			current = single;
+			continue;
+		}
+		const wrapped = wrapText(hint, Math.max(1, width - 1)).map(
+			(line) => ` ${line}`
+		);
+		current = wrapped.pop() ?? "";
+		rows.push(...wrapped);
+	}
+	if (current) {
+		rows.push(current);
+	}
+	return rows;
+}
+
+/**
+ * Pinned bottom of the interactive form: notices, the key-hint rows when they
+ * are pinned, then the rule (dropped on forms under 10 rows).
+ */
+export function renderPinnedFooter(args: {
+	config: AskConfig;
+	footerNotice?: string;
+	hints?: boolean;
+	preview?: PreviewHintFlags;
+	reserve?: string;
+	rules?: boolean;
+	scrollCount: string;
+	spacers: boolean;
+	state: AskState;
+	theme: Theme;
+	width: number;
+}): string[] {
+	const { footerNotice, scrollCount, spacers, theme, width } = args;
+	const lines: string[] = [];
+	const hintRows =
+		args.hints === false ? [] : renderHintRows({ ...args, scrollCount });
+	const notice = wrapNotice(footerNotice, width);
+	if (spacers && (hintRows.length > 0 || notice.length > 0)) {
+		lines.push("");
+	}
+	for (const line of notice) {
+		lines.push(fitLine(theme.fg("warning", line), width));
+	}
+	lines.push(...hintRows);
+	if (args.rules !== false) {
+		lines.push(theme.fg("border", "─".repeat(Math.max(1, width))));
+	}
+	return lines;
+}
+
+/** A notice keeps the form's 1-space left margin on every wrapped line. */
+function wrapNotice(notice: string | undefined, width: number): string[] {
+	if (!notice) {
+		return [];
+	}
+	return wrapText(notice, Math.max(1, width - 1)).map((line) => ` ${line}`);
+}
+
+function padTo(text: string, width: number): string {
+	return `${text}${" ".repeat(Math.max(0, width - visibleWidth(text)))}`;
+}
+
+// Safety guard only: every caller passes a row already wrapped or laid out to the width.
+function fitLine(text: string, width: number): string {
+	return truncateToWidth(text, width, "");
 }
 
 export function renderFrameFooter(args: {
 	config: AskConfig;
 	footerNotice?: string;
 	lines: string[];
+	preview?: PreviewHintFlags;
 	state: AskState;
 	theme: Theme;
 	width: number;
 }) {
-	const { config, footerNotice, lines, state, theme, width } = args;
+	const { config, footerNotice, lines, preview, state, theme, width } = args;
+	// Safety guard only: every row below is already wrapped to the width.
 	const add = (text = "") => lines.push(truncateToWidth(text, width));
-	const footer = renderFooter(config, state, width);
-	const noticeLines = footerNotice ? wrapText(footerNotice, width) : [];
+	const footer = renderHintRows({
+		config,
+		preview,
+		scrollCount: "",
+		state,
+		theme,
+		width,
+	});
+	const noticeLines = wrapNotice(footerNotice, width);
 	if (noticeLines.length > 0 || footer.length > 0) {
 		add();
 		for (const line of noticeLines) {
 			add(theme.fg("warning", line));
 		}
 		for (const line of footer) {
-			add(theme.fg("dim", line));
+			add(line);
 		}
 	}
 	add(theme.fg("border", "─".repeat(Math.max(1, width))));
@@ -62,7 +297,15 @@ const TAB_PREFIX = " ← ";
 const TAB_SUFFIX = " →";
 const TAB_SEPARATOR_WIDTH = visibleWidth(" ");
 
-function renderTabs(state: AskState, theme: Theme, width: number): string {
+function renderTabs(
+	state: AskState,
+	theme: Theme,
+	width: number
+): { complete: boolean; lines: string[] } {
+	const paint = (text: string, active: boolean, answered: boolean) =>
+		active
+			? theme.bg("selectedBg", theme.fg("text", text))
+			: theme.fg(answered ? "success" : "muted", text);
 	const tabs = state.questions.map((question, index) => {
 		const active = state.activeTabIndex === index;
 		const answered = isQuestionAnswered(state, question.id);
@@ -70,19 +313,26 @@ function renderTabs(state: AskState, theme: Theme, width: number): string {
 		const text = ` ${marker} ${question.label} `;
 		return {
 			width: visibleWidth(text),
-			render: active
-				? theme.bg("selectedBg", theme.fg("text", text))
-				: theme.fg(answered ? "success" : "muted", text),
+			text: `${marker} ${question.label}`,
+			wrap: (rowWidth: number) =>
+				wrapText(`${marker} ${question.label}`, Math.max(1, rowWidth - 2)).map(
+					(line) => paint(` ${line} `, active, answered)
+				),
+			render: paint(text, active, answered),
 		};
 	});
 
 	const reviewText = " ☰ Review ";
-	tabs.push({
+	const reviewTab = {
 		width: visibleWidth(reviewText),
-		render: isSubmitTab(state)
-			? theme.bg("selectedBg", theme.fg("text", reviewText))
-			: theme.fg("success", reviewText),
-	});
+		text: reviewText.trim(),
+		wrap: (rowWidth: number) =>
+			wrapText(reviewText.trim(), Math.max(1, rowWidth - 2)).map((line) =>
+				paint(` ${line} `, isSubmitTab(state), true)
+			),
+		render: paint(reviewText, isSubmitTab(state), true),
+	};
+	tabs.push(reviewTab);
 
 	const activeIndex = Math.min(state.activeTabIndex, tabs.length - 1);
 	const availableTabWidth = Math.max(
@@ -96,14 +346,33 @@ function renderTabs(state: AskState, theme: Theme, width: number): string {
 	);
 	const leftArrow = theme.fg("dim", TAB_PREFIX.trimStart());
 	const rightArrow = theme.fg("dim", TAB_SUFFIX);
+	const activeTab = tabs[activeIndex];
+	// A label wider than the row wraps under the arrows; it is never cut.
+	if (activeTab && activeTab.width > availableTabWidth) {
+		const [first = "", ...rest] = activeTab.wrap(availableTabWidth);
+		const indent = " ".repeat(visibleWidth(TAB_PREFIX));
+		return {
+			complete: tabs.length === 1,
+			lines: [
+				`${TAB_PREFIX[0]}${leftArrow}${first}${rightArrow}`,
+				...rest.map((line) => `${indent}${line}`),
+			],
+		};
+	}
 	const visibleTabs = tabs
 		.slice(start, end + 1)
 		.map((tab) => tab.render)
 		.join(" ");
-	return truncateToWidth(
-		`${TAB_PREFIX[0]}${leftArrow}${visibleTabs}${rightArrow}`,
-		width
-	);
+	return {
+		complete: start === 0 && end === tabs.length - 1,
+		// Safety guard only: the visible tabs were chosen to fit the width.
+		lines: [
+			truncateToWidth(
+				`${TAB_PREFIX[0]}${leftArrow}${visibleTabs}${rightArrow}`,
+				width
+			),
+		],
+	};
 }
 
 function getVisibleTabRange(
@@ -189,72 +458,15 @@ function applyTabGrowth(
 	range.end = nextIndex;
 }
 
-function renderFooter(
-	config: AskConfig,
-	state: AskState,
-	width: number
-): string[] {
-	if (!config.behaviour.showFooterHints) {
-		return [];
-	}
-	let context: FooterKeymapContext;
+function getFooterContext(state: AskState): FooterKeymapContext {
 	if (state.view.kind === "input") {
-		context = "input";
-	} else if (state.view.kind === "note") {
-		context = "note";
-	} else if (isSubmitTab(state)) {
-		context = "submit";
-	} else {
-		context = getCurrentQuestion(state)?.type === "multi" ? "multi" : "default";
+		return "input";
 	}
-	return wrapDelimitedFooterHints(
-		fitFooterHints(getFooterHints(config, context), width),
-		width
-	);
-}
-
-/** Drop the least useful hints until the footer fits one line; essential hints always stay. */
-function fitFooterHints(hints: readonly FooterHint[], width: number): string {
-	const kept = [...hints];
-	const render = () => ` ${kept.map((hint) => hint.text).join(" · ")}`;
-	while (visibleWidth(render()) > width) {
-		let dropIndex = -1;
-		for (const [index, hint] of kept.entries()) {
-			const current = kept[dropIndex]?.dropRank ?? Number.POSITIVE_INFINITY;
-			if (hint.dropRank !== undefined && hint.dropRank < current) {
-				dropIndex = index;
-			}
-		}
-		if (dropIndex < 0) {
-			break;
-		}
-		kept.splice(dropIndex, 1);
+	if (state.view.kind === "note") {
+		return "note";
 	}
-	return render();
-}
-
-function wrapDelimitedFooterHints(footer: string, width: number): string[] {
-	return footer.split(" · ").reduce<string[]>((lines, chunk) => {
-		const current = lines.at(-1) ?? "";
-		const next = current ? `${current} · ${chunk}` : chunk;
-		const fitsCurrentLine = visibleWidth(next) <= width;
-		if (fitsCurrentLine) {
-			if (current) {
-				lines[lines.length - 1] = next;
-			} else {
-				lines.push(next);
-			}
-			return lines;
-		}
-
-		const wrappedChunk = wrapText(chunk, Math.max(1, width - 1)).map(
-			(line) => ` ${line}`
-		);
-		if (!current) {
-			lines.push(...wrappedChunk);
-			return lines;
-		}
-		lines.push(...wrappedChunk);
-		return lines;
-	}, []);
+	if (isSubmitTab(state)) {
+		return "submit";
+	}
+	return getCurrentQuestion(state)?.type === "multi" ? "multi" : "default";
 }

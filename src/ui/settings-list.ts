@@ -1,4 +1,5 @@
 import {
+	type TuiMouseEvent,
 	truncateToWidth,
 	visibleWidth,
 	wrapTextWithAnsi,
@@ -7,11 +8,22 @@ import { DEFAULT_ASK_CONFIG, normalizeAskConfig } from "../config/defaults.ts";
 import type { AskConfig } from "../config/schema.ts";
 import type { AskConfigNotice } from "../config/store.ts";
 import {
+	formatKeybindingLabel,
 	getAskContextBindings,
 	matchesBinding,
 	renderSettingsFooterKeymaps,
 } from "../constants/keymaps.ts";
 import { UI_TEXT } from "../constants/ui.ts";
+import {
+	areHintsPinned,
+	getArrowScrollTop,
+	getScrollCount,
+	getScrollThumb,
+	hasFrameRules,
+	type RowRange,
+	windowScrollRegion,
+} from "../state/form-layout.ts";
+import { getScrollBodyWidth, renderRegion } from "./render.ts";
 
 interface Theme {
 	bg(color: string, text: string): string;
@@ -27,16 +39,16 @@ interface AskSettingsListOptions {
 	configPath: string;
 	notice?: AskConfigNotice;
 	onClose: () => void;
+	/** Set while an ask form is open: the minimize key closes settings and minimizes it. */
+	onMinimize?: () => void;
 	onSave: (config: AskConfig) => Promise<AskConfig>;
 	savedConfig: AskConfig;
 	tui: TuiLike;
 }
 
-const DESCRIPTION_LINE_COUNT = 3;
 // Rows start with one column of padding, then the cursor slot.
 const ROW_INDENT = "   ";
 const COMPACT_WIDTH = 40;
-const MIN_ROWS_WITH_CUES = 3;
 const RESET_CONFIRMATION_MS = 2000;
 const OVERLAY_HEIGHT_FRACTION = 0.9;
 
@@ -61,7 +73,7 @@ interface ToggleSetting extends BaseSetting {
 
 type Setting = ActionSetting | ToggleSetting;
 
-const SETTINGS = [
+export const SETTINGS = [
 	{
 		description:
 			"Auto-submit completed ask flows when no question or option notes were added.",
@@ -121,10 +133,19 @@ const SETTINGS = [
 
 type SettingKey = ToggleSettingKey;
 
-/** Absolute line indexes of one rendered setting row. */
-interface SettingLines {
-	first: number;
-	last: number;
+interface SettingsContent {
+	/** Each setting's label and description, in content rows. */
+	blocks: RowRange[];
+	lines: string[];
+}
+
+interface SettingsScroll {
+	blocks: RowRange[];
+	/** The view follows the focused setting until the wheel scrolls it. */
+	followFocus: boolean;
+	maxTop: number;
+	regionRows: number;
+	top: number;
 }
 
 export class AskSettingsList {
@@ -136,10 +157,18 @@ export class AskSettingsList {
 	private notice?: AskConfigNotice;
 	private readonly configPath: string;
 	private readonly onClose: () => void;
+	private readonly onMinimize?: () => void;
 	private readonly onSave: (config: AskConfig) => Promise<AskConfig>;
 	private readonly theme: Theme;
 	private readonly tui: TuiLike;
-	private windowStart = 0;
+	// Opens at the top of the scroll region, like the form; focus-follow resumes with the first key.
+	private scroll: SettingsScroll = {
+		blocks: [],
+		followFocus: false,
+		maxTop: 0,
+		regionRows: 1,
+		top: 0,
+	};
 
 	constructor(theme: Theme, options: AskSettingsListOptions) {
 		this.theme = theme;
@@ -147,6 +176,7 @@ export class AskSettingsList {
 		this.configPath = options.configPath;
 		this.notice = options.notice;
 		this.onClose = options.onClose;
+		this.onMinimize = options.onMinimize;
 		this.onSave = options.onSave;
 		this.tui = options.tui;
 	}
@@ -157,155 +187,220 @@ export class AskSettingsList {
 			this.close();
 			return;
 		}
+		if (
+			this.onMinimize &&
+			matchesBinding(
+				data,
+				getAskContextBindings(this.config, "global").minimize
+			)
+		) {
+			this.close();
+			this.onMinimize();
+			return;
+		}
 		if (matchesBinding(data, bindings.previousOption)) {
-			this.moveFocus(-1);
+			this.arrow(-1);
 			return;
 		}
 		if (matchesBinding(data, bindings.nextOption)) {
-			this.moveFocus(1);
+			this.arrow(1);
 			return;
 		}
 		if (matchesBinding(data, bindings.toggle)) {
+			this.scroll.followFocus = true;
 			this.activateSelectedSetting();
 		}
 	}
 
 	render(width: number): string[] {
 		const innerWidth = Math.max(24, width - 2);
-		const lines = [
-			this.topBorder(innerWidth),
-			this.line(
-				center(this.theme.fg("accent", "@fasalzein/pi-ask"), innerWidth),
-				innerWidth
-			),
-			this.line("", innerWidth),
+		const budget = this.getRowBudget();
+		const rules = hasFrameRules(budget);
+		const contentWidth = getScrollBodyWidth(innerWidth);
+		const content = this.renderContent(contentWidth);
+		const title = center(
+			this.theme.fg("accent", "@fasalzein/pi-ask"),
+			innerWidth
+		);
+		const notices = this.renderNotices(contentWidth);
+		const top = rules ? [this.topBorder(innerWidth)] : [];
+		const bottom = rules ? [this.bottomBorder(innerWidth)] : [];
+		const whole = [
+			title,
+			"",
+			...content.lines,
+			...(notices.length > 0 ? ["", ...notices] : []),
+			"",
+			...this.renderHints(contentWidth, ""),
 		];
+		if (whole.length + top.length + bottom.length <= budget) {
+			this.scroll = { ...this.scroll, maxTop: 0, top: 0 };
+			return this.frame(top, whole, bottom, innerWidth, width);
+		}
+		const region = this.layoutRegion({
+			budget,
+			content,
+			contentWidth,
+			innerWidth,
+			pinnedRows: top.length + bottom.length + 1 + notices.length,
+		});
+		return this.frame(
+			top,
+			[title, ...region.lines, ...notices, ...region.hints],
+			bottom,
+			innerWidth,
+			width
+		);
+	}
 
+	/** Scrolls like the form: the shared scroll window, edge rule and scrollbar. */
+	private layoutRegion(args: {
+		budget: number;
+		content: SettingsContent;
+		contentWidth: number;
+		innerWidth: number;
+		pinnedRows: number;
+	}): { hints: string[]; lines: string[] } {
+		const { budget, content, contentWidth, innerWidth, pinnedRows } = args;
+		const reserve = `↓ ${content.lines.length}`;
+		const pinnedHintRows = this.renderHints(contentWidth, reserve).length;
+		const pinHints = areHintsPinned(pinnedRows + pinnedHintRows, budget);
+		const lines = pinHints
+			? content.lines
+			: [...content.lines, ...this.renderHints(contentWidth, reserve)];
+		const regionRows = Math.max(
+			1,
+			budget - pinnedRows - (pinHints ? pinnedHintRows : 0)
+		);
+		const view = windowScrollRegion({
+			contentRows: lines.length,
+			focus: content.blocks[this.focusIndex],
+			followFocus: this.scroll.followFocus,
+			regionRows,
+			top: this.scroll.top,
+		});
+		const shownRows = Math.min(regionRows, lines.length);
+		this.scroll = {
+			blocks: content.blocks,
+			followFocus: this.scroll.followFocus,
+			maxTop: view.maxTop,
+			regionRows: shownRows,
+			top: view.top,
+		};
+		const scrollCount = getScrollCount(view.above, view.below);
+		const hints = this.renderHints(contentWidth, scrollCount, reserve);
+		if (!pinHints) {
+			// Unpinned hints carry the live count on their last row.
+			lines.splice(lines.length - hints.length, hints.length, ...hints);
+		}
+		const region = renderRegion({
+			content: lines,
+			contentWidth: innerWidth - 1,
+			rows: view.rows,
+			shownRows,
+			theme: this.theme,
+			thumb: getScrollThumb(lines.length, shownRows, view.above),
+		});
+		return { hints: pinHints ? hints : [], lines: region };
+	}
+
+	private frame(
+		top: string[],
+		rows: string[],
+		bottom: string[],
+		innerWidth: number,
+		width: number
+	): string[] {
+		return (
+			[...top, ...rows.map((row) => this.line(row, innerWidth)), ...bottom]
+				// Safety guard only: each row is laid out to the width.
+				.map((line) => truncateToWidth(line, width))
+		);
+	}
+
+	/** Pi clips overlays from the top, so the view keeps within the overlay's rows. */
+	private getRowBudget(): number {
+		const rows = this.tui.terminal.rows;
+		return Math.max(
+			1,
+			Math.min(Math.floor(rows * OVERLAY_HEIGHT_FRACTION), rows - 2)
+		);
+	}
+
+	/** Scroll-region content: config notice, every setting with its description, the minimize row. */
+	private renderContent(width: number): SettingsContent {
+		const lines: string[] = [];
 		this.appendWrapped(
 			lines,
 			this.theme.fg(
 				"muted",
 				"Edit this config file to customize keymaps, notifications, and extraction settings:"
 			),
-			innerWidth
+			width
 		);
-		this.appendWrapped(
-			lines,
-			this.theme.fg("accent", this.configPath),
-			innerWidth,
-			{
-				center: true,
-			}
-		);
-
-		lines.push(this.line("", innerWidth));
-		const settingLines = this.appendSettings(lines, innerWidth);
-
-		this.appendSelectedDescription(lines, innerWidth);
-		const noticeStart = lines.length;
-		this.appendNotice(lines, innerWidth);
-
-		lines.push(this.line("", innerWidth));
-		const footerStart = lines.length;
-		this.appendFooter(lines, innerWidth);
-		lines.push(this.bottomBorder(innerWidth));
-
-		return this.windowLines(
-			lines,
-			noticeStart,
-			footerStart,
-			settingLines,
-			innerWidth
-		).map((line) => truncateToWidth(line, width));
+		this.appendWrapped(lines, this.theme.fg("accent", this.configPath), width, {
+			center: true,
+		});
+		lines.push("");
+		const blocks = this.appendSettings(lines, width);
+		this.appendMinimizeKey(lines, width);
+		return { blocks, lines };
 	}
 
-	private appendSettings(lines: string[], innerWidth: number): SettingLines[] {
+	/** Key hints wrap, all shown; the scroll count sits right-aligned on the last row. */
+	private renderHints(
+		width: number,
+		scrollCount: string,
+		reserve = scrollCount
+	): string[] {
+		const textWidth = Math.max(1, width - 1);
+		const rows = wrapTextWithAnsi(
+			renderSettingsFooterKeymaps(this.config),
+			textWidth
+		);
+		const reserveWidth = Math.max(
+			visibleWidth(scrollCount),
+			visibleWidth(reserve)
+		);
+		const last = rows.at(-1) ?? "";
+		if (reserveWidth > 0 && visibleWidth(last) + 1 + reserveWidth > textWidth) {
+			rows.push("");
+		}
+		return rows.map((row, index) => {
+			const count = index === rows.length - 1 ? scrollCount : "";
+			const gap = Math.max(
+				count ? 1 : 0,
+				textWidth - visibleWidth(row) - visibleWidth(count)
+			);
+			return ` ${this.theme.fg("dim", `${row}${" ".repeat(gap)}${count}`)}`;
+		});
+	}
+
+	private appendSettings(lines: string[], width: number): RowRange[] {
 		let previousSection: SettingSection | undefined;
-		const settingLines: SettingLines[] = [];
+		const blocks: RowRange[] = [];
 		for (const [index, setting] of SETTINGS.entries()) {
 			if (setting.section !== previousSection) {
-				this.appendSection(lines, setting.section, previousSection, innerWidth);
+				if (previousSection) {
+					lines.push("");
+				}
+				lines.push(this.theme.fg("accent", ` ${setting.section}`));
 				previousSection = setting.section;
 			}
-			const first = lines.length;
-			for (const settingLine of this.renderSetting(
-				setting,
-				index,
-				innerWidth
+			const start = lines.length;
+			lines.push(...this.renderSetting(setting, index, width));
+			for (const line of wrapTextWithAnsi(
+				this.theme.fg("muted", setting.description),
+				Math.max(1, width - ROW_INDENT.length)
 			)) {
-				lines.push(this.line(settingLine, innerWidth));
+				lines.push(`${ROW_INDENT}${line}`);
 			}
-			settingLines.push({ first, last: lines.length - 1 });
-			if (innerWidth < COMPACT_WIDTH && index < SETTINGS.length - 1) {
-				lines.push(this.line("", innerWidth));
+			blocks.push({ start, end: lines.length });
+			if (width < COMPACT_WIDTH && index < SETTINGS.length - 1) {
+				lines.push("");
 			}
 		}
-
-		return settingLines;
-	}
-
-	private appendSection(
-		lines: string[],
-		section: SettingSection,
-		previousSection: SettingSection | undefined,
-		innerWidth: number
-	): void {
-		if (previousSection) {
-			lines.push(this.line("", innerWidth));
-		}
-		lines.push(this.line(this.theme.fg("accent", ` ${section}`), innerWidth));
-	}
-
-	private windowLines(
-		lines: string[],
-		noticeStart: number,
-		footerStart: number,
-		settingLines: SettingLines[],
-		innerWidth: number
-	): string[] {
-		// Pi clips overlays from the top. Window here so focus and close keys survive.
-		const rows = this.tui.terminal.rows;
-		const maxRows = Math.max(
-			1,
-			Math.min(Math.floor(rows * OVERLAY_HEIGHT_FRACTION), rows - 2)
-		);
-		if (lines.length <= maxRows) {
-			this.windowStart = 0;
-			return lines;
-		}
-
-		const body = lines.slice(1, noticeStart);
-		const footer = [
-			...lines.slice(noticeStart, footerStart - 1),
-			...lines.slice(footerStart, -1),
-		];
-		const bodyHeight = Math.max(1, maxRows - footer.length - 2);
-		// Body indexes are one less than line indexes (the top border is excluded).
-		const settings = settingLines.map(({ first, last }) => ({
-			first: first - 1,
-			last: last - 1,
-		}));
-		const focused = settings[this.focusIndex] ?? { first: 0, last: 0 };
-		const window = new SettingsWindow(settings, body.length, bodyHeight);
-		this.windowStart = window.fit(this.windowStart, focused);
-
-		const { above, below, contentEnd, contentStart } = window.at(
-			this.windowStart
-		);
-		const cue = (text: string) =>
-			this.line(this.theme.fg("dim", `${ROW_INDENT}${text}`), innerWidth);
-		return [
-			lines[0] ?? "",
-			...(contentStart > this.windowStart
-				? [cue(`↑ ${above} more above`)]
-				: []),
-			...body.slice(contentStart, contentEnd),
-			...(contentEnd < this.windowStart + bodyHeight
-				? [cue(`↓ ${below} more below`)]
-				: []),
-			...footer,
-			this.bottomBorder(innerWidth),
-		];
+		return blocks;
 	}
 
 	invalidate(): void {
@@ -316,78 +411,46 @@ export class AskSettingsList {
 		this.close();
 	}
 
-	private appendFooter(lines: string[], innerWidth: number): void {
-		if (innerWidth < COMPACT_WIDTH) {
-			const footer = renderSettingsFooterKeymaps(this.config);
-			for (const line of wrapTextWithAnsi(footer, innerWidth - 2)) {
-				lines.push(this.line(this.theme.fg("dim", ` ${line}`), innerWidth));
-			}
-			return;
-		}
+	/** Read-only row: the minimize key is not a setting, but it is listed here. */
+	private appendMinimizeKey(lines: string[], width: number): void {
+		const keys = this.config.keymaps.global.minimize
+			.map(formatKeybindingLabel)
+			.join(" / ");
+		lines.push("");
 		this.appendWrapped(
 			lines,
-			this.theme.fg("dim", renderSettingsFooterKeymaps(this.config)),
-			innerWidth
+			this.theme.fg("muted", `Minimize / restore: ${keys}`),
+			width
 		);
 	}
 
-	private appendSelectedDescription(lines: string[], innerWidth: number): void {
-		const selectedSetting = SETTINGS[this.focusIndex];
-		if (!selectedSetting) {
-			return;
-		}
-		lines.push(this.line("", innerWidth));
-		const wrapWidth = innerWidth - 2;
-		const descriptionLines = wrapTextWithAnsi(
-			this.theme.fg("muted", selectedSetting.description),
-			wrapWidth
-		).slice(0, DESCRIPTION_LINE_COUNT);
-		// Reserve the longest description at this width so the overlay height stays fixed as focus moves.
-		const reservedLines = Math.min(
-			DESCRIPTION_LINE_COUNT,
-			Math.max(
-				...SETTINGS.map(
-					(setting) => wrapTextWithAnsi(setting.description, wrapWidth).length
-				)
-			)
-		);
-		for (const line of descriptionLines) {
-			lines.push(this.line(` ${line}`, innerWidth));
-		}
-		for (let index = descriptionLines.length; index < reservedLines; index++) {
-			lines.push(this.line("", innerWidth));
-		}
-	}
-
-	private appendNotice(lines: string[], innerWidth: number): void {
+	/** Load warnings and save errors stay pinned above the key hints. */
+	private renderNotices(width: number): string[] {
+		const lines: string[] = [];
 		if (this.notice) {
-			lines.push(this.line("", innerWidth));
 			this.appendWrapped(
 				lines,
 				this.theme.fg(
 					this.notice.kind === "success" ? "accent" : "warning",
 					this.notice.text
 				),
-				innerWidth
+				width
 			);
 		}
 		if (this.error) {
-			lines.push(this.line("", innerWidth));
-			this.appendWrapped(lines, this.theme.fg("error", this.error), innerWidth);
+			this.appendWrapped(lines, this.theme.fg("error", this.error), width);
 		}
+		return lines;
 	}
 
 	private appendWrapped(
 		lines: string[],
 		content: string,
-		innerWidth: number,
+		width: number,
 		options: { center?: boolean } = {}
 	): void {
-		for (const line of wrapTextWithAnsi(content, innerWidth - 2)) {
-			const contentLine = options.center
-				? center(line, innerWidth)
-				: ` ${line}`;
-			lines.push(this.line(contentLine, innerWidth));
+		for (const line of wrapTextWithAnsi(content, Math.max(1, width - 1))) {
+			lines.push(` ${options.center ? center(line, width - 1) : line}`);
 		}
 	}
 
@@ -401,9 +464,7 @@ export class AskSettingsList {
 			? this.theme.fg("accent", UI_TEXT.cursor)
 			: ROW_INDENT;
 		const continuationPrefix = ROW_INDENT;
-		if (setting.type === "action") {
-			return [center(this.renderSettingValue(setting, selected), innerWidth)];
-		}
+		// Actions show their label like toggles: every label is shown in full.
 		const value = this.renderSettingValue(setting, selected);
 		const valueWidth = visibleWidth(value);
 		const labelWidth = Math.max(
@@ -446,8 +507,45 @@ export class AskSettingsList {
 			: this.config.behaviour[key];
 	}
 
+	/** The wheel scrolls the region freely and suspends focus-follow until the next key. */
+	handleMouse(event: TuiMouseEvent): { handled: true } | undefined {
+		if (event.type !== "wheel" || !event.wheelDelta) {
+			return;
+		}
+		const { maxTop, top } = this.scroll;
+		const next = Math.max(0, Math.min(maxTop, top + event.wheelDelta));
+		if (next === top) {
+			return;
+		}
+		this.scroll = { ...this.scroll, followFocus: false, top: next };
+		this.tui.requestRender();
+		return { handled: true };
+	}
+
+	/** The form's arrow edge rule: scroll at the edges and through tall blocks first. */
+	private arrow(delta: 1 | -1): void {
+		const { blocks, maxTop, regionRows, top } = this.scroll;
+		const next = getArrowScrollTop({
+			direction: delta,
+			focus: blocks[this.focusIndex],
+			isFirst: this.focusIndex === 0,
+			isLast: this.focusIndex === SETTINGS.length - 1,
+			maxTop,
+			regionRows,
+			top,
+		});
+		if (next === undefined) {
+			this.moveFocus(delta);
+			return;
+		}
+		this.resetConfirmUntil = 0;
+		this.scroll = { ...this.scroll, followFocus: false, top: next };
+		this.tui.requestRender();
+	}
+
 	private moveFocus(delta: 1 | -1): void {
 		this.resetConfirmUntil = 0;
+		this.scroll.followFocus = true;
 		this.focusIndex =
 			(this.focusIndex + delta + SETTINGS.length) % SETTINGS.length;
 		this.tui.requestRender();
@@ -527,7 +625,8 @@ export class AskSettingsList {
 	}
 
 	private line(content: string, innerWidth: number): string {
-		const clipped = truncateToWidth(content, innerWidth, "…");
+		// Safety guard only: every caller wraps its content to the inner width.
+		const clipped = truncateToWidth(content, innerWidth, "");
 		return `${this.theme.fg("border", "│")}${padToWidth(clipped, innerWidth)}${this.theme.fg("border", "│")}`;
 	}
 
@@ -537,77 +636,6 @@ export class AskSettingsList {
 		}
 		this.closed = true;
 		this.onClose();
-	}
-}
-
-interface WindowView {
-	/** Settings whose first line is hidden above the content rows. */
-	above: number;
-	/** Settings whose last line is hidden below the content rows. */
-	below: number;
-	contentEnd: number;
-	contentStart: number;
-}
-
-/**
- * Scrolls the settings body on short terminals. A cue row replaces the first or
- * last window row when settings are hidden in that direction.
- */
-class SettingsWindow {
-	private readonly bodyHeight: number;
-	private readonly bodyLength: number;
-	private readonly settings: SettingLines[];
-
-	constructor(
-		settings: SettingLines[],
-		bodyLength: number,
-		bodyHeight: number
-	) {
-		this.settings = settings;
-		this.bodyLength = bodyLength;
-		this.bodyHeight = bodyHeight;
-	}
-
-	at(start: number): WindowView {
-		const end = start + this.bodyHeight;
-		// Cue rows need room for at least one content row between them.
-		const cuesFit = this.bodyHeight >= MIN_ROWS_WITH_CUES;
-		const hasAbove =
-			cuesFit && this.settings.some(({ first }) => first < start);
-		const hasBelow = cuesFit && this.settings.some(({ last }) => last >= end);
-		const contentStart = hasAbove ? start + 1 : start;
-		const contentEnd = hasBelow ? end - 1 : end;
-		return {
-			above: this.settings.filter(({ first }) => first < contentStart).length,
-			below: this.settings.filter(({ last }) => last >= contentEnd).length,
-			contentEnd,
-			contentStart,
-		};
-	}
-
-	/** Returns the window start nearest to `start` that shows the focused setting. */
-	fit(start: number, focused: SettingLines): number {
-		// Keep the header visible while no setting is hidden above.
-		if (this.shows(0, focused)) {
-			return 0;
-		}
-		// The body is short, so test every start and keep the nearest one.
-		const maxStart = Math.max(0, this.bodyLength - this.bodyHeight);
-		let best = Math.max(0, Math.min(start, maxStart));
-		let bestDistance = Number.POSITIVE_INFINITY;
-		for (let candidate = 0; candidate <= maxStart; candidate++) {
-			const distance = Math.abs(candidate - start);
-			if (distance < bestDistance && this.shows(candidate, focused)) {
-				best = candidate;
-				bestDistance = distance;
-			}
-		}
-		return best;
-	}
-
-	private shows(start: number, focused: SettingLines): boolean {
-		const view = this.at(start);
-		return focused.first >= view.contentStart && focused.last < view.contentEnd;
 	}
 }
 

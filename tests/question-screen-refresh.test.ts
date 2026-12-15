@@ -5,6 +5,8 @@ import { createInitialState } from "../src/state/create.ts";
 import { applyNumberShortcut, moveOption } from "../src/state/transitions.ts";
 import { renderAskScreen } from "../src/ui/render.ts";
 
+const COUNT_BELOW = /↓ \d+$/;
+
 const theme = {
 	fg: (_color: string, text: string) => text,
 	bg: (_color: string, text: string) => text,
@@ -64,10 +66,15 @@ for (const width of [60, 100, 140]) {
 			lines.slice(labelIndex + 1, labelIndex + 1 + description.length),
 			description
 		);
+		// DESIGN.md Key hints (round 4, A): every hint, wrapped hint by hint.
 		const footers: Record<number, string[]> = {
-			60: [" Enter confirm · N/Shift+N note · Esc dismiss · ? settings"],
+			60: [
+				" ↑↓ move · 1-9 pick · Tab question · Enter confirm",
+				" N/Shift+N note · T type · Esc dismiss · ? settings",
+			],
 			100: [
-				" 1-9 pick · Tab question · Enter confirm · N/Shift+N note · T type · Esc dismiss · ? settings",
+				" ↑↓ move · 1-9 pick · Tab question · Enter confirm · N/Shift+N note · T type · Esc dismiss",
+				" ? settings",
 			],
 			140: [
 				" ↑↓ move · 1-9 pick · Tab question · Enter confirm · N/Shift+N note · T type · Esc dismiss · ? settings",
@@ -130,13 +137,14 @@ test("multi question shows checked count and selected option in a short viewport
 	for (let index = 0; index < 4; index++) {
 		state = moveOption(state, 1);
 	}
+	// 36 available rows give an 18-row form (height budget: half the rows).
 	const viewport = {
-		rows: 18,
+		rows: 36,
 		scrollTop: 0,
-		reviewScrollTop: 0,
-		reviewPageRows: 0,
-		optionStarts: [],
-		bodyRows: 0,
+		optionStarts: [] as number[],
+		regionRows: 0,
+		maxTop: 0,
+		formRows: 0,
 	};
 	const lines = renderAskScreen({
 		config: DEFAULT_ASK_CONFIG,
@@ -148,16 +156,25 @@ test("multi question shows checked count and selected option in a short viewport
 	});
 	assert.equal(lines.length, 18);
 	assert(lines.includes(" Pick any · 3 of 16 selected"));
-	assert(lines.includes(" ▶ 12. [ ] SSO"));
+	// Scrolled rows end in the scrollbar column.
+	assert(lines.some((line) => line.startsWith(" ▶ 12. [ ] SSO ")));
 	assert(
 		lines.some((line) => line.includes("[✓] Feature")) ||
 			lines.some((line) => line.includes("more options above"))
 	);
-	// The multi footer is 102 columns without the arrow hint, so 100 columns also drops the toggle hint.
-	assert(
-		lines.includes(
-			" Tab question · Enter continue · N/Shift+N note · T type · Esc dismiss · ? settings"
-		)
-	);
-	assert(lines.at(-2)?.includes("settings"));
+	// Every multi hint shows, wrapped; the last hint row carries the scroll count.
+	const hints = lines.slice(-4, -1).join("\n");
+	for (const hint of [
+		"↑↓ move",
+		"Space/1-9 toggle",
+		"Tab question",
+		"Enter continue",
+		"N/Shift+N note",
+		"T type",
+		"Esc dismiss",
+		"? settings",
+	]) {
+		assert(hints.includes(hint), hint);
+	}
+	assert.match(lines.at(-2) ?? "", COUNT_BELOW);
 });

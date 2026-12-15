@@ -124,6 +124,7 @@ function cloneKeymaps(keymaps: AskConfigKeymaps): AskConfigKeymaps {
 		global: {
 			dismiss: [...keymaps.global.dismiss],
 			settings: [...keymaps.global.settings],
+			minimize: [...keymaps.global.minimize],
 		},
 		main: {
 			cancel: [...keymaps.main.cancel],
@@ -132,6 +133,8 @@ function cloneKeymaps(keymaps: AskConfigKeymaps): AskConfigKeymaps {
 			pageDown: [...keymaps.main.pageDown],
 			previewUp: [...keymaps.main.previewUp],
 			previewDown: [...keymaps.main.previewDown],
+			previewLeft: [...keymaps.main.previewLeft],
+			previewRight: [...keymaps.main.previewRight],
 			confirm: [...keymaps.main.confirm],
 			nextOption: [...keymaps.main.nextOption],
 			nextTab: [...keymaps.main.nextTab],

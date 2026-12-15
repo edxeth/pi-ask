@@ -90,6 +90,7 @@ export const DEFAULT_ASK_KEYMAPS: AskConfigKeymaps = {
 	global: {
 		dismiss: ["ctrl+c"],
 		settings: ["?"],
+		minimize: ["alt+?"],
 	},
 	main: {
 		confirm: ["enter"],
@@ -99,6 +100,8 @@ export const DEFAULT_ASK_KEYMAPS: AskConfigKeymaps = {
 		pageDown: ["shift+down", "pageDown"],
 		previewUp: ["["],
 		previewDown: ["]"],
+		previewLeft: ["<"],
+		previewRight: [">"],
 		toggle: ["space"],
 		nextTab: ["tab", "right"],
 		previousTab: ["shift+tab", "left"],
@@ -135,6 +138,7 @@ const DESCRIPTIONS: Record<AskKeymapContext, Record<string, string>> = {
 	global: {
 		dismiss: "Dismiss the active ask surface",
 		settings: "Open ask settings",
+		minimize: "Minimize or restore the ask form",
 	},
 	main: {
 		confirm: "Confirm selection, continue, or submit",
@@ -144,6 +148,8 @@ const DESCRIPTIONS: Record<AskKeymapContext, Record<string, string>> = {
 		pageDown: "Move one page down",
 		previewUp: "Scroll preview up",
 		previewDown: "Scroll preview down",
+		previewLeft: "Pan preview drawings left",
+		previewRight: "Pan preview drawings right",
 		toggle: "Toggle selected option",
 		nextTab: "Switch to next tab",
 		previousTab: "Switch to previous tab",
@@ -218,8 +224,50 @@ export function matchesBinding(data: string, binding: AskKeyBinding): boolean {
 		if (key.length === 1) {
 			return data === key;
 		}
-		return matchesKey(data, key as KeyId);
+		return getKeyVariants(key).some((variant) =>
+			matchesKey(data, variant as KeyId)
+		);
 	});
+}
+
+// US-layout base keys of shifted symbols. Terminals report Alt+? as Alt+?
+// (legacy) or as Alt+Shift+/ (kitty), so a binding matches both forms.
+const SHIFTED_SYMBOL_BASE: Readonly<Record<string, string>> = {
+	"?": "/",
+	"!": "1",
+	"@": "2",
+	"#": "3",
+	$: "4",
+	"%": "5",
+	"^": "6",
+	"&": "7",
+	"*": "8",
+	"(": "9",
+	")": "0",
+	_: "-",
+	"{": "[",
+	"}": "]",
+	"|": "\\",
+	":": ";",
+	'"': "'",
+	"<": ",",
+	">": ".",
+	"~": "`",
+};
+
+/** A modified shifted symbol also matches its Shift+base and Shift+symbol forms. */
+export function getKeyVariants(key: string): string[] {
+	const parts = key.split("+");
+	const base = parts.at(-1) ?? "";
+	const modifiers = parts.slice(0, -1);
+	const unshifted = SHIFTED_SYMBOL_BASE[base];
+	if (!unshifted || modifiers.length === 0 || modifiers.includes("shift")) {
+		return [key];
+	}
+	const shifted = MODIFIER_ORDER.filter(
+		(modifier) => modifier === "shift" || modifiers.includes(modifier)
+	);
+	return [key, [...shifted, unshifted].join("+"), [...shifted, base].join("+")];
 }
 
 export function matchesDigitShortcut(data: string): number | null {
@@ -308,18 +356,21 @@ export function getAskKeymaps(config: AskConfig): {
 	};
 }
 
-/** A footer hint; hints with a `dropRank` are hidden, lowest rank first, when the footer does not fit one line. */
+/** A footer hint; every hint is shown, wrapped over as many rows as it needs. */
 export interface FooterHint {
-	dropRank?: number;
 	text: string;
 }
 
-// Least useful first: arrow movement, then number keys, then type change, then tab/back movement.
-const FOOTER_DROP_RANK = { move: 1, pick: 2, type: 3, tab: 4 } as const;
+/** Preview hints that show only while they act: scroll while the form overflows, pan while a preview pans. */
+export interface PreviewHintFlags {
+	pan: boolean;
+	scroll: boolean;
+}
 
 export function getFooterHints(
 	config: AskConfig,
-	context: FooterKeymapContext
+	context: FooterKeymapContext,
+	preview: PreviewHintFlags = { pan: false, scroll: false }
 ): readonly FooterHint[] {
 	const global = getGlobalBindings(config);
 	const main = getAskContextBindings(config, "main");
@@ -332,12 +383,20 @@ export function getFooterHints(
 		"question",
 		formatKeybindingLabel(config.keymaps.main.nextTab[0] ?? "tab")
 	);
-	const move = { text: `${moveLabel} move`, dropRank: FOOTER_DROP_RANK.move };
-	const tab = { text: questionHint, dropRank: FOOTER_DROP_RANK.tab };
-	const type = {
-		text: footerHint(main.changeQuestionType, "type"),
-		dropRank: FOOTER_DROP_RANK.type,
-	};
+	const previewHints: FooterHint[] = [];
+	if (preview.scroll) {
+		previewHints.push({
+			text: `${main.previewUp.label} ${main.previewDown.label} scroll`,
+		});
+	}
+	if (preview.pan) {
+		previewHints.push({
+			text: `${main.previewLeft.label} ${main.previewRight.label} pan`,
+		});
+	}
+	const move = { text: `${moveLabel} move` };
+	const tab = { text: questionHint };
+	const type = { text: footerHint(main.changeQuestionType, "type") };
 	const settings = { text: footerHint(global.settings, "settings") };
 	const hintsByContext: Record<FooterKeymapContext, readonly FooterHint[]> = {
 		input: [
@@ -351,9 +410,9 @@ export function getFooterHints(
 			settings,
 		],
 		submit: [
-			{ text: `${moveLabel} action`, dropRank: FOOTER_DROP_RANK.move },
+			{ text: `${moveLabel} action` },
 			{ text: footerHint(main.confirm, "confirm") },
-			{ text: "1-3 pick", dropRank: FOOTER_DROP_RANK.pick },
+			{ text: "1-3 pick" },
 			{
 				text: footerHint(
 					main.previousTab,
@@ -362,16 +421,15 @@ export function getFooterHints(
 						config.keymaps.main.previousTab[0] ?? "shift+tab"
 					)
 				),
-				dropRank: FOOTER_DROP_RANK.tab,
 			},
 			{ text: footerHint(main.cancel, "cancel") },
 			settings,
 		],
 		multi: [
 			move,
+			...previewHints,
 			{
 				text: `${main.toggle.label}/1-9 toggle`,
-				dropRank: FOOTER_DROP_RANK.pick,
 			},
 			tab,
 			{ text: footerHint(main.confirm, "continue") },
@@ -382,7 +440,8 @@ export function getFooterHints(
 		],
 		default: [
 			move,
-			{ text: "1-9 pick", dropRank: FOOTER_DROP_RANK.pick },
+			...previewHints,
+			{ text: "1-9 pick" },
 			tab,
 			{ text: footerHint(main.confirm, "confirm") },
 			{ text: footerHint(main.optionNote, "note", noteNavigationLabel) },
@@ -458,11 +517,7 @@ function normalizeContextKeymaps(
 	const normalized: Record<string, string[]> = {};
 	for (const action of Object.keys(defaults)) {
 		const rawValue = rawContext[action];
-		if (
-			rawValue === undefined &&
-			["pageUp", "pageDown", "previewUp", "previewDown"].includes(action) &&
-			context === "main"
-		) {
+		if (rawValue === undefined && isOptionalKeymapAction(context, action)) {
 			normalized[action] = [...defaults[action]];
 			continue;
 		}
@@ -483,6 +538,24 @@ function normalizeContextKeymaps(
 	return duplicateError
 		? { ok: false, error: duplicateError }
 		: { ok: true, keymaps: normalized };
+}
+
+// Actions added after a config file version default when the file lacks them.
+function isOptionalKeymapAction(
+	context: AskKeymapContext,
+	action: string
+): boolean {
+	if (context === "main") {
+		return [
+			"pageUp",
+			"pageDown",
+			"previewUp",
+			"previewDown",
+			"previewLeft",
+			"previewRight",
+		].includes(action);
+	}
+	return context === "global" && action === "minimize";
 }
 
 function normalizeBindingList(
@@ -533,13 +606,14 @@ function validateCrossContextConflicts(
 	keymaps: AskConfigKeymaps
 ): string | undefined {
 	const globalSeen = new Map(
-		flattenBindings(keymaps.global).map(({ action, key }) => [
-			key,
-			`global.${action}`,
-		])
+		flattenBindings(keymaps.global).flatMap(({ action, key }) =>
+			getKeyVariants(key).map((variant) => [variant, `global.${action}`])
+		)
 	);
 	for (const { context, action, key } of flattenNonGlobalBindings(keymaps)) {
-		const existing = globalSeen.get(key);
+		const existing = getKeyVariants(key)
+			.map((variant) => globalSeen.get(variant))
+			.find(Boolean);
 		if (existing) {
 			return `Duplicate global keymap ${formatKeybindingLabel(key)} for ${existing} and ${context}.${action}.`;
 		}
@@ -661,6 +735,7 @@ function cloneKeymaps(keymaps: AskConfigKeymaps): AskConfigKeymaps {
 		global: {
 			dismiss: [...keymaps.global.dismiss],
 			settings: [...keymaps.global.settings],
+			minimize: [...keymaps.global.minimize],
 		},
 		main: {
 			confirm: [...keymaps.main.confirm],
@@ -670,6 +745,8 @@ function cloneKeymaps(keymaps: AskConfigKeymaps): AskConfigKeymaps {
 			pageDown: [...keymaps.main.pageDown],
 			previewUp: [...keymaps.main.previewUp],
 			previewDown: [...keymaps.main.previewDown],
+			previewLeft: [...keymaps.main.previewLeft],
+			previewRight: [...keymaps.main.previewRight],
 			toggle: [...keymaps.main.toggle],
 			nextTab: [...keymaps.main.nextTab],
 			previousTab: [...keymaps.main.previousTab],
