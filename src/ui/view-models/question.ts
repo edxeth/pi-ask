@@ -9,6 +9,11 @@ import {
 	isQuestionNoteOpen,
 } from "../../state/selectors.ts";
 import type { AskDisplayOption } from "../../types.ts";
+import {
+	getPreviewRightWidth,
+	measurePreviewLeftWidth,
+	previewFitsBox,
+} from "../render-helpers.ts";
 import type { QuestionRenderContext } from "../render-types.ts";
 
 export type QuestionNoteModel =
@@ -174,8 +179,24 @@ function getPreviewLayout(
 	if (selectedOption?.isCustomOption) {
 		return "custom";
 	}
-	return context.width >= UI_DIMENSIONS.previewWideMinWidth &&
-		context.options.length > 0
+	if (
+		context.width < UI_DIMENSIONS.previewWideMinWidth ||
+		context.options.length === 0
+	) {
+		return "stacked";
+	}
+	// Beside the options only when the widest preview line fits the right column.
+	const leftWidth = measurePreviewLeftWidth(
+		context.options.map((option) => ({
+			label: option.label,
+			recommended: option.recommended,
+		})),
+		context.width
+	);
+	return previewFitsBox(
+		selectedOption?.preview,
+		getPreviewRightWidth(leftWidth, context.width)
+	)
 		? "wide"
 		: "stacked";
 }

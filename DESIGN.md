@@ -1,0 +1,125 @@
+---
+name: pi-ask ask form
+description: Terminal (pi-tui) form that pi mounts in place of its editor while an ask_user call waits for the user.
+---
+
+# pi-ask ask form
+
+## Overview
+
+The ask form is an inline `ctx.ui.custom()` component in pi's editor slot, not an overlay. It must work in fullscreen pi (`"tuiMode": "fullscreen"`, mouse on) and in regular TUI mode (no mouse), on desktop panes and on a phone (Samsung Galaxy S21 Ultra in the herdr-core mobile app). **Everything is shown in full, always** (owner rule, 2026-12-15): every question, prompt, option label, description, preview, note, typed answer, review answer, key hint and settings description is rendered completely, never collapsed, shortened, clipped or truncated, at any size; what does not fit scrolls inside the form. The only two exceptions are owner verdicts: the tab bar keeps its sliding window (every tab stays reachable with Tab/←→ and its labels are never cut), and the minimized bar shortens itself by width (the user chose to minimize). The chat transcript above it keeps enough rows to read the context the questions refer to, and the form can be minimized to a reminder bar so the whole transcript can be read.
+
+## Colors
+
+pi-ask has no colour tokens of its own. It uses pi's theme roles through `theme.fg` / `theme.bg`: `accent` (title, focus), `text`, `muted`, `dim` (hints, indicators), `border` (rules, scrollbar track), `selectedBg` (active tab), `success`, `warning`. New parts reuse these roles; they add no colour values.
+
+## Layout
+
+Terms: **available rows** = terminal rows minus the rows of pi's other dock children (status, widgets, footer), as `availableAskRows()` measures today.
+
+- **Height budget**: the form is as tall as its content, at most 50% of the available rows (rounded down), and never less than 10 rows (or all available rows when fewer than 10 exist). The rest of the screen stays transcript. The same budget applies in fullscreen and in regular mode.
+
+  Available rows exclude pi's own blank spacer row above the editor slot and its 3-row footer (measured on the rig, pi 1.10.0).
+
+  | Size (measured, herdr app on S21 Ultra default display) | Transcript rows above the form (incl. pi's spacer) / form rows, measured |
+  |---|---|
+  | 48x40 | 19 / 18 |
+  | 46x33 phone portrait | 16 / 14 |
+  | 109x28 desktop pane | 13 / 12 |
+  | 48x22 | 9 / 10 |
+  | 46x18 phone portrait, keyboard open | 5 / 10 (floor) |
+  | 98x10 / 69x10 phone landscape | 1 / 6 (all available) |
+
+- **Short screens**: when the form gets fewer than 10 rows (only when fewer than 10 rows are available), its top and bottom rules are dropped, so the scroll region gets those rows. Minimize is how the transcript is read there.
+
+- **Frame rows** of a form that scrolls, top to bottom: top rule; title row (title, with the minimize button at the right end); tab row (tabs, and the position `n/N` right-aligned when not every tab fits); [pinned prompt]; scroll region; key-hint row; bottom rule. The blank spacer rows of today's layout appear only when the whole form fits without scrolling. With no title, the minimize button sits at the right end of the tab row.
+- **Pinned prompt**: the current question's prompt (with its selection count line) stays pinned under the tab row while its wrapped rows are at most one third of the form's rows (rounded down); a taller prompt scrolls as the first part of the scroll region. Nothing is cut: a scrolled prompt is reached by scrolling.
+- **Scroll region**: everything else of the current tab scrolls as one column: prompt (when not pinned), options with descriptions and recommended marks, previews, notes, the custom-answer and note editors, review answers and submit actions.
+- **Key hints** (round 4, verdict A): every hint is shown; the hints wrap to as many rows as they need at the bottom of the form, and the scroll count sits right-aligned on their last row. No hint is dropped.
+- **Pinned-rows limit** (round 4): the pinned parts (title row, tab row, pinned prompt, notices, key-hint rows) leave at least half of the form's rows to the scroll region. When they would not, the key-hint rows stop being pinned and become the last lines of the scroll region (the prompt already scrolls under its one-third rule). The title row with `[ – ]` and the tab row stay pinned always. Nothing is dropped either way.
+- **Tab bar** (round 4, verdict B): keeps today's sliding window with `←` `→` and the `n/N` position; a tab label is never cut (a label wider than the row wraps).
+
+## Components
+
+- **Scroll cue** (verdict iii): scroll-region content wraps at width − 3 (1-space left margin, text, 1 blank gap column, bar column), whether or not the bar shows, so text never touches the bar and never reflows when overflow starts. A one-column scrollbar at the right edge of the scroll region, thumb `┃` and track `│` (pi's own scrollbar glyphs), shown only while the content overflows; plus `↓ N` right-aligned in the key-hint row (N = content lines below the view), or `↑ N` when nothing is below but lines are above. No indicator rows.
+- **Scrolling and focus**: arrow keys move focus and the view follows it: the whole focused block (label, description, editor) when it fits, otherwise its label at the top. The wheel, or a swipe that the terminal sends as wheel events, over any row of the form scrolls the scroll region freely and suspends focus-follow until the next key. Page keys (`keymaps.main.pageUp/pageDown`, Shift+↑/↓ by default; PageUp/PageDown stay with the fullscreen transcript) scroll by a page. Previews have no inner scroll (see Preview).
+- **Minimize button**: `[ – ]` (5 cells) at the right end of the title row, or of the tab row when the ask has no title, at every width, in `dim`. A left click on any of its cells minimizes the form. Shown whenever the form is expanded, also when it fits without scrolling.
+- **Minimize key**: a new global keymap action `keymaps.global.minimize`, default `["alt+?"]` (configurable like every pi-ask keymap). It toggles between expanded and minimized from every view of the form: options, custom-answer editor, note editor, review, settings modal. Terminals that report Alt+? as Alt+Shift+/ must work too. It is listed in the settings/help view and docs, not in the key-hint row.
+- **Minimized bar** (verdict B): exactly one row in place of the form, no rules, the whole row on `selectedBg`. Left: `● N questions waiting` ("1 question waiting" for one), extended with the title and `· M answered` when the width allows (`● Billing database migration plan · 6 questions waiting · 2 answered`). Right: the button `[ Show · Alt+? ]` (the key label follows the configured key). When the row is too narrow, drop parts in this order: title, answered count, the key inside the button; only below that does the bar wrap to a second row. Nothing is truncated mid-word.
+- **Preview** (round 4, verdict A): a preview is rendered at full height inside the scroll region, with no box of its own that scrolls and no cut lines. It sits beside the options when its widest line fits the right column; otherwise it is stacked at full width; a prose line still wider than the full width wraps, and each continuation line starts with `↪`. A **drawing line** (one that contains a box-drawing, block or arrow character, U+2190–U+21FF, U+2500–U+259F, U+25B2–U+25C0 such as ▲▶▼◀) never wraps: when any drawing line of the preview is wider than the space, all drawing lines of that preview pan together sideways with one shared offset (round 5, verdict C). `<` and `>` (new keymaps `keymaps.main.previewLeft` `["<"]` and `previewRight` `[">"]`, main view only) move the offset by 8 columns, clamped so the widest drawing line's end can be reached; while panning, drawing lines are shown in a view one column narrower on each side, and those reserved columns show `‹` (hidden columns on the left) and `›` (the line continues on the right) or a space, so a marker never covers a character. The offset resets when focus moves to another option or tab. Prose lines of the same preview keep wrapping. When the preview is stacked, its border is dropped so the content gets the full width. The key hints show `[ ] scroll` on a preview question while the form overflows and `< > pan` while a preview pans. The preview keys (`keymaps.main.previewUp/previewDown`, `[` `]`) scroll the scroll region by half its height, so they stay useful and no key is dead.
+- **Settings view (`?`)**: every setting's description is shown in full (no line cap, no `…`); the view scrolls like the form (pinned title and wrapped hints, scroll region with scrollbar, arrow edge rule, wheel, no rules under 10 rows), inside the overlay's own height budget. The reset action shows its label "Reset config to defaults" with `[reset all]` at the right, like the toggles.
+- **Arrow keys at the edges** (round 3, verdict A): the phone's herdr app sends swipes to its own scrollback and has no Shift key, so plain arrows must reach every line.
+  - ↓: when the focused block ends below the view, scroll down by half the scroll region (at least 1 line, not past the block's end) instead of moving focus; otherwise move focus to the next item.
+  - ↑: when the focused block starts above the view, scroll up by half the region; when focus is on the first item and lines above it are hidden (a prompt that scrolls), scroll up by half the region; otherwise move focus to the previous item.
+  - A preview shown below its option (stacked) is part of that option's block, so ↓ scrolls through it before focus moves. On the review tab the actions row sits above the answers: ↓ on the last action scrolls down through the answers, ↑ scrolls back up (the rule also covers the reverse order). Plain arrows alone reach every line of every tab; no Shift, `[` `]` or wheel is needed.
+  - Inside an editor the arrows keep moving the cursor.
+- **Opening position**: a new ask and a newly opened tab start at the top of the scroll region, so a scrolling prompt is read first; focus-follow resumes with the first key. (Builder's call, confirmed by the owner in round 4.)
+- **Long typed answer** (verdict A): the custom-answer and note editors show every line inline under their option, without a height cap. While an editor has focus and its block is taller than the scroll region, the option label row sticks at the top of the scroll region and the view keeps the cursor line visible.
+
+## Do's and Don'ts
+
+- Do keep every line of the ask reachable by scrolling at every size; never truncate, clip, collapse or drop a prompt, label, description, preview, answer, key hint or settings description.
+- Do give every mouse action a key path: regular mode has no mouse.
+- Don't let the form take more than its height budget, so the chat stays readable.
+- Don't add colours or glyph sets beyond pi's theme roles and its scrollbar glyphs.
+
+## Build decisions
+
+### Tree
+- component group / height budget -> B: form at most 50% of available rows, floor 10 rows (round 1, 2026-12-15)
+- component group / pinned parts -> C: title and tab rows and key-hint row pinned, prompt pinned while it fits one third of the form (round 1, 2026-12-15)
+- component group / scroll cue -> iii: scrollbar column plus ↓ N in the key-hint row (round 1, 2026-12-15)
+- component / long typed answer -> A: inline, full height, label sticks, view follows cursor (round 1, 2026-12-15)
+- component / minimize button -> A: [ – ] at every width (round 2, 2026-12-15)
+- component / minimized bar -> B: one highlighted row, no rules (round 2, 2026-12-15)
+- component / restore triggers -> click on the bar, Enter, or the key; Esc does nothing while minimized (round 2, 2026-12-15)
+- component / minimize key -> alt+? (owner's own pick, confirmed, round 2, 2026-12-15)
+- component / new ask while minimized before -> opens expanded (round 2, 2026-12-15)
+- component group / forms under 10 rows -> A: drop top and bottom rules (round 3, 2026-12-15)
+- component / arrow keys at edges -> A: arrows scroll at the edges and through tall blocks (round 3, 2026-12-15)
+- product rule / everything shown in full, never collapsed or truncated (owner, 2026-12-15); extended to pi-ask's own chat lines (ask_user call header, transcript entry labels) (owner, final review, 2026-12-15)
+- approval / final build accepted by the owner; commit on the designer branch approved (2026-12-15)
+- component group / tabs that do not fit -> B: keep the sliding window, labels never cut (round 4, 2026-12-15)
+- component group / key hints that do not fit -> A: wrap, all visible; unpinned to the end of the scroll region past the pinned-rows limit (round 4, 2026-12-15)
+- component / previews -> A: full height in the scroll region, never cut; stacked, then wrapped with ↪ (round 4, 2026-12-15)
+- component / minimized bar shortening -> keep (round 4, 2026-12-15)
+- component / preview lines wider than the screen -> C: drawings pan sideways with < >, prose wraps; stacked previews lose their border (round 5, 2026-12-15)
+- component / opening position -> top of the scroll region (round 4, 2026-12-15)
+- facts / phone sizes -> measured 46x33, 46x18, 98x10, 69x10 replace the guesses; desktop 109x28 (round 3, 2026-12-15)
+
+### Layout
+See Layout above. Reference frames: /home/devkit/.pi/artifacts/design/ask-scroll-minimize-20261215-195040/round-1/frames.md (the 60% budget frames there show the layout; the approved budget is 50%) and round-2/frames.md (bar B; the key label there reads Alt+M, the approved key is Alt+?).
+
+### States
+- **expanded** (default): the form as in Layout. Every new ask opens expanded, also when the previous ask was minimized.
+- **minimized**: the one-row bar (pi's fullscreen dock gives the editor slot a minimum of 3 rows, chat-viewport.js `minSize: 3`, so 2 blank rows below the bar are pi's and stay); pi's editor stays hidden and pi keeps reporting `blocked` on the question. The transcript gets every other row.
+  - Restore: a left click anywhere on the bar, Enter, or the minimize key. Restoring returns to the same tab, focus, scroll position, open editor and typed text.
+  - Esc does nothing while minimized. The global dismiss key (Ctrl+C) keeps its behaviour, with its dirty-ask confirmation, which restores the form to show the confirmation.
+  - Every other key is ignored by the bar. Fullscreen transcript keys (PageUp/PageDown etc.) and the wheel outside the form keep scrolling the transcript; a wheel over the bar is not handled, so pi scrolls the transcript.
+  - Regular TUI mode: same bar; Enter and the key restore (no mouse).
+- Remote answers, abort and cancellation work in both states as today.
+
+### Copy
+- Bar: `● 6 questions waiting`, `● 1 question waiting`, extended form `● <title> · 6 questions waiting · 2 answered`; button `[ Show · <key> ]`, short `[ Show ]`.
+- Minimize button: `[ – ]` (en dash).
+
+### References
+Baseline captures: ~/.cache/pi-ask-qa/scroll-minimize/baseline/. Claims: ~/.cache/pi-ask-qa/scroll-minimize/README.md.
+
+### Builder deviations accepted (2026-12-15)
+- The dirty-dismiss notice stays pinned above the key-hint row.
+- "N questions waiting" counts all questions of the ask.
+- "· M answered" appears only when M > 0.
+- Scrollbar thumb uses theme `border`, track `dim`.
+- Page keys do nothing when the content does not overflow.
+
+### Builder deviations accepted, build 2 (2026-12-15)
+- ↓ on the last item also scrolls while lines below it are hidden (mirror of the ↑ rule).
+- The settings view has no fixed height; it scrolls.
+- With unpinned hints, the `↓ N` / `↑ N` count travels with them; the scrollbar is the cue in view.
+- The count takes its own row when the last hint row has no room for it.
+- Side-by-side previews keep their border (stacked ones lose it, round 5).
+- Build 4: a preview, stacked or side by side, is part of its option's block for the arrow edge rule. The `?` settings view shows a read-only row "Minimize / restore: <key>" below the settings list.
+
+### Open for the build
+- Touch: in the herdr app a vertical swipe scrolls the app's own scrollback and a long-press selects text; whether a tap reaches pi as a mouse click when mouse tracking is on is not verified (no connection without new credentials). Every touch path has a key path: Alt (sticky on the app's key bar) then ?, arrows, Enter.

@@ -285,7 +285,8 @@ test("only the active tab gets a filled background", () => {
 	assert.equal(review.join("\n").includes("of 2 answered"), false);
 });
 
-test("narrow footers drop optional hints and wrap only the essential ones", () => {
+// DESIGN.md Key hints (round 4, A): every hint shows, wrapped; none is dropped.
+test("narrow footers wrap every hint instead of dropping any", () => {
 	const state = createInitialState({
 		questions: [
 			{
@@ -306,15 +307,17 @@ test("narrow footers drop optional hints and wrap only the essential ones", () =
 		editor: mockEditor(),
 	});
 
-	// Optional hints are dropped first; only the essential set wraps.
-	assert.deepEqual(lines.slice(-4, -1), [
+	assert.deepEqual(lines.slice(-7, -1), [
+		" ↑↓ move",
+		" Space/1-9 toggle",
+		" Tab question",
 		" Enter continue",
-		" N/Shift+N note",
+		" N/Shift+N note · T type",
 		" Esc dismiss · ? settings",
 	]);
 });
 
-test("very narrow footers keep every essential hint", () => {
+test("very narrow footers keep every hint, one or two per row", () => {
 	const state = createInitialState({
 		questions: [
 			{
@@ -334,10 +337,12 @@ test("very narrow footers keep every essential hint", () => {
 		editor: mockEditor(),
 	});
 
-	assert.deepEqual(lines.slice(-5, -1), [
+	assert.deepEqual(lines.slice(-7, -1), [
+		" ↑↓ move · 1-9 pick",
+		" Tab question",
 		" Enter confirm",
 		" N/Shift+N note",
-		" Esc dismiss",
+		" T type · Esc dismiss",
 		" ? settings",
 	]);
 });
@@ -452,22 +457,23 @@ test("footer keeps the full hint list when it fits one line", () => {
 	]);
 });
 
-test("footer drops move, then pick, then type, then tab to stay on one line", () => {
+// DESIGN.md Key hints (round 4, A): a hint that does not fit starts the next row.
+test("footer wraps hint by hint and keeps every hint", () => {
 	assert.deepEqual(footerLine(footerState(), 100), [
-		" 1-9 pick · Tab question · Enter confirm · N/Shift+N note · T type · Esc dismiss · ? settings",
-	]);
-	assert.deepEqual(footerLine(footerState(), 90), [
-		" Tab question · Enter confirm · N/Shift+N note · T type · Esc dismiss · ? settings",
+		" ↑↓ move · 1-9 pick · Tab question · Enter confirm · N/Shift+N note · T type · Esc dismiss",
+		" ? settings",
 	]);
 	assert.deepEqual(footerLine(footerState(), 80), [
-		" Tab question · Enter confirm · N/Shift+N note · Esc dismiss · ? settings",
+		" ↑↓ move · 1-9 pick · Tab question · Enter confirm · N/Shift+N note · T type",
+		" Esc dismiss · ? settings",
 	]);
 	assert.deepEqual(footerLine(footerState(), 70), [
-		" Enter confirm · N/Shift+N note · Esc dismiss · ? settings",
+		" ↑↓ move · 1-9 pick · Tab question · Enter confirm · N/Shift+N note",
+		" T type · Esc dismiss · ? settings",
 	]);
 });
 
-test("footer is one line at 100 and 80 columns in every context", () => {
+test("footer rows stay within the width and end with the settings hint in every context", () => {
 	const multi = footerState("multi");
 	let submit = footerState();
 	submit = { ...submit, activeTabIndex: 1, view: { kind: "submit" } };
@@ -475,11 +481,10 @@ test("footer is one line at 100 and 80 columns in every context", () => {
 	const note = enterQuestionNoteMode(footerState(), "q1");
 	for (const state of [footerState(), multi, submit, input, note]) {
 		for (const width of [100, 80]) {
-			assert.equal(
-				footerLine(state, width).length,
-				1,
-				`${state.view.kind} at ${width}`
-			);
+			const rows = footerLine(state, width);
+			assert.ok(rows.length >= 1, `${state.view.kind} at ${width}`);
+			assert.ok(rows.every((row) => row.length <= width));
+			assert.ok(rows.at(-1)?.includes("settings"));
 		}
 	}
 });
@@ -503,81 +508,96 @@ function previewScreen(
 		rows === undefined
 			? undefined
 			: {
-					rows,
-					bodyRows: 0,
+					// Available rows: the form takes half of them.
+					rows: rows * 2,
+					formRows: 0,
+					maxTop: 0,
 					optionStarts: [],
-					reviewPageRows: 0,
-					reviewScrollTop: 0,
+					regionRows: 0,
 					scrollTop: 0,
 				};
-	const lines = renderAskScreen({
-		config: DEFAULT_ASK_CONFIG,
-		state,
-		theme: plainTheme(),
-		width,
-		editor: mockEditor(),
-		viewport,
-	});
-	const box = viewport?.mousePreview;
-	return { lines, boxRows: box ? box.end - box.start : undefined };
+	const draw = () =>
+		renderAskScreen({
+			config: DEFAULT_ASK_CONFIG,
+			state,
+			theme: plainTheme(),
+			width,
+			editor: mockEditor(),
+			viewport,
+		});
+	const lines = draw();
+	// Every frame the scroll region reaches, from its top to its end.
+	const frames = [lines];
+	if (viewport) {
+		viewport.followFocus = false;
+		for (let top = 1; top <= viewport.maxTop; top++) {
+			viewport.scrollTop = top;
+			frames.push(draw());
+		}
+	}
+	return { frames, lines };
 }
 
-for (const [layout, width, freeRows] of [
-	["wide", 100, 22],
-	["stacked", 50, 18],
+const hundredLines = Array.from(
+	{ length: 100 },
+	(_, i) => `line ${i + 1}`
+).join("\n");
+
+// DESIGN.md Preview (round 4, A): full height in the scroll region, no inner scroll.
+for (const [layout, width] of [
+	["wide", 100],
+	["stacked", 50],
 ] as const) {
 	test(`${layout} tall preview shows all 40 lines without scroll hint`, () => {
-		const { lines, boxRows } = previewScreen(
+		const { lines } = previewScreen(
 			width,
 			70,
 			Array.from({ length: 40 }, (_, i) => `line ${i + 1}`).join("\n")
 		);
-		assert.equal(boxRows, 44);
-		assert(lines.some((line) => line.includes("line 40")));
+		// A stacked preview has no border, so a line can end at the row's end.
+		for (let line = 1; line <= 40; line++) {
+			assert(lines.some((row) => `${row} `.includes(`line ${line} `)));
+		}
 		assert(!lines.some((line) => line.includes("above · ↓")));
 	});
 
 	test(`${layout} short preview does not pad to the terminal height`, () => {
-		const { lines, boxRows } = previewScreen(width, 70, "one line");
-		assert.equal(boxRows, 5);
+		const { lines } = previewScreen(width, 70, "one line");
+		assert(lines.length < 30);
 		assert(lines.some((line) => line.includes("one line")));
 	});
 
-	test(`${layout} overflowing preview fills free rows and scrolls`, () => {
-		const { lines, boxRows } = previewScreen(
-			width,
-			30,
-			Array.from({ length: 100 }, (_, i) => `line ${i + 1}`).join("\n")
-		);
-		assert.equal(boxRows, freeRows);
-		assert(
-			lines.some(
-				(line) => line.includes("↑ 0 above · ↓") && line.includes("more")
-			)
-		);
+	test(`${layout} overflowing preview scrolls with the form and every line is reached`, () => {
+		const { frames, lines } = previewScreen(width, 30, hundredLines);
+		assert.equal(lines.length, 30);
 		assert(lines.some((line) => line.includes("Plan A")));
 		assert(lines.some((line) => line.includes("Type your own")));
-		assert.equal(lines.length, 30);
+		const seen = frames.flat().join("\n");
+		for (let line = 1; line <= 100; line++) {
+			assert(seen.includes(`line ${line} `), `line ${line}`);
+		}
+		assert(!seen.includes("above · ↓"));
+		assert(frames.every((frame) => frame.length === 30));
 	});
 
-	test(`${layout} short terminal retains preview minimum`, () => {
-		const { boxRows } = previewScreen(
-			width,
-			15,
-			Array.from({ length: 100 }, (_, i) => `line ${i + 1}`).join("\n")
-		);
-		assert.equal(boxRows, layout === "wide" ? 7 : 6);
+	test(`${layout} short terminal keeps the option in view and reaches the preview end`, () => {
+		const { frames, lines } = previewScreen(width, 15, hundredLines);
+		assert.equal(lines.length, 15);
+		assert(lines.some((line) => line.includes("1. Plan A")));
+		assert(frames.at(-1)?.some((line) => line.includes("line 100 ")));
 	});
 }
 
-test("preview without viewport retains the 14-row fallback", () => {
+test("a preview without a viewport shows every line", () => {
 	const { lines } = previewScreen(
 		100,
 		undefined,
 		Array.from({ length: 40 }, (_, i) => `line ${i + 1}`).join("\n")
 	);
-	assert.equal(lines.filter((line) => line.includes("│")).length, 12);
-	assert(lines.some((line) => line.includes("above · ↓")));
+	for (let line = 1; line <= 40; line++) {
+		assert(lines.some((row) => row.includes(`line ${line} `)));
+	}
+	assert(!lines.some((line) => line.includes("above · ↓")));
 });
 
 test("long form titles wrap instead of ending in an ellipsis", () => {
@@ -598,4 +618,58 @@ test("long form titles wrap instead of ending in an ellipsis", () => {
 	});
 	assert(!lines.some((line) => line.includes("...")));
 	assert.equal(lines.slice(1, 4).join(" ").replace(/\s+/g, " ").trim(), title);
+});
+
+// Requirement (DESIGN.md, verifier item 4): the review double-press prompt and
+// the dirty-dismiss notice keep the form's 1-space left margin, wrapped lines too.
+test("footer notices keep the 1-space left margin on every wrapped line", () => {
+	const notice =
+		"Unsaved ask answers or drafts. Press Ctrl+C again to discard them and dismiss the ask.";
+	const state = createInitialState({
+		title: "Demo",
+		questions: [
+			{ id: "q", prompt: "Pick", options: [{ value: "a", label: "A" }] },
+		],
+	});
+	const viewports: (AskViewport | undefined)[] = [
+		undefined,
+		{
+			rows: 40,
+			formRows: 0,
+			maxTop: 0,
+			optionStarts: [],
+			regionRows: 0,
+			scrollTop: 0,
+		},
+		{
+			rows: 14,
+			formRows: 0,
+			maxTop: 0,
+			optionStarts: [],
+			regionRows: 0,
+			scrollTop: 0,
+		},
+	];
+	for (const viewport of viewports) {
+		const lines = renderAskScreen({
+			config: DEFAULT_ASK_CONFIG,
+			editor: mockEditor(),
+			footerNotice: notice,
+			state,
+			theme: plainTheme(),
+			width: 30,
+			viewport,
+		});
+		const first = lines.findIndex((line) => line.includes("Unsaved"));
+		const last = lines.findIndex((line) => line.includes("ask."));
+		assert.ok(first >= 0 && last > first, "notice wraps");
+		const rows = lines.slice(first, last + 1);
+		for (const row of rows) {
+			assert.ok(
+				row.startsWith(" ") && !row.startsWith("  "),
+				JSON.stringify(row)
+			);
+		}
+		assert.equal(rows.map((row) => row.trim()).join(" "), notice);
+	}
 });

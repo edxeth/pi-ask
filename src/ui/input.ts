@@ -14,6 +14,7 @@ export type AskInputCommand =
 	| { kind: "moveOption"; delta: 1 | -1 }
 	| { kind: "page"; delta: 1 | -1 }
 	| { kind: "previewScroll"; delta: 1 | -1 }
+	| { kind: "previewPan"; delta: 1 | -1 }
 	| { kind: "toggleMulti" }
 	| { kind: "openQuestionNote" }
 	| { kind: "openOptionNote" }
@@ -22,6 +23,7 @@ export type AskInputCommand =
 	| { kind: "changeQuestionType" }
 	| { kind: "dismiss" }
 	| { kind: "showSettings" }
+	| { kind: "minimize" }
 	| { kind: "numberShortcut"; digit: number }
 	| { kind: "editMoveTab"; delta: 1 | -1 }
 	| { kind: "editMoveOption"; delta: 1 | -1 }
@@ -40,6 +42,9 @@ export function getInputCommand(
 	if (matchesBinding(data, global.dismiss)) {
 		return { kind: "dismiss" };
 	}
+	if (matchesBinding(data, global.minimize)) {
+		return { kind: "minimize" };
+	}
 	if (matchesBinding(data, global.settings) && editingText.length === 0) {
 		return { kind: "showSettings" };
 	}
@@ -52,6 +57,23 @@ export function getInputCommand(
 	}
 
 	return getNavigationInputCommand(config, data);
+}
+
+export type MinimizedInputCommand = "restore" | "dismiss" | "ignore";
+
+/** Keys while the form is minimized: Enter or the minimize key restore; Esc and other keys do nothing. */
+export function getMinimizedInputCommand(
+	config: AskConfig,
+	data: string
+): MinimizedInputCommand {
+	const global = getGlobalBindings(config);
+	if (matchesBinding(data, global.dismiss)) {
+		return "dismiss";
+	}
+	if (matchesBinding(data, global.minimize) || matchesKey(data, "enter")) {
+		return "restore";
+	}
+	return "ignore";
 }
 
 function getAnswerEditorInputCommand(
@@ -180,6 +202,12 @@ function getPagingCommand(
 	}
 	if (matchesBinding(data, bindings.previewDown)) {
 		return { kind: "previewScroll", delta: 1 };
+	}
+	if (matchesBinding(data, bindings.previewLeft)) {
+		return { kind: "previewPan", delta: -1 };
+	}
+	if (matchesBinding(data, bindings.previewRight)) {
+		return { kind: "previewPan", delta: 1 };
 	}
 	return;
 }

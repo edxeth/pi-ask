@@ -6,12 +6,14 @@ import {
 import { UI_DIMENSIONS, UI_TEXT } from "../constants/ui.ts";
 import { getAnswer } from "../state/selectors.ts";
 import {
+	getPreviewRightWidth,
 	measurePreviewLeftWidth,
 	mergeColumns,
 	pushSavedNote,
 	pushWrappedText,
 	renderEditorBlock,
 	renderPreviewPaneContent,
+	renderStackedPreviewContent,
 } from "./render-helpers.ts";
 import type { QuestionRenderContext, Theme } from "./render-types.ts";
 import {
@@ -131,6 +133,7 @@ function renderPreviewQuestion(
 	}
 
 	const { lines, width, theme } = context;
+	// Safety guard only: both layouts wrap every row to the width.
 	const add = (text = "") => lines.push(truncateToWidth(text, width));
 	const introRows = lines.length;
 	const onOptionRow =
@@ -147,34 +150,22 @@ function renderPreviewQuestion(
 			theme,
 			width,
 			model.selectedOption,
-			onOptionRow,
-			context.previewScrollTop,
-			context.previewScrollHint,
-			context.previewMaxRows,
-			context.onPreviewBox &&
-				((rows, x, start) =>
-					context.onPreviewBox?.(rows, x, introRows + start)),
-			context.onPreviewScrollTop
+			onOptionRow
 		);
 	} else {
 		renderStackedPreviewLayout(
 			add,
 			model.rows,
-			theme,
-			width,
+			context,
 			model.selectedOption,
-			onOptionRow,
-			context.previewScrollTop,
-			context.previewScrollHint,
-			context.previewMaxRows,
-			context.onPreviewBox &&
-				((rows, x, start) =>
-					context.onPreviewBox?.(rows, x, introRows + start)),
-			context.onPreviewScrollTop
+			onOptionRow
 		);
 	}
 
 	renderOptionDetail(lines, model.selectedOptionDetail, context);
+	if (model.previewLayout !== "custom") {
+		context.onPreviewEnd?.(lines.length);
+	}
 }
 
 function renderWidePreviewLayout(
@@ -183,18 +174,10 @@ function renderWidePreviewLayout(
 	theme: Theme,
 	width: number,
 	selectedOption: ReturnType<typeof buildQuestionScreenModel>["selectedOption"],
-	onOptionRow?: QuestionRenderContext["onOptionRow"],
-	previewScrollTop = 0,
-	previewScrollHint?: string,
-	previewMaxRows?: number,
-	onPreviewBox?: QuestionRenderContext["onPreviewBox"],
-	onPreviewScrollTop?: QuestionRenderContext["onPreviewScrollTop"]
+	onOptionRow?: QuestionRenderContext["onOptionRow"]
 ) {
 	const leftWidth = measurePreviewLeftWidth(rows, width);
-	const rightWidth = Math.max(
-		UI_DIMENSIONS.previewMinRightWidth,
-		width - leftWidth - 2 - UI_DIMENSIONS.contentRightMargin
-	);
+	const rightWidth = getPreviewRightWidth(leftWidth, width);
 	// The box heading shows the focused description, so the list shows labels only.
 	const leftPane = renderPreviewOptionList(
 		rows,
@@ -203,16 +186,7 @@ function renderWidePreviewLayout(
 		onOptionRow,
 		false
 	);
-	const rightPane = renderPreviewPaneContent(
-		selectedOption,
-		theme,
-		rightWidth,
-		previewScrollTop,
-		previewScrollHint,
-		previewMaxRows,
-		onPreviewScrollTop
-	);
-	onPreviewBox?.(rightPane.length, leftWidth + 2, 0);
+	const rightPane = renderPreviewPaneContent(selectedOption, theme, rightWidth);
 	for (const line of mergeColumns(leftPane, rightPane, leftWidth, width)) {
 		add(line);
 	}
@@ -221,33 +195,26 @@ function renderWidePreviewLayout(
 function renderStackedPreviewLayout(
 	add: (text?: string) => void,
 	rows: OptionRowModel[],
-	theme: Theme,
-	width: number,
+	context: QuestionRenderContext,
 	selectedOption: ReturnType<typeof buildQuestionScreenModel>["selectedOption"],
-	onOptionRow?: QuestionRenderContext["onOptionRow"],
-	previewScrollTop = 0,
-	previewScrollHint?: string,
-	previewMaxRows?: number,
-	onPreviewBox?: QuestionRenderContext["onPreviewBox"],
-	onPreviewScrollTop?: QuestionRenderContext["onPreviewScrollTop"]
+	onOptionRow?: QuestionRenderContext["onOptionRow"]
 ) {
+	const { theme, width } = context;
 	const leftPane = renderPreviewOptionList(rows, theme, width, onOptionRow);
 	leftPane.forEach(add);
 	add("");
-	const linesBeforeBox = leftPane.length + 1;
-	// Start at column 1, like the option rows.
-	const previewBox = renderPreviewPaneContent(
+	// No border when stacked: the content starts at column 1, like the option rows.
+	const preview = renderStackedPreviewContent(
 		selectedOption,
 		theme,
 		width - 1 - UI_DIMENSIONS.contentRightMargin,
-		previewScrollTop,
-		previewScrollHint,
-		previewMaxRows,
-		onPreviewScrollTop
+		context.previewPanOffset ?? 0
 	);
-	onPreviewBox?.(previewBox.length, 1, linesBeforeBox);
-	for (const line of previewBox) {
-		add(` ${line}`);
+	for (const line of preview.lines) {
+		add(line ? ` ${line}` : "");
+	}
+	if (preview.pan) {
+		context.onPreviewPan?.(preview.pan);
 	}
 }
 
@@ -411,6 +378,7 @@ function renderOptionSubtitle(
 		text,
 		Math.max(1, width - visibleWidth(OPTION_SUBTITLE_INDENT))
 	)) {
+		// Safety guard only: the line is wrapped to the width above.
 		lines.push(truncateToWidth(`${OPTION_SUBTITLE_INDENT}${line}`, width));
 	}
 }

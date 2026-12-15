@@ -1,9 +1,5 @@
 import type { ExtensionContext } from "@earendil-works/pi-coding-agent";
-import {
-	sliceByColumn,
-	truncateToWidth,
-	visibleWidth,
-} from "@earendil-works/pi-tui";
+import { truncateToWidth, visibleWidth } from "@earendil-works/pi-tui";
 import type { AskConfig } from "../config/schema.ts";
 import {
 	type FooterKeymapContext,
@@ -66,6 +62,7 @@ export function pushWrappedText(
 	for (let index = 0; index < wrapped.length; index++) {
 		const line = wrapped[index];
 		const currentPrefix = index === 0 ? prefix : continuationPrefix;
+		// Safety guard only: the line is wrapped to the width above.
 		lines.push(
 			truncateToWidth(`${currentPrefix}${theme.fg(color, line)}`, width)
 		);
@@ -82,6 +79,7 @@ export function renderInputLine(
 	color: ThemeColor = "text"
 ): string {
 	const innerWidth = Math.max(4, availableWidth - 2);
+	// Safety guard only: callers wrap the text to this inner width.
 	const truncated = truncateToWidth(line, innerWidth);
 	const padding = " ".repeat(Math.max(0, innerWidth - visibleWidth(truncated)));
 	return theme.bg("selectedBg", ` ${theme.fg(color, truncated)}${padding} `);
@@ -113,17 +111,15 @@ export function renderEditorBlock(args: {
 	const innerLines = getEditorContentLines(editorLines);
 
 	if (isEmpty && placeholder) {
-		lines.push(
-			truncateToWidth(
-				`${indent}${renderInputLine(
-					placeholder,
-					availableWidth,
-					theme,
-					placeholderColor
-				)}`,
-				width
-			)
-		);
+		// The placeholder wraps inside the bar, so it is never cut.
+		for (const line of wrapText(placeholder, Math.max(4, availableWidth - 2))) {
+			lines.push(
+				truncateToWidth(
+					`${indent}${renderInputLine(line, availableWidth, theme, placeholderColor)}`,
+					width
+				)
+			);
+		}
 		return;
 	}
 
@@ -238,6 +234,7 @@ function renderEditorLine(
 		4,
 		availableWidth - UI_DIMENSIONS.editorBarPadding
 	);
+	// Safety guard only: the editor wraps its lines to this inner width.
 	const truncated = truncateToWidth(line, innerWidth);
 	const padding = " ".repeat(Math.max(0, innerWidth - visibleWidth(truncated)));
 	return renderPersistentBackground(
@@ -306,18 +303,79 @@ export function renderBox(
 	return lines;
 }
 
-// Slice by display columns instead of words so ASCII diagrams retain their spaces.
-function wrapPreviewLine(line: string, width: number): string[] {
-	if (visibleWidth(line) <= width) {
+/** Marks a preview line continued from the row above. */
+export const PREVIEW_CONTINUATION = "↪ ";
+
+/**
+ * Wraps one preview line to the width, keeping its spaces so ASCII diagrams
+ * stay intact. A break falls after the last space that fits, or inside a word
+ * wider than the row; each continuation starts with `↪`. Nothing is cut.
+ */
+export function wrapPreviewLine(line: string, width: number): string[] {
+	const rowWidth = Math.max(1, width);
+	if (visibleWidth(line) <= rowWidth) {
 		return [line];
 	}
+	const continuationRoom = Math.max(
+		1,
+		rowWidth - visibleWidth(PREVIEW_CONTINUATION)
+	);
 	const parts: string[] = [];
-	for (let column = 0; column < visibleWidth(line); column += width) {
-		parts.push(sliceByColumn(line, column, width, true));
+	let rest = Array.from(line);
+	let room = rowWidth;
+	while (visibleWidth(rest.join("")) > room) {
+		const cut = breakPreviewRow(rest, room);
+		parts.push(rest.slice(0, cut).join(""));
+		rest = rest.slice(cut);
+		room = continuationRoom;
 	}
-	return parts;
+	parts.push(rest.join(""));
+	return parts.map((part, index) =>
+		index === 0 ? part : `${PREVIEW_CONTINUATION}${part}`
+	);
 }
 
+/** Characters of the next row: up to the last space that fits, else as many as fit (at least one). */
+function breakPreviewRow(chars: string[], room: number): number {
+	let used = 0;
+	let fit = 0;
+	let afterSpace = 0;
+	for (const [index, char] of chars.entries()) {
+		used += visibleWidth(char);
+		if (used > room) {
+			break;
+		}
+		fit = index + 1;
+		if (char === " " && chars.slice(0, index).join("").trim()) {
+			afterSpace = index + 1;
+		}
+	}
+	return Math.max(1, afterSpace > 0 && fit < chars.length ? afterSpace : fit);
+}
+
+/** Widest line of a preview, in cells. */
+export function measurePreviewWidth(preview: string | undefined): number {
+	return Math.max(
+		0,
+		...(preview ?? NO_PREVIEW_TEXT)
+			.split("\n")
+			.map((line) => visibleWidth(line))
+	);
+}
+
+/** Whether every line of a preview fits a box of `boxWidth` without wrapping. */
+export function previewFitsBox(
+	preview: string | undefined,
+	boxWidth: number
+): boolean {
+	return measurePreviewWidth(preview) <= boxTextWidth(boxWidth);
+}
+
+/**
+ * The preview box of the focused option at full height: its label, its
+ * description and every preview line, wrapped, never cut. The form's scroll
+ * region scrolls it.
+ */
 export function renderPreviewPaneContent(
 	selectedOption:
 		| {
@@ -327,109 +385,189 @@ export function renderPreviewPaneContent(
 		  }
 		| undefined,
 	theme: Theme,
-	width: number,
-	scrollTop = 0,
-	scrollHint = "[ ]",
-	maxRows = 14,
-	onScrollTop?: (top: number, maxTop: number) => void
+	width: number
 ): string[] {
 	if (!selectedOption) {
-		onScrollTop?.(0, 0);
 		return renderBox([{ text: NO_PREVIEW_TEXT, color: "dim" }], width, theme);
 	}
-
-	const innerWidth = boxTextWidth(width);
-	const indicator = (top: number, pageSize: number, total: number) =>
-		`↑ ${top} above · ↓ ${total - top - pageSize} more · ${scrollHint} scroll`;
-	const previewLines = (selectedOption.preview ?? NO_PREVIEW_TEXT)
-		.split("\n")
-		.flatMap((line) => wrapPreviewLine(line, innerWidth));
-	const content = previewHeading(
-		selectedOption,
-		innerWidth,
-		maxRows -
-			3 -
-			wrapText(indicator(scrollTop, 1, previewLines.length), innerWidth).length
-	);
-	const headingRows = content.length;
-	const pageSize = previewPageSize(
-		previewLines.length,
-		headingRows,
-		maxRows,
-		innerWidth,
-		scrollTop,
-		indicator
-	);
-	const clipped = previewLines.length > pageSize;
-	const offset = Math.max(
-		0,
-		Math.min(scrollTop, previewLines.length - pageSize)
-	);
-	onScrollTop?.(offset, Math.max(0, previewLines.length - pageSize));
-	for (const previewLine of clipped
-		? previewLines.slice(offset, offset + pageSize)
-		: previewLines) {
+	const content: Array<{
+		text: string;
+		color: ThemeColor;
+		preserveSpacing?: boolean;
+	}> = [{ text: selectedOption.label, color: "accent" }];
+	if (selectedOption.description) {
+		content.push({ text: selectedOption.description, color: "muted" });
+	}
+	content.push({ text: "", color: "dim" });
+	for (const previewLine of (selectedOption.preview ?? NO_PREVIEW_TEXT).split(
+		"\n"
+	)) {
 		content.push({
 			text: previewLine,
 			color: selectedOption.preview ? "text" : "dim",
 			preserveSpacing: true,
 		});
 	}
-	if (clipped) {
-		content.push({
-			text: indicator(offset, pageSize, previewLines.length),
-			color: "dim",
-		});
-	}
 	return renderBox(content, width, theme);
 }
 
-function previewHeading(
-	option: { label: string; description?: string },
-	width: number,
-	limit: number
-): Array<{ text: string; color: ThemeColor; preserveSpacing?: boolean }> {
-	const labelLines = wrapText(option.label, width).slice(
+// Box-drawing, block and arrow characters (DESIGN.md Preview, round 5).
+const DRAWING_CHARACTER = /[\u2190-\u21FF\u2500-\u259F\u25B2-\u25C0]/u;
+
+/** Columns one preview pan key press moves the drawing lines. */
+export const PREVIEW_PAN_STEP = 8;
+export const PAN_MARKER_LEFT = "‹";
+export const PAN_MARKER_RIGHT = "›";
+
+/** A drawing line never wraps; it pans when it is wider than the space. */
+export function isDrawingLine(line: string): boolean {
+	return DRAWING_CHARACTER.test(line);
+}
+
+/** Widest drawing line of a preview, in cells; 0 without one. */
+export function measureDrawingWidth(preview: string | undefined): number {
+	return Math.max(
 		0,
-		Math.max(1, limit - 1)
+		...(preview ?? "")
+			.split("\n")
+			.filter(isDrawingLine)
+			.map((line) => visibleWidth(line))
 	);
-	const descriptionLines = option.description
-		? wrapText(option.description, width).slice(
-				0,
-				Math.max(0, limit - labelLines.length - 1)
-			)
-		: [];
+}
+
+/** Pan state of a preview: the shared offset of its drawing lines and its largest value. */
+export interface PreviewPanState {
+	maxOffset: number;
+	offset: number;
+}
+
+/**
+ * The pan geometry of a preview shown in `textWidth` columns: undefined when
+ * every drawing line fits; otherwise the drawing lines show in a view one
+ * column narrower on each side, and the offset is clamped so the widest
+ * drawing line's end can be reached.
+ */
+export function getPreviewPan(
+	preview: string | undefined,
+	textWidth: number,
+	requestedOffset: number
+): (PreviewPanState & { viewWidth: number }) | undefined {
+	const widest = measureDrawingWidth(preview);
+	if (widest <= textWidth) {
+		return;
+	}
+	const viewWidth = Math.max(1, textWidth - 2);
+	const maxOffset = Math.max(0, widest - viewWidth);
+	return {
+		maxOffset,
+		offset: clamp(requestedOffset, 0, maxOffset),
+		viewWidth,
+	};
+}
+
+/**
+ * One drawing line in the pan view, between its two marker columns: `‹` when
+ * columns are hidden on the left, `›` when the line goes on past the right
+ * edge, a space otherwise. A marker never covers a character.
+ */
+export function panDrawingLine(
+	line: string,
+	offset: number,
+	viewWidth: number
+): { left: string; right: string; text: string } {
+	return {
+		left: offset > 0 ? PAN_MARKER_LEFT : " ",
+		right: visibleWidth(line) > offset + viewWidth ? PAN_MARKER_RIGHT : " ",
+		text: sliceColumns(line, offset, viewWidth),
+	};
+}
+
+const GRAPHEMES = new Intl.Segmenter(undefined, { granularity: "grapheme" });
+
+/**
+ * Columns `start` to `start + width` of a plain line, padded to `width`. A wide
+ * character cut by an edge shows as spaces, so the other columns keep their place.
+ */
+function sliceColumns(line: string, start: number, width: number): string {
+	let column = 0;
+	let text = "";
+	for (const { segment } of GRAPHEMES.segment(line)) {
+		const cells = visibleWidth(segment);
+		if (column >= start && column + cells <= start + width) {
+			text += " ".repeat(column - start - visibleWidth(text)) + segment;
+		}
+		column += cells;
+	}
+	return text + " ".repeat(Math.max(0, width - visibleWidth(text)));
+}
+
+/**
+ * The focused option's preview stacked under the options, without a border so
+ * the content gets the full width: label, description, then every preview
+ * line. Prose lines wrap with `↪`; drawing lines never wrap and, when one is
+ * wider than `width`, all of them pan together by `requestedOffset`.
+ */
+/** The focused option's label and description, then a blank row. */
+function renderStackedPreviewHeading(
+	selectedOption: { label: string; description?: string } | undefined,
+	theme: Theme,
+	width: number
+): string[] {
+	if (!selectedOption) {
+		return [];
+	}
 	return [
-		...labelLines.map((text) => ({ text, color: "accent" as const })),
-		...descriptionLines.map((text) => ({ text, color: "muted" as const })),
-		{ text: "", color: "dim" },
+		...wrapText(selectedOption.label, width).map((line) =>
+			theme.fg("accent", line)
+		),
+		...(selectedOption.description
+			? wrapText(selectedOption.description, width).map((line) =>
+					theme.fg("muted", line)
+				)
+			: []),
+		"",
 	];
 }
 
-function previewPageSize(
-	total: number,
-	headingRows: number,
-	maxRows: number,
+export function renderStackedPreviewContent(
+	selectedOption:
+		| {
+				label: string;
+				description?: string;
+				preview?: string;
+		  }
+		| undefined,
+	theme: Theme,
 	width: number,
-	scrollTop: number,
-	indicator: (top: number, pageSize: number, total: number) => string
-): number {
-	let pageSize = Math.max(1, maxRows - headingRows - 3);
-	// A wrapped indicator also consumes rows inside the capped box.
-	while (pageSize > 1 && total > pageSize) {
-		const offset = Math.max(0, Math.min(scrollTop, total - pageSize));
-		if (
-			headingRows +
-				pageSize +
-				wrapText(indicator(offset, pageSize, total), width).length +
-				2 <=
-			maxRows
-		) {
-			break;
+	requestedOffset: number
+): { lines: string[]; pan?: PreviewPanState } {
+	const textWidth = Math.max(1, width);
+	const lines = renderStackedPreviewHeading(selectedOption, theme, textWidth);
+	const preview = selectedOption?.preview;
+	const color: ThemeColor = preview ? "text" : "dim";
+	const pan = getPreviewPan(preview, textWidth, requestedOffset);
+	for (const previewLine of (preview ?? NO_PREVIEW_TEXT).split("\n")) {
+		if (!(pan && isDrawingLine(previewLine))) {
+			// A drawing line that does not pan fits the width.
+			const rows = isDrawingLine(previewLine)
+				? [previewLine]
+				: wrapPreviewLine(previewLine, textWidth);
+			lines.push(...rows.map((row) => theme.fg(color, row)));
+			continue;
 		}
-		pageSize--;
+		const { left, right, text } = panDrawingLine(
+			previewLine,
+			pan.offset,
+			pan.viewWidth
+		);
+		lines.push(
+			`${theme.fg("dim", left)}${theme.fg(color, text)}${theme.fg("dim", right)}`
+		);
 	}
-	return pageSize;
+	return {
+		lines,
+		pan: pan && { maxOffset: pan.maxOffset, offset: pan.offset },
+	};
 }
 
 export function mergeColumns(
@@ -444,9 +582,18 @@ export function mergeColumns(
 		const leftLine = left[index] ?? "";
 		const rightLine = right[index] ?? "";
 		const paddedLeft = padToVisibleWidth(leftLine, leftWidth);
+		// Safety guard only: both columns are wrapped to their widths.
 		lines.push(truncateToWidth(`${paddedLeft}  ${rightLine}`, width));
 	}
 	return lines;
+}
+
+/** Right-column width of the side-by-side preview layout. */
+export function getPreviewRightWidth(leftWidth: number, width: number): number {
+	return Math.max(
+		UI_DIMENSIONS.previewMinRightWidth,
+		width - leftWidth - 2 - UI_DIMENSIONS.contentRightMargin
+	);
 }
 
 export function measurePreviewLeftWidth(

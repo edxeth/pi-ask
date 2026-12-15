@@ -1,35 +1,72 @@
+import { CURSOR_MARKER, visibleWidth } from "@earendil-works/pi-tui";
 import type { AskConfig } from "../config/schema.ts";
-import { formatKeybindingLabel } from "../constants/keymaps.ts";
+import type { PreviewHintFlags } from "../constants/keymaps.ts";
+import {
+	areHintsPinned,
+	getFormRowBudget,
+	getScrollCount,
+	getScrollThumb,
+	hasFrameRules,
+	isPromptPinned,
+	type RowRange,
+	type ScrollWindow,
+	windowScrollRegion,
+} from "../state/form-layout.ts";
 import {
 	getCurrentQuestion,
 	getRenderableOptions,
 	isSubmitTab,
 } from "../state/selectors.ts";
+import { isEditingView } from "../state/view.ts";
 import type { AskState } from "../types.ts";
 
-import { renderFrameFooter, renderFrameHeader } from "./render-frame.ts";
-import { fitPageHint } from "./render-helpers.ts";
+import {
+	type MinimizeButtonRegion,
+	renderFrameFooter,
+	renderFrameHeader,
+	renderHintRows,
+	renderPinnedFooter,
+	renderPinnedHeader,
+} from "./render-frame.ts";
+import type { PreviewPanState } from "./render-helpers.ts";
 import { renderQuestionScreen } from "./render-question.ts";
 import { renderSubmitScreen } from "./render-submit.ts";
 import type { QuestionRenderContext, Theme } from "./render-types.ts";
 
-// Only arrow keys become glyphs; "pageUp" keeps its name.
-const UP_SUFFIX = /(?<=^|\+)Up$/;
-const DOWN_SUFFIX = /(?<=^|\+)Down$/;
-
 export interface AskViewport {
-	bodyRows: number;
+	/** Focused block in scroll-region content rows. */
+	focus?: RowRange;
 	followFocus?: boolean;
-	/** Mouse hit regions in component-local coordinates, refreshed by render. */
-	mouseList?: { start: number; end: number; maxTop: number };
-	mousePreview?: { x: number; start: number; end: number; maxTop: number };
-	mouseReview?: { start: number; end: number; maxTop: number };
-	/** Filled from rendered option/action row positions for page-key navigation. */
+	/** Rows of the rendered form. */
+	formRows: number;
+	/** Largest scroll offset of the scroll region; 0 when everything fits. */
+	maxTop: number;
+	minimizeButton?: MinimizeButtonRegion;
+	/** Rows of the form that the wheel scrolls (component-local). */
+	mouseForm?: { end: number };
+	/** Option or action starts in scroll-region content rows. */
 	optionStarts: number[];
-	reviewPageRows: number;
-	reviewScrollTop: number;
+	/**
+	 * Shared offset of the focused preview's drawing lines. `key` names the
+	 * focused tab and option; the offset resets when focus moves.
+	 */
+	previewPan?: PreviewPanState & { key: string };
+	/** Rows of the scroll region. */
+	regionRows: number;
+	/** Available rows: terminal rows minus pi's other dock rows. */
 	rows: number;
 	scrollTop: number;
+}
+
+type RenderArgs = Parameters<typeof renderAskScreen>[0];
+
+interface RenderedBody {
+	focus: RowRange;
+	introRows: number;
+	lines: string[];
+	/** Set while the focused preview's drawing lines pan. */
+	pan?: PreviewPanState;
+	starts: number[];
 }
 
 export function renderAskScreen(args: {
@@ -41,321 +78,390 @@ export function renderAskScreen(args: {
 	width: number;
 	editor: QuestionRenderContext["editor"];
 	viewport?: AskViewport;
-	previewScrollTop?: number;
-	onPreviewScrollTop?: (top: number) => void;
-	/**
-	 * Lower-case keys that pi's fullscreen transcript consumes before the form.
-	 * Undefined outside fullscreen.
-	 */
-	transcriptKeys?: ReadonlySet<string>;
 }): string[] {
-	const { config, footerNotice, reviewShortcutHint, state, theme, width } =
-		args;
-	const pageKeys = pagingLabels(config, args.transcriptKeys);
-	const header: string[] = [];
-	const body: string[] = [];
-	const footer = renderAskFooter(config, footerNotice, state, theme, width);
-	const starts: number[] = [];
-	let focusStart = 0;
-	let focusEnd = 1;
-	const trackRow = (index: number, start: number, end: number) => {
-		starts[index] = start;
-		if (
-			index ===
-			(isSubmitTab(state)
-				? state.activeSubmitActionIndex
-				: state.activeOptionIndex)
-		) {
-			focusStart = start;
-			focusEnd = end;
-		}
-	};
-	renderFrameHeader({ lines: header, state, theme, width });
-	if (args.viewport) {
-		args.viewport.mouseList = undefined;
-		args.viewport.mouseReview = undefined;
-		args.viewport.mousePreview = undefined;
+	if (!args.viewport) {
+		return renderStaticScreen(args);
 	}
-	if (isSubmitTab(state)) {
-		renderSubmitScreen(
-			body,
-			state,
-			theme,
-			width,
-			reviewShortcutHint,
-			trackRow,
-			args.viewport,
-			args.viewport
-				? Math.max(1, args.viewport.rows - header.length - footer.length)
-				: undefined,
-			pageKeys
-		);
-	} else {
-		renderQuestionBody(
-			args,
-			body,
-			header.length + footer.length,
-			trackRow,
-			starts
-		);
-		if (args.viewport && starts.length > 0) {
-			// Keep the prompt and multi-selection count visible while options page.
-			const introRows = starts[0];
-			movePreviewRegion(args.viewport, -introRows);
-			header.push(...body.splice(0, introRows));
-			for (let index = 0; index < starts.length; index++) {
-				starts[index] -= introRows;
-			}
-			focusStart -= introRows;
-			focusEnd -= introRows;
-		}
-	}
+	return renderInteractiveScreen(args, args.viewport);
+}
 
-	return windowAskBody({
-		viewport: args.viewport,
-		header,
-		body,
-		footer,
-		theme,
+/** The whole form without a height limit. */
+function renderStaticScreen(args: RenderArgs): string[] {
+	const { config, footerNotice, state, theme, width } = args;
+	const header: string[] = [];
+	renderFrameHeader({ lines: header, state, theme, width });
+	const body = renderBody(args, width);
+	const footer: string[] = [];
+	renderFrameFooter({
+		config,
+		footerNotice,
+		lines: footer,
+		preview: { pan: !!body.pan, scroll: false },
 		state,
-		starts,
-		pageKeys,
-		focusStart,
-		focusEnd,
+		theme,
 		width,
 	});
+	return [...header, ...body.lines, ...footer];
 }
 
-function renderQuestionBody(
-	args: Parameters<typeof renderAskScreen>[0],
-	body: string[],
-	frameRows: number,
-	trackRow: (index: number, start: number, end: number) => void,
-	starts: number[]
-) {
-	const { state, config, theme, width, editor } = args;
-	const question = getCurrentQuestion(state);
-	if (!question) {
+/**
+ * The form within its height budget. When everything fits it keeps its spacer
+ * rows; otherwise the title, tabs, a short prompt and the key-hint rows stay
+ * pinned and the rest scrolls in one region with a scrollbar column. Nothing
+ * is cut: every line is reached by scrolling.
+ */
+function renderInteractiveScreen(
+	args: RenderArgs,
+	viewport: AskViewport
+): string[] {
+	const budget = getFormRowBudget(viewport.rows);
+	const rules = hasFrameRules(budget);
+	// A review shortcut prompt answers a key press, so it stays pinned in view.
+	const notice =
+		[args.footerNotice, isSubmitTab(args.state) ? args.reviewShortcutHint : ""]
+			.filter(Boolean)
+			.join(" ") || undefined;
+	const frameArgs = { ...args, footerNotice: notice, reviewShortcutHint: "" };
+	return (
+		renderWholeForm(frameArgs, viewport, budget, rules) ??
+		renderScrollingForm(frameArgs, viewport, budget, rules)
+	);
+}
+
+function renderWholeForm(
+	args: RenderArgs,
+	viewport: AskViewport,
+	budget: number,
+	rules: boolean
+): string[] | undefined {
+	const { width } = args;
+	const header = renderPinnedHeader({ ...args, rules, spacers: true });
+	// The scrollbar gap is kept while everything fits, so text never reflows.
+	const body = renderBody(args, getScrollBodyWidth(width));
+	const footer = renderPinnedFooter({
+		...args,
+		preview: { pan: !!body.pan, scroll: false },
+		rules,
+		scrollCount: "",
+		spacers: true,
+	});
+	if (header.lines.length + body.lines.length + footer.length > budget) {
 		return;
 	}
-	const options = getRenderableOptions(question);
-
-	let previewBoxRows = 0;
-	let previewEffectiveTop = 0;
-	let previewMaxTop = 0;
-	const renderQuestion = (previewMaxRows = 14) =>
-		renderQuestionScreen({
-			lines: body,
-			state,
-			question,
-			options,
-			theme,
-			width,
-			editor,
-			onOptionRow: trackRow,
-			previewScrollTop: args.previewScrollTop,
-			previewScrollHint: `${formatKeybindingLabel(config.keymaps.main.previewUp[0] ?? "[")} ${formatKeybindingLabel(config.keymaps.main.previewDown[0] ?? "]")}`,
-			previewMaxRows,
-			onPreviewBox: (rows, x, start) => {
-				previewBoxRows = rows;
-				if (args.viewport) {
-					args.viewport.mousePreview = {
-						x,
-						start,
-						end: start + rows,
-						maxTop: previewMaxTop,
-					};
-				}
-			},
-			onPreviewScrollTop: (top, maxTop) => {
-				previewEffectiveTop = top;
-				previewMaxTop = maxTop;
-			},
-		});
-	// Render at terminal height first so short content stays short. Then fit the
-	// actual box against the frame and the other question rows.
-	let previewMaxRows = args.viewport?.rows ?? 14;
-	renderQuestion(previewMaxRows);
-	if (args.viewport && previewBoxRows > 0) {
-		const available = args.viewport.rows - frameRows;
-		// Wrapped scroll hints can add a row after the first reduction.
-		while (body.length > available && previewMaxRows > 6) {
-			previewMaxRows = Math.max(6, previewMaxRows - (body.length - available));
-			body.length = 0;
-			starts.length = 0;
-			renderQuestion(previewMaxRows);
-		}
-	}
-	args.onPreviewScrollTop?.(previewEffectiveTop);
-}
-
-function renderAskFooter(
-	config: AskConfig,
-	footerNotice: string | undefined,
-	state: AskState,
-	theme: Theme,
-	width: number
-): string[] {
-	const lines: string[] = [];
-	renderFrameFooter({ config, footerNotice, lines, state, theme, width });
+	const lines = [...header.lines, ...body.lines, ...footer];
+	Object.assign(viewport, {
+		focus: body.focus,
+		formRows: lines.length,
+		maxTop: 0,
+		minimizeButton: header.button,
+		mouseForm: { end: lines.length },
+		optionStarts: body.starts,
+		previewPan: getPanRecord(args.state, body),
+		regionRows: body.lines.length,
+		scrollTop: 0,
+	});
 	return lines;
 }
 
-function windowAskBody(args: {
-	viewport?: AskViewport;
-	header: string[];
-	body: string[];
-	footer: string[];
-	theme: Theme;
-	state: AskState;
-	starts: number[];
-	pageKeys: { up: string; down: string };
-	focusStart: number;
-	focusEnd: number;
-	width: number;
-}): string[] {
-	const {
-		viewport,
-		header,
-		body,
-		footer,
-		theme,
-		state,
-		starts,
-		pageKeys,
-		focusStart,
-		focusEnd,
-		width,
-	} = args;
-	if (!viewport) {
-		return [...header, ...body, ...footer];
-	}
-	viewport.optionStarts = starts;
-	moveReviewRegion(viewport, header.length);
-	const available = Math.max(1, viewport.rows - header.length - footer.length);
-	viewport.bodyRows = available;
-	if (body.length <= available) {
-		viewport.scrollTop = 0;
-		setListRegion(viewport, state, header.length, body.length, 0);
-		movePreviewRegion(viewport, header.length);
-		return [...header, ...body, ...footer];
-	}
-	// Reserve both indicator rows so the body and fixed footer never move as focus changes.
-	const pageSize = Math.max(1, available - 2);
-	const maxTop = Math.max(0, body.length - pageSize);
-	// The review pane's own hit region is only valid when the body is not paged.
-	viewport.mouseReview = undefined;
-	const top = getQuestionWindowTop(
-		viewport,
-		focusStart,
-		focusEnd,
-		pageSize,
-		maxTop
-	);
-	viewport.scrollTop = top;
-	viewport.bodyRows = pageSize;
-	setListRegion(viewport, state, header.length + 1, pageSize, maxTop);
-	movePreviewRegion(viewport, header.length + 1 - top);
-	const above = starts.filter((start) => start < top).length;
-	const below = starts.filter((start) => start >= top + pageSize).length;
-	const noun = isSubmitTab(state) ? "action" : "option";
-	const counted = (count: number) =>
-		`${count} more ${noun}${count === 1 ? "" : "s"}`;
-	const up = above
-		? fitPageHint(
-				`   ↑ ${counted(above)} above${keyHint(pageKeys.up)}`,
-				`↑ ${above} more`,
-				width
-			)
-		: "";
-	const down = below
-		? fitPageHint(
-				`   ↓ ${counted(below)} below${keyHint(pageKeys.down)}`,
-				`↓ ${below} more`,
-				width
-			)
-		: "";
-	return [
-		...header,
-		theme.fg("dim", up),
-		...body.slice(top, top + pageSize),
-		theme.fg("dim", down),
-		...footer,
-	];
+function getPanKey(state: AskState): string {
+	return `${state.activeTabIndex}:${state.activeOptionIndex}`;
 }
 
-function setListRegion(
-	viewport: AskViewport,
+function getPanRecord(
 	state: AskState,
-	start: number,
-	rows: number,
-	maxTop: number
-) {
-	if (!isSubmitTab(state)) {
-		viewport.mouseList = { start, end: start + rows, maxTop };
-	}
-}
-
-function movePreviewRegion(viewport: AskViewport, offset: number) {
-	if (viewport.mousePreview) {
-		viewport.mousePreview.start += offset;
-		viewport.mousePreview.end += offset;
-	}
-}
-
-function moveReviewRegion(viewport: AskViewport, offset: number) {
-	if (viewport.mouseReview) {
-		viewport.mouseReview.start += offset;
-		viewport.mouseReview.end += offset;
-	}
-}
-
-function getQuestionWindowTop(
-	viewport: AskViewport,
-	focusStart: number,
-	focusEnd: number,
-	pageSize: number,
-	maxTop: number
-): number {
-	let top = Math.max(0, Math.min(viewport.scrollTop, maxTop));
-	// Wheel scrolling suspends focus-follow until the next key press.
-	if (viewport.followFocus === false) {
-		return top;
-	}
-	if (focusEnd - focusStart > pageSize || focusStart < top) {
-		top = focusStart;
-	} else if (focusEnd > top + pageSize) {
-		top = Math.min(maxTop, focusEnd - pageSize);
-	}
-	return top;
-}
-
-function keyHint(label: string): string {
-	return label ? ` · ${label}` : "";
-}
-
-function pageKeyLabel(key: string): string {
-	return formatKeybindingLabel(key)
-		.replace(UP_SUFFIX, "↑")
-		.replace(DOWN_SUFFIX, "↓");
-}
-
-function pagingLabel(
-	keys: readonly string[],
-	transcriptKeys: ReadonlySet<string> | undefined
-): string {
-	const key = transcriptKeys
-		? keys.find((candidate) => !transcriptKeys.has(candidate.toLowerCase()))
-		: keys[0];
-	return key ? pageKeyLabel(key) : "";
-}
-
-function pagingLabels(
-	config: AskConfig,
-	transcriptKeys: ReadonlySet<string> | undefined
-) {
+	body: RenderedBody
+): AskViewport["previewPan"] {
 	return {
-		up: pagingLabel(config.keymaps.main.pageUp, transcriptKeys),
-		down: pagingLabel(config.keymaps.main.pageDown, transcriptKeys),
+		key: getPanKey(state),
+		maxOffset: body.pan?.maxOffset ?? 0,
+		offset: body.pan?.offset ?? 0,
 	};
+}
+
+/** The `[ ] scroll` hint shows on a preview question while the form overflows. */
+function isPreviewQuestion(state: AskState): boolean {
+	return !isSubmitTab(state) && getCurrentQuestion(state)?.type === "preview";
+}
+
+function renderScrollingForm(
+	args: RenderArgs,
+	viewport: AskViewport,
+	budget: number,
+	rules: boolean
+): string[] {
+	const { width } = args;
+	const header = renderPinnedHeader({ ...args, rules, spacers: false });
+	const contentWidth = Math.max(1, width - 1);
+	const body = renderBody(args, getScrollBodyWidth(width));
+	const layout = (scroll: boolean) =>
+		layoutScrollingForm(args, {
+			body,
+			budget,
+			contentWidth,
+			header,
+			preview: { pan: !!body.pan, scroll },
+			rules,
+		});
+	// The scroll hint shows only while the form overflows with it.
+	const scrollHint = isPreviewQuestion(args.state);
+	let result = layout(scrollHint);
+	if (scrollHint && result.patch.maxTop === 0) {
+		result = layout(false);
+	}
+	Object.assign(viewport, result.patch, {
+		previewPan: getPanRecord(args.state, body),
+	});
+	return result.lines;
+}
+
+function layoutScrollingForm(
+	args: RenderArgs,
+	parts: {
+		body: RenderedBody;
+		budget: number;
+		contentWidth: number;
+		header: ReturnType<typeof renderPinnedHeader>;
+		preview: PreviewHintFlags;
+		rules: boolean;
+	}
+): { lines: string[]; patch: Partial<AskViewport> & { maxTop: number } } {
+	const { body, budget, contentWidth, header, preview, rules } = parts;
+	const { theme } = args;
+	const viewport = args.viewport as AskViewport;
+	// The count never needs more cells than the body has lines.
+	const reserve = `↓ ${body.lines.length}`;
+	const footerArgs = { ...args, preview, reserve, rules, spacers: false };
+	const pinnedFooterRows = renderPinnedFooter({
+		...footerArgs,
+		scrollCount: reserve,
+	}).length;
+	const pinPrompt =
+		body.introRows > 0 &&
+		isPromptPinned(body.introRows, budget) &&
+		budget - header.lines.length - pinnedFooterRows - body.introRows >= 1;
+	const split = splitPinnedPrompt(body, pinPrompt);
+	const pinHints = areHintsPinned(
+		header.lines.length + split.pinned.length + pinnedFooterRows,
+		budget
+	);
+	const hintRows = (scrollCount: string) =>
+		renderHintRows({
+			...footerArgs,
+			scrollCount,
+			width: getScrollBodyWidth(args.width),
+		});
+	const content = pinHints
+		? split.content
+		: [...split.content, ...hintRows(reserve)];
+	const footerRows = pinHints
+		? pinnedFooterRows
+		: renderPinnedFooter({ ...footerArgs, hints: false, scrollCount: "" })
+				.length;
+	const regionRows = Math.max(
+		1,
+		budget - header.lines.length - split.pinned.length - footerRows
+	);
+	const view = windowContent(args.state, viewport, {
+		...split,
+		content,
+		regionRows,
+	});
+	const scrollCount = getScrollCount(view.above, view.below);
+	if (!pinHints) {
+		// Unpinned hints carry the live count on their last row.
+		const live = hintRows(scrollCount);
+		content.splice(content.length - live.length, live.length, ...live);
+	}
+	const shownRows = Math.min(regionRows, content.length);
+	const region = renderRegion({
+		content,
+		contentWidth,
+		rows: view.rows,
+		shownRows,
+		theme,
+		thumb: getScrollThumb(content.length, shownRows, view.above),
+	});
+	const footer = renderPinnedFooter({
+		...footerArgs,
+		hints: pinHints,
+		scrollCount,
+	});
+	const lines = [...header.lines, ...split.pinned, ...region, ...footer];
+	const offset = split.contentOffset;
+	return {
+		lines,
+		patch: {
+			focus: split.focus,
+			formRows: lines.length,
+			maxTop: view.maxTop,
+			minimizeButton: header.button,
+			mouseForm: { end: lines.length },
+			optionStarts: body.starts.map((start) => start - offset),
+			regionRows: shownRows,
+			scrollTop: view.top,
+		},
+	};
+}
+
+interface SplitBody {
+	content: string[];
+	/** Body rows before the scroll region's first content row. */
+	contentOffset: number;
+	focus: RowRange;
+	pinned: string[];
+	regionRows: number;
+}
+
+/** Pins the prompt while it takes at most a third of the form. */
+function splitPinnedPrompt(
+	body: RenderedBody,
+	pin: boolean
+): Omit<SplitBody, "regionRows"> {
+	const offset = pin ? body.introRows : 0;
+	// Spacer rows show only when the whole form fits, so a pinned prompt drops its trailing blank.
+	let pinnedRows = offset;
+	while (pinnedRows > 0 && (body.lines[pinnedRows - 1] ?? "").trim() === "") {
+		pinnedRows--;
+	}
+	return {
+		content: body.lines.slice(offset),
+		contentOffset: offset,
+		focus: { start: body.focus.start - offset, end: body.focus.end - offset },
+		pinned: body.lines.slice(0, pinnedRows),
+	};
+}
+
+function windowContent(
+	state: AskState,
+	viewport: AskViewport,
+	split: SplitBody
+): ScrollWindow {
+	const editing = getEditingFocus(state, split.content, split.focus);
+	return windowScrollRegion({
+		contentRows: split.content.length,
+		focus: editing?.focus ?? split.focus,
+		followFocus: viewport.followFocus !== false,
+		regionRows: split.regionRows,
+		sticky: editing?.sticky,
+		top: viewport.scrollTop,
+	});
+}
+
+/**
+ * Width that scroll-region content is laid out to: the form's 1-space left
+ * margin and its text, then one blank column before the scrollbar column.
+ */
+export function getScrollBodyWidth(width: number): number {
+	return Math.max(1, width - 2);
+}
+
+/** Region rows with the scrollbar column while the content overflows. */
+export function renderRegion(args: {
+	content: string[];
+	contentWidth: number;
+	rows: number[];
+	shownRows: number;
+	theme: Pick<Theme, "fg">;
+	thumb?: RowRange;
+}): string[] {
+	const { content, contentWidth, rows, shownRows, theme, thumb } = args;
+	return Array.from({ length: shownRows }, (_, index) => {
+		const row = rows[index];
+		const line = row === undefined ? "" : (content[row] ?? "");
+		if (!thumb) {
+			return line;
+		}
+		const inThumb = index >= thumb.start && index < thumb.end;
+		const bar = inThumb ? theme.fg("border", "┃") : theme.fg("dim", "│");
+		return `${padTo(line, contentWidth)}${bar}`;
+	});
+}
+
+/**
+ * While an editor has focus, keep its cursor line in view. A custom answer or
+ * option note also keeps its option label as a sticky row when the block is
+ * taller than the region.
+ */
+function getEditingFocus(
+	state: AskState,
+	content: string[],
+	focus: RowRange
+): { focus: RowRange; sticky?: RowRange & { cursorRow: number } } | undefined {
+	if (!isEditingView(state) || isSubmitTab(state)) {
+		return;
+	}
+	const markerRow = content.findIndex((line) => line.includes(CURSOR_MARKER));
+	const optionEditor =
+		state.view.kind === "input" ||
+		(state.view.kind === "note" && state.view.optionValue !== undefined);
+	if (!optionEditor) {
+		if (markerRow < 0) {
+			return;
+		}
+		return { focus: { start: markerRow, end: markerRow + 1 } };
+	}
+	const cursorRow =
+		markerRow >= focus.start && markerRow < focus.end
+			? markerRow
+			: focus.end - 1;
+	return { focus, sticky: { ...focus, cursorRow } };
+}
+
+function renderBody(args: RenderArgs, width: number): RenderedBody {
+	const { state } = args;
+	const lines: string[] = [];
+	const starts: number[] = [];
+	const focus = { start: 0, end: 1 };
+	const stored = args.viewport?.previewPan;
+	let pan: PreviewPanState | undefined;
+	const trackRow = (index: number, start: number, end: number) => {
+		starts[index] = start;
+		const active = isSubmitTab(state)
+			? state.activeSubmitActionIndex
+			: state.activeOptionIndex;
+		if (index === active) {
+			focus.start = start;
+			focus.end = end;
+		}
+	};
+	if (isSubmitTab(state)) {
+		renderSubmitScreen(
+			lines,
+			state,
+			args.theme,
+			width,
+			args.reviewShortcutHint,
+			trackRow
+		);
+		return { focus, introRows: 0, lines, starts };
+	}
+	const question = getCurrentQuestion(state);
+	if (question) {
+		renderQuestionScreen({
+			lines,
+			state,
+			question,
+			options: getRenderableOptions(question),
+			theme: args.theme,
+			width,
+			editor: args.editor,
+			onOptionRow: trackRow,
+			onPreviewPan: (reported) => {
+				pan = reported;
+			},
+			onPreviewEnd: (end) => {
+				// An open editor keeps its own block, so its label sticks as before.
+				if (!isEditingView(state)) {
+					focus.end = Math.max(focus.end, end);
+				}
+			},
+			// The offset resets when focus moves to another option or tab.
+			previewPanOffset: stored?.key === getPanKey(state) ? stored.offset : 0,
+		});
+	}
+	return { focus, introRows: starts[0] ?? 0, lines, pan, starts };
+}
+
+function padTo(text: string, width: number): string {
+	return `${text}${" ".repeat(Math.max(0, width - visibleWidth(text)))}`;
 }

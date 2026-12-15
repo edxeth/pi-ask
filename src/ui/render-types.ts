@@ -13,12 +13,16 @@ export interface QuestionRenderContext {
 	editor: Editor;
 	lines: string[];
 	onOptionRow?: (index: number, start: number, end: number) => void;
-	onPreviewBox?: (rows: number, x: number, start: number) => void;
-	onPreviewScrollTop?: (top: number, maxTop: number) => void;
+	/**
+	 * Reports where the focused option's preview ends: the preview belongs to
+	 * that option's block, so ↓ scrolls through it before focus moves.
+	 */
+	onPreviewEnd?: (end: number) => void;
+	/** Reports the pan state while the focused preview's drawing lines pan. */
+	onPreviewPan?: (pan: { maxOffset: number; offset: number }) => void;
 	options: ReturnType<typeof getRenderableOptions>;
-	previewMaxRows?: number;
-	previewScrollHint?: string;
-	previewScrollTop?: number;
+	/** Requested shared offset of the focused preview's drawing lines. */
+	previewPanOffset?: number;
 	question: NonNullable<ReturnType<typeof getCurrentQuestion>>;
 	state: AskState;
 	theme: Theme;

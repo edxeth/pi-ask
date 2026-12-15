@@ -65,6 +65,7 @@ const AskConfigKeymapsV4Schema = Type.Object({
 const AskConfigKeymapsSchema = Type.Object({
 	global: Type.Object({
 		dismiss: Type.Optional(AskKeyBindingSchema),
+		minimize: Type.Optional(AskKeyBindingSchema),
 		settings: Type.Optional(AskKeyBindingSchema),
 	}),
 	main: Type.Object({
@@ -74,6 +75,8 @@ const AskConfigKeymapsSchema = Type.Object({
 		pageDown: Type.Optional(AskKeyBindingSchema),
 		previewUp: Type.Optional(AskKeyBindingSchema),
 		previewDown: Type.Optional(AskKeyBindingSchema),
+		previewLeft: Type.Optional(AskKeyBindingSchema),
+		previewRight: Type.Optional(AskKeyBindingSchema),
 		confirm: Type.Optional(AskKeyBindingSchema),
 		nextOption: Type.Optional(AskKeyBindingSchema),
 		nextTab: Type.Optional(AskKeyBindingSchema),
@@ -244,6 +247,7 @@ export interface AskConfigKeymaps {
 	};
 	global: {
 		dismiss: string[];
+		minimize: string[];
 		settings: string[];
 	};
 	main: {
@@ -253,6 +257,8 @@ export interface AskConfigKeymaps {
 		pageDown: string[];
 		previewUp: string[];
 		previewDown: string[];
+		previewLeft: string[];
+		previewRight: string[];
 		confirm: string[];
 		nextOption: string[];
 		nextTab: string[];

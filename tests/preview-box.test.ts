@@ -6,6 +6,9 @@ import { createInitialState } from "../src/state/create.ts";
 import { enterQuestionNoteMode } from "../src/state/transitions.ts";
 import { renderAskScreen } from "../src/ui/render.ts";
 
+const CONTINUATION = /^↪ /;
+const WHITESPACE = /\s+/;
+
 const theme = {
 	fg: (_: string, text: string) => text,
 	bg: (_: string, text: string) => text,
@@ -33,7 +36,14 @@ function box(lines: string[]): string[] {
 	return lines.slice(start, end + 1);
 }
 
-test("wide and stacked previews cap at 14 rows and report the exact hidden count", () => {
+// DESIGN.md Preview (round 4, A): full height, no box scroll, nothing cut.
+/** The rows of a stacked preview, which has no border, without their column-1 indent. */
+function stacked(lines: string[]): string[] {
+	assert(!lines.some((line) => line.includes("┌")));
+	return lines.map((line) => line.slice(1));
+}
+
+test("wide and stacked previews show every line at full height, with no inner scroll indicator", () => {
 	for (const width of [80, 100]) {
 		const lines = renderAskScreen({
 			config: DEFAULT_ASK_CONFIG,
@@ -42,35 +52,21 @@ test("wide and stacked previews cap at 14 rows and report the exact hidden count
 			width,
 			editor,
 		});
-		const pane = box(lines);
-		assert.equal(pane.length, 14);
-		assert(
-			pane.some((line) => line.includes("↑ 0 above · ↓ 41 more · [ ] scroll"))
-		);
-		assert(pane.some((line) => line.includes("line 9")));
-		assert(!pane.some((line) => line.includes("line 10")));
+		// Side by side: 50 preview lines, the label, a blank row and two rules.
+		const pane = width === 100 ? box(lines) : stacked(lines);
+		if (width === 100) {
+			assert.equal(pane.length, 54);
+		}
+		for (let line = 1; line <= 50; line++) {
+			assert(
+				pane.some((row) => `${row} `.includes(`line ${line} `)),
+				`line ${line}`
+			);
+		}
+		assert(!lines.some((line) => line.includes("above ·")));
 		assert(lines.some((line) => line.includes("▶ 1. First")));
 		assert(lines.some((line) => line.includes("(recommended)")));
 	}
-});
-
-test("scrolling preview changes its window without moving the option", () => {
-	const lines = renderAskScreen({
-		config: DEFAULT_ASK_CONFIG,
-		state,
-		theme,
-		width: 100,
-		editor,
-		previewScrollTop: 6,
-	});
-	const pane = box(lines);
-	assert(
-		pane.some((line) => line.includes("↑ 6 above · ↓ 35 more · [ ] scroll"))
-	);
-	assert(pane.some((line) => line.includes("line 7")));
-	assert(!pane.some((line) => line.includes("line 6 ")));
-	assert(lines.some((line) => line.includes("▶ 1. First")));
-	assert(lines.some((line) => line.includes("(recommended)")));
 });
 
 test("preview keeps ASCII mockup spacing exactly, including repeated and trailing spaces", () => {
@@ -90,32 +86,42 @@ test("preview keeps ASCII mockup spacing exactly, including repeated and trailin
 			},
 		],
 	});
-	for (const width of [80, 100]) {
-		const pane = box(
-			renderAskScreen({
-				config: DEFAULT_ASK_CONFIG,
-				state: mockup,
-				theme,
-				width,
-				editor,
-			})
-		);
-		assert(pane.some((line) => line.includes("│   +----+   ")));
-		assert(pane.some((line) => line.includes("│   | a  b | ")));
-	}
+	const wide = box(
+		renderAskScreen({
+			config: DEFAULT_ASK_CONFIG,
+			state: mockup,
+			theme,
+			width: 100,
+			editor,
+		})
+	);
+	assert(wide.some((line) => line.includes("│   +----+   ")));
+	assert(wide.some((line) => line.includes("│   | a  b | ")));
+	const narrow = stacked(
+		renderAskScreen({
+			config: DEFAULT_ASK_CONFIG,
+			state: mockup,
+			theme,
+			width: 80,
+			editor,
+		})
+	);
+	// The ask trims the preview's ends; the inner lines keep every space.
+	assert(narrow.includes("  | a  b |"));
+	assert(narrow.includes("  +----+"));
 });
 
-test("short terminals reduce the preview box while keeping the option and footer visible", () => {
+// DESIGN.md Preview: the scroll region scrolls a tall preview; the option and key hints stay in view.
+test("short terminals scroll a full-height preview while keeping the option and key hints visible", () => {
 	for (const width of [80, 100]) {
-		// 20 rows: the smallest height that fits the recommended subtitle row
-		// and the 6-row minimum preview box without paging the body.
 		const viewport = {
-			rows: 20,
+			rows: 40,
 			scrollTop: 0,
-			reviewScrollTop: 0,
-			reviewPageRows: 0,
 			optionStarts: [] as number[],
-			bodyRows: 0,
+			regionRows: 0,
+			maxTop: 0,
+			formRows: 0,
+			followFocus: true,
 		};
 		const lines = renderAskScreen({
 			config: DEFAULT_ASK_CONFIG,
@@ -126,31 +132,27 @@ test("short terminals reduce the preview box while keeping the option and footer
 			viewport,
 		});
 		assert.equal(lines.length, 20);
-		assert(box(lines).length < 14);
 		assert(lines.some((line) => line.includes("▶ 1. First")));
 		assert(lines.some((line) => line.includes("(recommended)")));
-		assert(lines.at(-2)?.includes("settings"));
-	}
-});
-
-test("a wrapped scroll indicator remains inside the preview cap", () => {
-	const pane = box(
-		renderAskScreen({
+		assert(lines.slice(-4).join("\n").includes("settings"));
+		// Scrolling the region to its end reaches the last preview line.
+		Object.assign(viewport, { scrollTop: viewport.maxTop, followFocus: false });
+		const end = renderAskScreen({
 			config: DEFAULT_ASK_CONFIG,
 			state,
 			theme,
-			width: 32,
+			width,
 			editor,
-			previewScrollTop: 40,
-		})
-	);
-	assert(pane.length <= 14);
-	assert(pane.some((line) => line.includes("↑ 40 above")));
-	assert(pane.some((line) => line.includes("scroll")));
+			viewport,
+		});
+		assert(end.some((line) => line.includes("line 50 ")));
+	}
 });
 
-test("a long option description cannot make the preview exceed 14 rows", () => {
-	const described = createInitialState({
+// DESIGN.md Preview: a line wider than the full width wraps; each continuation starts with ↪.
+test("a preview line wider than the terminal wraps with ↪ and loses no character", () => {
+	const words = Array.from({ length: 30 }, (_, i) => `w${i}`);
+	const wide = createInitialState({
 		questions: [
 			{
 				id: "q",
@@ -160,14 +162,54 @@ test("a long option description cannot make the preview exceed 14 rows", () => {
 					{
 						value: "a",
 						label: "First",
-						description: "A long description ".repeat(100),
-						preview,
+						preview: `head\n${words.join(" ")}\nend`,
 					},
 				],
 			},
 		],
 	});
-	const pane = box(
+	for (const width of [46, 100]) {
+		const lines = renderAskScreen({
+			config: DEFAULT_ASK_CONFIG,
+			state: wide,
+			theme,
+			width,
+			editor,
+		});
+		for (const line of lines) {
+			assert(visibleWidth(line) <= width, JSON.stringify(line));
+		}
+		const inner = stacked(lines).map((row) => row.trimEnd());
+		const start = inner.findIndex((row) => row.startsWith("w0 "));
+		const end = inner.indexOf("end");
+		const wrapped = inner.slice(start, end);
+		assert(wrapped.length > 1);
+		assert(wrapped.slice(1).every((row) => row.startsWith("↪ ")));
+		// Every word arrives whole and in order: breaks fall between words.
+		assert.deepEqual(
+			wrapped
+				.map((row) => row.replace(CONTINUATION, ""))
+				.join(" ")
+				.split(WHITESPACE)
+				.filter(Boolean),
+			words
+		);
+	}
+});
+
+test("a long option description shows in full in the preview heading", () => {
+	const description = Array.from({ length: 80 }, (_, i) => `d${i}`).join(" ");
+	const described = createInitialState({
+		questions: [
+			{
+				id: "q",
+				prompt: "Choose",
+				type: "preview",
+				options: [{ value: "a", label: "First", description, preview }],
+			},
+		],
+	});
+	const pane = stacked(
 		renderAskScreen({
 			config: DEFAULT_ASK_CONFIG,
 			state: described,
@@ -175,9 +217,11 @@ test("a long option description cannot make the preview exceed 14 rows", () => {
 			width: 80,
 			editor,
 		})
-	);
-	assert(pane.length <= 14);
-	assert(pane.some((line) => line.includes("scroll")));
+	).join(" ");
+	for (const word of description.split(" ")) {
+		assert(`${pane} `.includes(` ${word} `), word);
+	}
+	assert(pane.includes("line 50 "));
 });
 
 test("preview box and note editor bar share one right edge before the last column", () => {
@@ -185,7 +229,7 @@ test("preview box and note editor bar share one right edge before the last colum
 		getText: () => "note",
 		render: (width: number) => ["─".repeat(width), "note", "─".repeat(width)],
 	} as never;
-	for (const width of [80, 184]) {
+	for (const width of [184]) {
 		const lines = renderAskScreen({
 			config: DEFAULT_ASK_CONFIG,
 			state: enterQuestionNoteMode(state, "q"),
@@ -199,18 +243,16 @@ test("preview box and note editor bar share one right edge before the last colum
 		assert.equal(visibleWidth(bar), width - 1);
 		assert.equal(visibleWidth(top), width - 1);
 	}
-	// Stacked box starts at column 1 with one space of inner padding.
-	const stacked = box(
-		renderAskScreen({
-			config: DEFAULT_ASK_CONFIG,
-			state,
-			theme,
-			width: 80,
-			editor,
-		})
-	);
-	assert(stacked[0]?.startsWith(" ┌"));
-	assert(stacked.some((line) => line.startsWith(" │ line 1 ")));
+	// DESIGN.md Preview (round 5): a stacked preview drops its border; its lines start at column 1.
+	const narrow = renderAskScreen({
+		config: DEFAULT_ASK_CONFIG,
+		state,
+		theme,
+		width: 80,
+		editor,
+	});
+	assert(!narrow.some((line) => line.includes("┌") || line.includes("│")));
+	assert(narrow.includes(" line 1"));
 });
 
 test("side-by-side preview shows descriptions only in the box heading", () => {

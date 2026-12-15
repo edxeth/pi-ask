@@ -32,6 +32,7 @@ import {
 	submitEditorDraft,
 	syncStateToSelection,
 } from "../state/editor.ts";
+import { getArrowScrollTop } from "../state/form-layout.ts";
 import { cycleCurrentQuestionType } from "../state/question-type.ts";
 import { toAskResult } from "../state/result.ts";
 import {
@@ -66,8 +67,10 @@ import {
 	shouldDiscardAfterConfirmation,
 } from "./dismiss-guard.ts";
 import type { AskInputCommand } from "./input.ts";
-import { getInputCommand } from "./input.ts";
+import { getInputCommand, getMinimizedInputCommand } from "./input.ts";
 import { type AskViewport, renderAskScreen } from "./render.ts";
+import { PREVIEW_PAN_STEP } from "./render-helpers.ts";
+import { renderMinimizedBar } from "./render-minimized.ts";
 import {
 	getReviewShortcutHint,
 	resolveReviewShortcutDoublePress,
@@ -119,9 +122,12 @@ interface AskFlowController {
 	finished: boolean;
 	flowOptions: AskFlowOptions;
 	keybindings: Keybindings;
+	minimized: boolean;
+	/** Left press seen on a click target; a press/release pair acts like a click. */
+	mousePress?: "minimize" | "restore";
+	mouseReleaseActed?: boolean;
 	pendingQuestionTypeChangeQuestionId?: string;
 	pendingReviewShortcutActionIndex?: number;
-	previewScrollTop: number;
 	remoteFlow?: RemoteAskFlowHandle;
 	removeAbortListeners: () => void;
 	settingsOpen: boolean;
@@ -218,8 +224,8 @@ function createAskFlowController(
 		),
 		settingsOpen: false,
 		finished: false,
+		minimized: false,
 		keybindings,
-		previewScrollTop: 0,
 		viewport: createAskViewport(tui.terminal?.rows ?? 24),
 		removeAbortListeners: () => {
 			// Replaced after the controller attaches abort listeners.
@@ -270,7 +276,13 @@ function createAskFlowController(
 		});
 	}
 
-	const component = {
+	const component = createAskComponent(controller);
+	controller.component = component;
+	return component;
+}
+
+function createAskComponent(controller: AskFlowController) {
+	return {
 		get focused() {
 			return controller.editor.focused;
 		},
@@ -285,7 +297,7 @@ function createAskFlowController(
 			handleControllerInput(controller, data);
 		},
 		handleMouse(event: TuiMouseEvent) {
-			return handleWheel(controller, event);
+			return handleMouse(controller, event);
 		},
 		dispose() {
 			controller.removeAbortListeners();
@@ -293,25 +305,25 @@ function createAskFlowController(
 			controller.unsubscribeConfig();
 		},
 	};
-	controller.component = component;
-	return component;
 }
 
 function createAskViewport(rows: number): AskViewport {
 	return {
+		// A new ask opens at the top, so a scrolling prompt is read first.
+		followFocus: false,
+		formRows: 0,
+		maxTop: 0,
+		optionStarts: [],
+		regionRows: 0,
 		rows,
 		scrollTop: 0,
-		optionStarts: [],
-		bodyRows: 0,
-		reviewScrollTop: 0,
-		reviewPageRows: 0,
 	};
 }
 
 // pi-tui's fullscreen viewport consumes these actions before a non-overlay
 // component sees the key (TuiAltScreen.handleViewportInput). Search
 // navigation keys apply only while search is open, so they are not listed.
-const FULLSCREEN_TRANSCRIPT_ACTIONS = [
+export const FULLSCREEN_TRANSCRIPT_ACTIONS = [
 	"tui.altScreen.search",
 	"tui.altScreen.pageUp",
 	"tui.altScreen.pageDown",
@@ -325,33 +337,23 @@ const FULLSCREEN_TRANSCRIPT_ACTIONS = [
 	"tui.altScreen.bottom",
 ] as const;
 
-function getTranscriptKeys(
-	controller: AskFlowController
-): ReadonlySet<string> | undefined {
-	if (controller.tui.mode !== "fullscreen") {
-		return;
-	}
-	return new Set(
-		FULLSCREEN_TRANSCRIPT_ACTIONS.flatMap((action) =>
-			controller.keybindings.getKeys(action)
-		).map((key) => key.toLowerCase())
-	);
-}
-
 function renderController(
 	controller: AskFlowController,
 	width: number
 ): string[] {
 	controller.viewport.rows = availableAskRows(controller, width);
+	if (controller.minimized) {
+		return renderMinimizedBar({
+			config: controller.config,
+			state: controller.state,
+			theme: controller.theme,
+			width,
+		});
+	}
 	return renderAskScreen({
 		viewport: controller.viewport,
-		previewScrollTop: controller.previewScrollTop,
-		onPreviewScrollTop: (top) => {
-			controller.previewScrollTop = top;
-		},
 		config: controller.config,
 		editor: controller.editor,
-		transcriptKeys: getTranscriptKeys(controller),
 		footerNotice: getFooterNotice(controller),
 		reviewShortcutHint: getActiveReviewShortcutHint(controller),
 		state: controller.state,
@@ -388,11 +390,97 @@ function availableAskRows(
 	return Math.max(1, terminalRows - dockRows);
 }
 
+function handleMouse(
+	controller: AskFlowController,
+	event: TuiMouseEvent
+): { handled: true } | undefined {
+	if (controller.finished) {
+		return;
+	}
+	if (event.type === "wheel") {
+		// A wheel over the minimized bar is left to pi, which scrolls the transcript.
+		return controller.minimized ? undefined : handleWheel(controller, event);
+	}
+	if (event.button !== "left") {
+		return;
+	}
+	const target = getClickTarget(controller, event);
+	if (event.type === "press") {
+		controller.mousePress = target;
+		controller.mouseReleaseActed = false;
+		return target ? { handled: true } : undefined;
+	}
+	if (event.type === "release") {
+		return handleRelease(controller, target);
+	}
+	if (event.type === "click") {
+		return handleClick(controller, target);
+	}
+	return;
+}
+
+/** A press and release on the same target act as a click. */
+function handleRelease(
+	controller: AskFlowController,
+	target: ClickTarget | undefined
+): { handled: true } | undefined {
+	const pressed = controller.mousePress;
+	controller.mousePress = undefined;
+	if (!(pressed && pressed === target)) {
+		return;
+	}
+	controller.mouseReleaseActed = true;
+	toggleMinimized(controller);
+	return { handled: true };
+}
+
+function handleClick(
+	controller: AskFlowController,
+	target: ClickTarget | undefined
+): { handled: true } | undefined {
+	// pi sends a click after the release of the same gesture.
+	if (controller.mouseReleaseActed) {
+		controller.mouseReleaseActed = false;
+		return { handled: true };
+	}
+	if (!target) {
+		return;
+	}
+	toggleMinimized(controller);
+	return { handled: true };
+}
+
+type ClickTarget = "minimize" | "restore";
+
+function getClickTarget(
+	controller: AskFlowController,
+	event: TuiMouseEvent
+): ClickTarget | undefined {
+	if (controller.minimized) {
+		return "restore";
+	}
+	const button = controller.viewport.minimizeButton;
+	if (
+		button &&
+		event.y === button.y &&
+		event.x >= button.start &&
+		event.x < button.end
+	) {
+		return "minimize";
+	}
+	return;
+}
+
+function toggleMinimized(controller: AskFlowController) {
+	controller.minimized = !controller.minimized;
+	refresh(controller);
+}
+
 function handleWheel(
 	controller: AskFlowController,
 	event: TuiMouseEvent
 ): { handled: true } | undefined {
-	if (controller.finished || event.type !== "wheel" || !event.wheelDelta) {
+	if (!event.wheelDelta) {
 		return;
 	}
 	const target = getWheelTarget(controller, event);
@@ -422,37 +510,11 @@ function getWheelTarget(
 			set: (top: number) => void;
 	  }
 	| undefined {
-	const { mouseList, mousePreview, mouseReview } = controller.viewport;
-	const within = (region: { start: number; end: number }) =>
-		event.y >= region.start && event.y < region.end;
-	if (
-		mousePreview &&
-		mouseList &&
-		within(mouseList) &&
-		within(mousePreview) &&
-		event.x >= mousePreview.x
-	) {
-		return {
-			top: controller.previewScrollTop,
-			maxTop: mousePreview.maxTop,
-			set: (top) => {
-				controller.previewScrollTop = top;
-			},
-		};
-	}
-	if (mouseReview && within(mouseReview)) {
-		return {
-			top: controller.viewport.reviewScrollTop,
-			maxTop: mouseReview.maxTop,
-			set: (top) => {
-				controller.viewport.reviewScrollTop = top;
-			},
-		};
-	}
-	if (mouseList && within(mouseList)) {
+	const { mouseForm, maxTop } = controller.viewport;
+	if (mouseForm && event.y >= 0 && event.y < mouseForm.end && maxTop > 0) {
 		return {
 			top: controller.viewport.scrollTop,
-			maxTop: mouseList.maxTop,
+			maxTop,
 			set: (top) => {
 				controller.viewport.scrollTop = top;
 			},
@@ -461,9 +523,26 @@ function getWheelTarget(
 	return;
 }
 
-function handleControllerInput(controller: AskFlowController, data: string) {
-	controller.viewport.followFocus = true;
-	controller.editor.disableSubmit = !isNativeEditorSubmitEnabled(controller);
+function handleMinimizedInput(controller: AskFlowController, data: string) {
+	const command = getMinimizedInputCommand(controller.config, data);
+	if (command === "restore") {
+		toggleMinimized(controller);
+		return;
+	}
+	if (command === "dismiss") {
+		handleExitFlow(controller, dismissFlow(controller.state));
+		// A dirty ask asks for confirmation: restore the form to show it.
+		if (!controller.finished && controller.dismissNotice) {
+			controller.minimized = false;
+			refresh(controller);
+		}
+	}
+}
+
+function resolveInputCommand(
+	controller: AskFlowController,
+	data: string
+): AskInputCommand {
 	let command = getInputCommand(
 		controller.state,
 		controller.config,
@@ -485,6 +564,38 @@ function handleControllerInput(controller: AskFlowController, data: string) {
 				break;
 			}
 		}
+	}
+	return command;
+}
+
+function handleControllerInput(controller: AskFlowController, data: string) {
+	if (controller.minimized) {
+		handleMinimizedInput(controller, data);
+		return;
+	}
+	controller.editor.disableSubmit = !isNativeEditorSubmitEnabled(controller);
+	const command = resolveInputCommand(controller, data);
+	// Arrows at the edges of the view scroll instead of moving focus.
+	if (
+		command.kind === "moveOption" &&
+		!isEditingView(controller.state) &&
+		scrollAtArrowEdge(controller, command.delta)
+	) {
+		return;
+	}
+	// Page and preview keys scroll on from the current view and minimize keeps
+	// the view; every other key follows focus.
+	if (
+		command.kind !== "page" &&
+		command.kind !== "previewScroll" &&
+		command.kind !== "previewPan" &&
+		command.kind !== "minimize"
+	) {
+		controller.viewport.followFocus = true;
+	}
+	if (command.kind === "minimize") {
+		toggleMinimized(controller);
+		return;
 	}
 	if (isEditingView(controller.state)) {
 		handleEditingCommand(controller, command, data);
@@ -590,6 +701,9 @@ function handleNavigationCommand(
 		case "previewScroll":
 			scrollPreview(controller, command.delta);
 			return;
+		case "previewPan":
+			panPreview(controller, command.delta);
+			return;
 		case "moveOption":
 			clearReviewShortcutPending(controller);
 			clearQuestionTypeChangePending(controller);
@@ -640,12 +754,73 @@ function handleNavigationCommand(
 	}
 }
 
-function scrollPreview(controller: AskFlowController, delta: 1 | -1) {
-	controller.previewScrollTop = Math.max(
+/**
+ * The pan keys move the shared offset of the focused preview's drawing lines
+ * by PREVIEW_PAN_STEP columns, clamped so the widest line's end can be reached.
+ * They do nothing while no preview pans.
+ */
+function panPreview(controller: AskFlowController, delta: 1 | -1) {
+	const pan = controller.viewport.previewPan;
+	if (!pan || pan.maxOffset === 0) {
+		return;
+	}
+	const next = Math.max(
 		0,
-		controller.previewScrollTop + delta
+		Math.min(pan.maxOffset, pan.offset + delta * PREVIEW_PAN_STEP)
 	);
+	if (next === pan.offset) {
+		return;
+	}
+	pan.offset = next;
 	refresh(controller);
+}
+
+/** The preview keys scroll the scroll region by half its height. */
+function scrollPreview(controller: AskFlowController, delta: 1 | -1) {
+	const { maxTop, regionRows, scrollTop } = controller.viewport;
+	const step = Math.max(1, Math.floor(regionRows / 2));
+	const next = Math.max(0, Math.min(maxTop, scrollTop + delta * step));
+	if (next === scrollTop) {
+		return;
+	}
+	controller.viewport.scrollTop = next;
+	controller.viewport.followFocus = false;
+	refresh(controller);
+}
+
+/**
+ * ↑/↓ scroll by half the region while the focused block reaches past the
+ * view, or while hidden lines lie above the first item or below the last.
+ * Measures the view of the last render; returns false when the arrow should
+ * move focus.
+ */
+function scrollAtArrowEdge(
+	controller: AskFlowController,
+	delta: number
+): boolean {
+	const { focus, maxTop, optionStarts, regionRows, scrollTop } =
+		controller.viewport;
+	const index = isSubmitTab(controller.state)
+		? controller.state.activeSubmitActionIndex
+		: controller.state.activeOptionIndex;
+	const top = getArrowScrollTop({
+		direction: delta > 0 ? 1 : -1,
+		focus,
+		isFirst: index === 0,
+		isLast: index === optionStarts.length - 1,
+		maxTop,
+		regionRows,
+		top: scrollTop,
+	});
+	if (top === undefined) {
+		return false;
+	}
+	clearReviewShortcutPending(controller);
+	clearQuestionTypeChangePending(controller);
+	controller.viewport.scrollTop = top;
+	controller.viewport.followFocus = false;
+	refresh(controller);
+	return true;
 }
 
 function handleNumberShortcut(controller: AskFlowController, digit: number) {
@@ -657,37 +832,32 @@ function handleNumberShortcut(controller: AskFlowController, digit: number) {
 	commitState(controller, applyNumberShortcut(controller.state, digit));
 }
 
+/** Page keys scroll the region by a page; focus moves to an option in the new page. */
 function pageSelection(controller: AskFlowController, direction: 1 | -1) {
-	if (isSubmitTab(controller.state)) {
-		controller.viewport.reviewScrollTop = Math.max(
-			0,
-			controller.viewport.reviewScrollTop +
-				direction * controller.viewport.reviewPageRows
-		);
+	// Measure the same wrapped rows that are displayed.
+	renderController(controller, controller.tui.terminal?.columns ?? 80);
+	const { optionStarts, regionRows, maxTop, scrollTop } = controller.viewport;
+	if (maxTop === 0) {
+		return;
+	}
+	const nextTop = Math.max(
+		0,
+		Math.min(maxTop, scrollTop + direction * regionRows)
+	);
+	controller.viewport.scrollTop = nextTop;
+	const inPage = optionStarts
+		.map((start, index) => ({ start, index }))
+		.filter(({ start }) => start >= nextTop && start < nextTop + regionRows);
+	const target = direction > 0 ? inPage[0] : inPage.at(-1);
+	if (isSubmitTab(controller.state) || !target) {
+		controller.viewport.followFocus = false;
 		refresh(controller);
 		return;
 	}
-	// Measure the same wrapped rows that are displayed, not the number of options.
-	renderController(controller, controller.tui.terminal?.columns ?? 80);
-	const { optionStarts, bodyRows } = controller.viewport;
-	const selected = isSubmitTab(controller.state)
-		? controller.state.activeSubmitActionIndex
-		: controller.state.activeOptionIndex;
-	const currentLine = optionStarts[selected] ?? 0;
-	const targetLine = currentLine + direction * bodyRows;
-	const target =
-		direction > 0
-			? optionStarts.reduce(
-					(index, start, candidate) =>
-						start <= targetLine ? candidate : index,
-					selected
-				)
-			: optionStarts.findIndex((start) => start >= targetLine);
-	const nextIndex = target < 0 ? 0 : target;
-	const delta = nextIndex === selected ? direction : nextIndex - selected;
+	const selected = controller.state.activeOptionIndex;
 	let state = controller.state;
-	for (let step = 0; step < Math.abs(delta); step++) {
-		state = moveOption(state, direction);
+	for (let step = 0; step < Math.abs(target.index - selected); step++) {
+		state = moveOption(state, target.index > selected ? 1 : -1);
 	}
 	commitState(controller, state);
 }
@@ -761,13 +931,10 @@ function commitState(
 	options: { finish?: boolean; syncSelection?: boolean } = {}
 ) {
 	if (nextState.activeTabIndex !== controller.state.activeTabIndex) {
+		// A new tab opens at the top, so a scrolling prompt is read first.
 		controller.viewport.scrollTop = 0;
-		controller.viewport.reviewScrollTop = 0;
-		controller.previewScrollTop = 0;
+		controller.viewport.followFocus = false;
 		clearFooterNotices(controller);
-	}
-	if (nextState.activeOptionIndex !== controller.state.activeOptionIndex) {
-		controller.previewScrollTop = 0;
 	}
 	controller.suppressAutoInputForSelection = false;
 	const previousTab = controller.state.activeTabIndex;
@@ -915,7 +1082,9 @@ function showSettingsModal(controller: AskFlowController) {
 		return;
 	}
 	controller.settingsOpen = true;
-	showAskSettings(controller.ctx).finally(() => {
+	showAskSettings(controller.ctx, () => {
+		controller.minimized = true;
+	}).finally(() => {
 		controller.settingsOpen = false;
 		refresh(controller);
 	});
@@ -1017,10 +1186,34 @@ function createEditor(
 	cwd: string,
 	commands: SkillCommands
 ) {
-	const editor = new SkillReferenceEditor(tui, {
+	const editor = new SkillReferenceEditor(withUnboundedEditorHeight(tui), {
 		borderColor: (text) => theme.fg("borderMuted", text),
 		selectList: getSelectListTheme(),
 	});
 	editor.setAutocompleteProvider(createAskAutocompleteProvider(cwd, commands));
 	return editor;
+}
+
+// pi-tui's Editor caps its height at 30% of the terminal rows and scrolls
+// inside. The ask form shows every editor line inline and scrolls itself.
+function withUnboundedEditorHeight(tui: Tui): Tui {
+	return new Proxy(tui, {
+		get(target, property) {
+			const value = Reflect.get(target, property, target);
+			if (property === "terminal" && value) {
+				return new Proxy(value, {
+					get(terminal, key) {
+						if (key === "rows") {
+							return Number.MAX_SAFE_INTEGER;
+						}
+						const member = Reflect.get(terminal, key, terminal);
+						return typeof member === "function"
+							? member.bind(terminal)
+							: member;
+					},
+				});
+			}
+			return typeof value === "function" ? value.bind(target) : value;
+		},
+	});
 }

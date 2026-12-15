@@ -1,0 +1,217 @@
+import assert from "node:assert/strict";
+import test from "node:test";
+import type { TuiMouseEvent } from "@earendil-works/pi-tui";
+import { DEFAULT_ASK_CONFIG } from "../src/config/defaults.ts";
+import { getAskConfigStore } from "../src/config/store.ts";
+import { runAskFlow } from "../src/ui/controller.ts";
+
+const theme = {
+	fg: (_: string, value: string) => value,
+	bg: (_: string, value: string) => value,
+	bold: (value: string) => value,
+};
+const ALT_QUESTION = "\x1b?";
+const BUTTON = "[ – ]";
+
+interface FlowComponent {
+	handleInput(data: string): void;
+	handleMouse(event: Partial<TuiMouseEvent>): { handled: true } | undefined;
+	render(width: number): string[];
+}
+interface Overlay {
+	handleInput(data: string): void;
+}
+
+const options = Array.from({ length: 16 }, (_, index) => ({
+	value: String(index + 1),
+	label: `Option ${index + 1}`,
+}));
+const questions = [
+	{ id: "q1", prompt: "First?", options: options.slice(0, 2) },
+	{ id: "q2", prompt: "Second?", options },
+];
+
+async function openFlow() {
+	getAskConfigStore().setConfig(DEFAULT_ASK_CONFIG);
+	let component: FlowComponent | undefined;
+	const overlays: Overlay[] = [];
+	const flow = runAskFlow(
+		{
+			cwd: process.cwd(),
+			mode: "tui",
+			ui: {
+				notify() {
+					// Not used by these flows.
+				},
+				custom(factory: (...args: unknown[]) => unknown) {
+					return new Promise((resolve) => {
+						const tui = {
+							terminal: { rows: 18, columns: 80 },
+							requestRender() {
+								// The test renders on demand.
+							},
+						};
+						const created = factory(tui, theme, {}, resolve);
+						if (component) {
+							overlays.push(created as Overlay);
+						} else {
+							component = created as FlowComponent;
+						}
+					});
+				},
+			},
+		} as never,
+		{ title: "Demo", questions },
+		{ exec: async () => ({ stdout: "", stderr: "", code: 0, killed: false }) }
+	);
+	await new Promise((resolve) => setImmediate(resolve));
+	assert.ok(component);
+	return { component, flow, overlays };
+}
+
+function click(component: FlowComponent, x: number, y: number) {
+	return component.handleMouse({ type: "click", button: "left", x, y });
+}
+
+function buttonCell(lines: string[]) {
+	const y = lines.findIndex((line) => line.includes(BUTTON));
+	assert.ok(y >= 0);
+	return { x: (lines[y] ?? "").indexOf(BUTTON) + 2, y };
+}
+
+// Requirement: a left click on [ – ] minimizes; a left click on the bar restores.
+test("click on the minimize button minimizes; click on the bar restores", async () => {
+	const { component, flow } = await openFlow();
+	const expanded = component.render(80);
+	const { x, y } = buttonCell(expanded);
+	assert.equal(click(component, 0, y), undefined);
+	assert.deepEqual(click(component, x, y), { handled: true });
+	const bar = component.render(80);
+	assert.equal(bar.length, 1);
+	assert.ok(bar[0]?.includes("● Demo · 2 questions waiting"));
+	assert.ok(bar[0]?.includes("[ Show · Alt+? ]"));
+	assert.deepEqual(click(component, 3, 0), { handled: true });
+	assert.deepEqual(component.render(80), expanded);
+	component.handleInput("\u0003");
+	await flow;
+});
+
+// Requirement: a press/release pair acts once, also when pi follows it with a click.
+test("a press and release on the button minimize once", async () => {
+	const { component, flow } = await openFlow();
+	const { x, y } = buttonCell(component.render(80));
+	const left = { button: "left" as const, x, y };
+	assert.deepEqual(component.handleMouse({ ...left, type: "press" }), {
+		handled: true,
+	});
+	assert.deepEqual(component.handleMouse({ ...left, type: "release" }), {
+		handled: true,
+	});
+	assert.deepEqual(component.handleMouse({ ...left, type: "click" }), {
+		handled: true,
+	});
+	assert.equal(component.render(80).length, 1);
+	component.handleInput("\u0003");
+	await flow;
+});
+
+// Requirement: restore returns to the same tab, focus, scroll position and editor text; Esc does nothing while minimized.
+test("minimize key and Enter restore the same tab, focus, scroll and editor text", async () => {
+	const { component, flow } = await openFlow();
+	component.handleInput("\t");
+	for (let index = 0; index < 16; index++) {
+		component.handleInput("\x1b[B");
+	}
+	component.handleInput("a");
+	component.handleInput("b");
+	component.handleInput("c");
+	const before = component.render(80);
+	assert.ok(before.join("\n").includes("abc"));
+	component.handleInput(ALT_QUESTION);
+	assert.equal(component.render(80).length, 1);
+	component.handleInput("\x1b");
+	component.handleInput("x");
+	assert.equal(component.render(80).length, 1);
+	component.handleInput("\r");
+	assert.deepEqual(component.render(80), before);
+	component.handleInput(ALT_QUESTION);
+	component.handleInput(ALT_QUESTION);
+	assert.deepEqual(component.render(80), before);
+	// A wheel position survives minimize and restore too.
+	assert.deepEqual(
+		component.handleMouse({ type: "wheel", wheelDelta: -3, x: 2, y: 5 }),
+		{ handled: true }
+	);
+	const wheeled = component.render(80);
+	assert.notDeepEqual(wheeled, before);
+	component.handleInput(ALT_QUESTION);
+	component.handleInput("\r");
+	assert.deepEqual(component.render(80), wheeled);
+	component.handleInput("\u0003");
+	component.handleInput("\u0003");
+	await flow;
+});
+
+// Requirement: the dirty-ask dismiss confirmation restores the form to show it.
+test("dismiss while minimized with a typed answer restores the form for its confirmation", async () => {
+	const { component, flow } = await openFlow();
+	component.handleInput("\x1b[B");
+	component.handleInput("\x1b[B");
+	component.handleInput("z");
+	component.handleInput(ALT_QUESTION);
+	assert.equal(component.render(80).length, 1);
+	component.handleInput("\u0003");
+	assert.ok(component.render(80).length > 1);
+	component.handleInput("\u0003");
+	assert.equal((await flow).cancelled, true);
+});
+
+// Requirement: the minimize key works from the settings modal.
+test("minimize key in the settings modal closes it and minimizes the form", async () => {
+	const { component, flow, overlays } = await openFlow();
+	component.handleInput("?");
+	await new Promise((resolve) => setTimeout(resolve, 20));
+	const settings = overlays[0];
+	assert.ok(settings);
+	settings.handleInput(ALT_QUESTION);
+	await new Promise((resolve) => setImmediate(resolve));
+	assert.equal(component.render(80).length, 1);
+	component.handleInput("\r");
+	assert.ok(component.render(80).length > 1);
+	component.handleInput("\u0003");
+	await flow;
+});
+
+// Requirement: the wheel over the minimized bar is not handled, so pi scrolls the transcript.
+test("wheel over the minimized bar is left to pi", async () => {
+	const { component, flow } = await openFlow();
+	component.handleInput("\t");
+	component.render(80);
+	assert.deepEqual(
+		component.handleMouse({ type: "wheel", wheelDelta: 1, x: 2, y: 5 }),
+		{ handled: true }
+	);
+	component.handleInput(ALT_QUESTION);
+	component.render(80);
+	assert.equal(
+		component.handleMouse({ type: "wheel", wheelDelta: 1, x: 2, y: 0 }),
+		undefined
+	);
+	component.handleInput("\u0003");
+	await flow;
+});
+
+// Requirement (DESIGN.md minimized bar): the minimized form renders exactly one
+// row at the measured widths; the 2 blank rows under it on the rig come from
+// pi's editor slot (chat-viewport.js: editor minSize 3), not from pi-ask.
+test("the minimized form renders exactly one row at the measured widths", async () => {
+	const { component, flow } = await openFlow();
+	component.handleInput("\u001b?");
+	for (const width of [46, 48, 69, 98, 109]) {
+		const lines = component.render(width);
+		assert.equal(lines.length, 1, `width ${width}`);
+		assert.ok(lines[0]?.includes("waiting"), `width ${width}`);
+	}
+	component.handleInput("\u0003");
+	await flow;
+});

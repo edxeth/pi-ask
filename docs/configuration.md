@@ -51,7 +51,7 @@ Unsupported future versions or invalid files are left unchanged and defaults are
     "showFooterHints": true
   },
   "keymaps": {
-    "global": { "dismiss": ["ctrl+c"], "settings": ["?"] },
+    "global": { "dismiss": ["ctrl+c"], "settings": ["?"], "minimize": ["alt+?"] },
     "main": {
       "confirm": ["enter"],
       "cancel": ["esc"],
@@ -65,6 +65,8 @@ Unsupported future versions or invalid files are left unchanged and defaults are
       "pageDown": ["shift+down", "pageDown"],
       "previewUp": ["["],
       "previewDown": ["]"],
+      "previewLeft": ["<"],
+      "previewRight": [">"],
       "optionNote": ["n"],
       "questionNote": ["shift+n"]
     },
@@ -227,7 +229,8 @@ Arrays are aliases: any listed key triggers the same action.
 "keymaps": {
   "global": {
     "dismiss": ["ctrl+c"],
-    "settings": ["?"]
+    "settings": ["?"],
+    "minimize": ["alt+?"]
   },
   "main": {
     "confirm": ["enter"],
@@ -242,6 +245,8 @@ Arrays are aliases: any listed key triggers the same action.
     "pageDown": ["shift+down", "pageDown"],
     "previewUp": ["["],
     "previewDown": ["]"],
+    "previewLeft": ["<"],
+    "previewRight": [">"],
     "optionNote": ["n"],
     "questionNote": ["shift+n"]
   },
@@ -270,6 +275,8 @@ Arrays are aliases: any listed key triggers the same action.
 }
 ```
 
+`global.minimize` (default `alt+?`) minimizes the open ask form to a one-row reminder bar and restores it; it works from every view of the form, including the editors, the review tab and the settings overlay. A binding of a shifted symbol with a modifier also matches the form some terminals send for it, so `alt+?` matches `Alt+Shift+/` under legacy and kitty keyboard encoding. Like the other global keys, it must not repeat a key of another pi-ask keymap (the shifted form counts as the same key); the default is bound by none of pi's default keybindings, including the fullscreen transcript keys. A config file without `global.minimize` gets the default, without a schema version change.
+
 ### Contexts
 
 - `global`: active in the main ask flow and editors; duplicates with those contexts are invalid
@@ -278,7 +285,7 @@ Arrays are aliases: any listed key triggers the same action.
 - `noteEditor`: question/option note editor
 - `settingsModal`: `/ask-settings` and `?` settings overlay
 
-The main-flow `pageUp` / `pageDown` actions move question focus by a visible page or scroll review answers with the selected action pinned. Their default aliases are Shift+Up / PageUp and Shift+Down / PageDown. In pi fullscreen mode, pi's transcript takes PageUp and PageDown first, so only Shift+Up / Shift+Down reach the ask flow. `previewUp` / `previewDown` scroll a long preview independently, with `[` and `]` as defaults. These actions may be remapped when a terminal takes the defaults. Existing version 5 configs without these four actions receive their defaults in memory; pi-ask does not rewrite the config file. Pi select up/down/confirm aliases also work in the ask flow. Pi select cancel is not used.
+The main-flow `pageUp` / `pageDown` actions move question focus by a visible page or scroll review answers with the selected action pinned. Their default aliases are Shift+Up / PageUp and Shift+Down / PageDown. In pi fullscreen mode, pi's transcript takes PageUp and PageDown first, so only Shift+Up / Shift+Down reach the ask flow. `previewUp` / `previewDown` scroll the form's scroll region by half its height without moving focus, so a long preview, which renders at full height, can be read; `[` and `]` are the defaults. `previewLeft` / `previewRight` pan the drawing lines of a preview that is wider than the space by 8 columns; `<` and `>` are the defaults, and they are typed as text inside the answer and note editors. These actions may be remapped when a terminal takes the defaults. Existing version 5 configs without these six actions receive their defaults in memory; pi-ask does not rewrite the config file. Pi select up/down/confirm aliases also work in the ask flow. Pi select cancel is not used.
 
 ### Allowed bindings
 
@@ -378,6 +385,8 @@ Invalid keymaps include:
       "pageDown": ["shift+down", "pageDown"],
       "previewUp": ["["],
       "previewDown": ["]"],
+      "previewLeft": ["<"],
+      "previewRight": [">"],
       "optionNote": ["x"],
       "questionNote": ["shift+x"]
     },
