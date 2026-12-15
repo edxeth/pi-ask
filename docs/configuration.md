@@ -277,6 +277,8 @@ Arrays are aliases: any listed key triggers the same action.
 
 `global.minimize` (default `alt+?`) minimizes the open ask form to a one-row reminder bar and restores it; it works from every view of the form, including the editors, the review tab and the settings overlay. A binding of a shifted symbol with a modifier also matches the form some terminals send for it, so `alt+?` matches `Alt+Shift+/` under legacy and kitty keyboard encoding. Like the other global keys, it must not repeat a key of another pi-ask keymap that is active at the same time, including the settings overlay's keys (the shifted form counts as the same key; see Conflicts); the default is bound by none of pi's default keybindings, including the fullscreen transcript keys. A config file without `global.minimize` gets the default when no binding of yours uses it, without a schema version change (see Upgrading older keymaps).
 
+While the form is minimized, Enter always restores it and Esc always does nothing. Both come before any keymap: a `global.dismiss`, `global.minimize` or other binding on Enter or Esc does not act on the minimized bar. Every other configured key works as usual there: the minimize key restores, and the dismiss key dismisses, with its dirty-ask confirmation.
+
 ### Contexts
 
 - `global`: active in the main ask flow and editors; in the settings overlay only `global.minimize` is active
@@ -330,13 +332,13 @@ Two actions that read the same key press must not share a key. These contexts ar
 - `global` with `noteEditor`
 - `global.minimize` with `settingsModal`, because the minimize key also works in the settings overlay; `global.dismiss` and `global.settings` are not active there, so the default `settingsModal.close` keys `ctrl+c` and `?` stay valid
 
-Every context is also checked against itself. Equivalent encodings count as one key: a shifted symbol and Shift plus its US-layout base key are the same key press, with or without other modifiers. So `alt+?` and `alt+shift+/`, `ctrl+{` and `ctrl+shift+[`, and `?` and `shift+/` conflict. For example, `global.settings: ["alt+shift+/"]` next to the default `global.minimize: ["alt+?"]`, or `settingsModal.close: ["alt+?"]`, is a conflict. A conflict makes the keymaps invalid (see Invalid keymaps behavior); the notice names the two actions and the key.
+Every context is also checked against itself. Equivalent encodings count as one key: a shifted symbol and Shift plus its US-layout base key are the same key press, with or without other modifiers. So `alt+?` and `alt+shift+/`, `ctrl+{` and `ctrl+shift+[`, and `?` and `shift+/` conflict. Keys that terminals send as the same bytes are one key too, exactly as far as pi-tui matches them alike: `ctrl+[` and `esc`, `ctrl+i` and `tab`, `ctrl+m` and `enter`, `ctrl+j` and `enter` or `shift+enter`, `ctrl+alt+m` and `alt+enter`, `ctrl+h` and `backspace`, `ctrl+alt+h` and `alt+backspace`, `ctrl+-` and `ctrl+_` (also with `alt`), and `alt+b`, `alt+f`, `alt+n`, `alt+p` with `alt+left`, `alt+right`, `alt+down`, `alt+up`. So `global.minimize: ["ctrl+["]` conflicts with the default Esc keys of `main.cancel` and `settingsModal.close`. For example, `global.settings: ["alt+shift+/"]` next to the default `global.minimize: ["alt+?"]`, or `settingsModal.close: ["alt+?"]`, is a conflict. A conflict makes the keymaps invalid (see Invalid keymaps behavior); the notice names the two actions and the key.
 
 ### Upgrading older keymaps
 
-Some actions were added after a config file version: `global.minimize`, `main.pageUp`, `main.pageDown`, `main.previewUp`, `main.previewDown`, `main.previewLeft`, and `main.previewRight`. When one of them is missing from the config file (or set to an empty list), pi-ask keeps every binding you set and gives the action each of its default keys that no action active at the same time already uses, equivalent encodings included. A default key that is taken is left out, and the action may stay unbound; a notice in the ask form and the settings overlay names the action and the key, for example:
+Some actions were added after a config file version: `global.minimize`, `main.changeQuestionType`, `main.pageUp`, `main.pageDown`, `main.previewUp`, `main.previewDown`, `main.previewLeft`, and `main.previewRight`. A legacy flat `keymaps` object (schema versions 1 to 3: `confirm`, `cancel`, `dismiss`, `toggle`, `optionNote`, `questionNote`) sets only the actions it names (with `confirm` and `cancel` also setting the editors' submit/save and close); every other action counts as not set. When an action is not set (missing from the config file, or one of the added actions set to an empty list), pi-ask keeps every binding you set and gives the action each of its default keys that no action active at the same time already uses, equivalent encodings included. A default key that is taken is left out, and the action may stay unbound; a notice in the ask form and the settings overlay names the action and the key, for example:
 
-`New keymap main.previewLeft did not get its default key <, because main.optionNote already uses it. main.previewLeft has no key; set one in the config and restart pi or run /reload.`
+`Keymap main.previewLeft did not get its default key <, because main.optionNote already uses it. main.previewLeft has no key; set one in the config and restart pi or run /reload.`
 
 Your keymaps are never replaced by the defaults because of a new action. Nothing is written to disk on load. Saving a setting from `/ask-settings` leaves an unbound new action out of the file, so its default is offered again once its key is free. To use the action, add a free key for it to the config and run `/reload`. While `global.minimize` has no key, the settings overlay shows `Minimize / restore: unbound`; a left click on `[ – ]` still minimizes in fullscreen pi.
 
@@ -452,7 +454,7 @@ When editing this config for a user:
 - preserve `answer.extractionModels` as explicit provider/id pairs
 - keep `answer.extractionRetries` between `0` and `3`
 - do not assign fixed numeric shortcuts (`1` through `9`) to configurable actions
-- do not bind one key, in any equivalent encoding (`alt+?` = `alt+shift+/`), to two actions that are active at the same time (see Conflicts), including `global.minimize` against `settingsModal`
+- do not bind one key, in any equivalent encoding (`alt+?` = `alt+shift+/`, `ctrl+[` = `esc`, `ctrl+i` = `tab`, `ctrl+m` = `enter`), to two actions that are active at the same time (see Conflicts), including `global.minimize` against `settingsModal`
 - preserve existing `notifications.channels` unless the user asks to change notification targets
 - only toggle `notifications.enabled` unless the user asks to configure channels
 - use the settings reset action only when the user explicitly asks to restore pi-ask defaults
