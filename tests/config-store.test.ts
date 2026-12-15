@@ -393,8 +393,11 @@ test("config store falls back only keymaps when configured keymaps are invalid",
 				doublePressReviewShortcuts: true,
 				showFooterHints: false,
 			},
+			// Both flat actions the file sets take Enter, so they conflict. (A flat
+			// cancel on "?" is valid now: global.settings, which flat files never set,
+			// yields "?" to it; see tests/keymap-upgrade.test.ts.)
 			keymaps: {
-				cancel: "?",
+				cancel: "enter",
 				dismiss: "ctrl+c",
 				toggle: "space",
 				confirm: "enter",
