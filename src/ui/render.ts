@@ -35,6 +35,8 @@ import { renderSubmitScreen } from "./render-submit.ts";
 import type { QuestionRenderContext, Theme } from "./render-types.ts";
 
 export interface AskViewport {
+	/** Content row of an open editor's cursor in the last render, or -1. */
+	cursorRow?: number;
 	/** Focused block in scroll-region content rows. */
 	focus?: RowRange;
 	followFocus?: boolean;
@@ -54,6 +56,11 @@ export interface AskViewport {
 	previewPan?: PreviewPanState & { key: string };
 	/** Rows of the scroll region. */
 	regionRows: number;
+	/**
+	 * The confirmation notice the view last brought into sight, so it is
+	 * scrolled to only in the frame where it first appears.
+	 */
+	revealedNotice?: string;
 	/** Available rows: terminal rows minus pi's other dock rows. */
 	rows: number;
 	scrollTop: number;
@@ -73,6 +80,11 @@ interface RenderedBody {
 export function renderAskScreen(args: {
 	config: AskConfig;
 	footerNotice?: string;
+	/**
+	 * The footer notice asks for a second key press (dirty-dismiss warning,
+	 * question-type change): the view shows it in the frame where it appears.
+	 */
+	noticeNeedsSight?: boolean;
 	reviewShortcutHint?: string;
 	state: AskState;
 	theme: Theme;
@@ -125,10 +137,18 @@ function renderInteractiveScreen(
 	const frameArgs = { ...args, footerNotice: notice, reviewShortcutHint: "" };
 	// The body is built once; the scrollbar gap is kept while everything fits, so text never reflows.
 	const body = renderBody(frameArgs, getScrollBodyWidth(args.width));
-	return (
+	// A notice that asks for a second key press is brought into view once, when it appears.
+	const confirmation =
+		args.noticeNeedsSight ||
+		(isSubmitTab(args.state) && !!args.reviewShortcutHint)
+			? notice
+			: undefined;
+	const reveal = !!confirmation && viewport.revealedNotice !== confirmation;
+	const lines =
 		renderWholeForm(frameArgs, viewport, body, budget, rules) ??
-		renderScrollingForm(frameArgs, viewport, body, budget, rules)
-	);
+		renderScrollingForm(frameArgs, viewport, body, budget, rules, reveal);
+	viewport.revealedNotice = confirmation;
+	return lines;
 }
 
 function renderWholeForm(
@@ -151,6 +171,7 @@ function renderWholeForm(
 	}
 	const lines = [...header.lines, ...body.lines, ...footer];
 	Object.assign(viewport, {
+		cursorRow: findCursorRow(body.lines),
 		focus: body.focus,
 		formRows: lines.length,
 		maxTop: 0,
@@ -189,7 +210,8 @@ function renderScrollingForm(
 	viewport: AskViewport,
 	body: RenderedBody,
 	budget: number,
-	rules: boolean
+	rules: boolean,
+	revealNotice: boolean
 ): string[] {
 	const { width } = args;
 	const header = renderPinnedHeader({ ...args, rules, spacers: false });
@@ -201,6 +223,7 @@ function renderScrollingForm(
 			contentWidth,
 			header,
 			preview: { pan: !!body.pan, scroll },
+			revealNotice,
 			rules,
 		});
 	// The scroll hint shows only while the form overflows with it.
@@ -223,6 +246,7 @@ function layoutScrollingForm(
 		contentWidth: number;
 		header: ReturnType<typeof renderPinnedHeader>;
 		preview: PreviewHintFlags;
+		revealNotice: boolean;
 		rules: boolean;
 	}
 ): { lines: string[]; patch: Partial<AskViewport> & { maxTop: number } } {
@@ -240,10 +264,7 @@ function layoutScrollingForm(
 		header,
 		hintRows: renderHintRows({ ...footerArgs, scrollCount: reserve }).length,
 		noticeRows: wrapNotice(args.footerNotice, args.width).length,
-		promptRows:
-			body.introRows > 0 ? splitPinnedPrompt(body, true).pinned.length : 0,
-		promptPinnable:
-			body.introRows > 0 && isPromptPinned(body.introRows, budget),
+		...getPromptPinning(body, budget),
 		rules,
 	});
 	const split = splitPinnedPrompt(body, plan.prompt);
@@ -265,10 +286,14 @@ function layoutScrollingForm(
 		start: split.focus.start + lead.length,
 		end: split.focus.end + lead.length,
 	};
+	const notice = parts.revealNotice
+		? getMovedNoticeRange(args, plan, lead.length + split.content.length)
+		: undefined;
 	const view = windowContent(args.state, viewport, {
 		...split,
 		content,
 		focus,
+		notice,
 		regionRows,
 	});
 	const scrollCount = getScrollCount(view.above, view.below);
@@ -292,6 +317,7 @@ function layoutScrollingForm(
 	return {
 		lines,
 		patch: {
+			cursorRow: findCursorRow(content),
 			focus,
 			formRows: lines.length,
 			maxTop: view.maxTop,
@@ -300,7 +326,21 @@ function layoutScrollingForm(
 			optionStarts: body.starts.map((start) => start - offset),
 			regionRows: shownRows,
 			scrollTop: view.top,
+			...(notice ? { followFocus: false } : {}),
 		},
+	};
+}
+
+function getPromptPinning(
+	body: RenderedBody,
+	budget: number
+): { promptPinnable: boolean; promptRows: number } {
+	if (body.introRows === 0) {
+		return { promptPinnable: false, promptRows: 0 };
+	}
+	return {
+		promptPinnable: isPromptPinned(body.introRows, budget),
+		promptRows: splitPinnedPrompt(body, true).pinned.length,
 	};
 }
 
@@ -440,11 +480,37 @@ function splitPinnedPrompt(
 	};
 }
 
+/**
+ * Region rows of the notice when the pinned-rows limit moved it there. A
+ * confirmation notice is shown whole (or its first rows) in the frame where
+ * it appears, and the view stays on it until the next key.
+ */
+function getMovedNoticeRange(
+	args: RenderArgs,
+	plan: ReturnType<typeof planPinnedRows>,
+	start: number
+): RowRange | undefined {
+	if (plan.notices) {
+		return;
+	}
+	const rows = wrapNotice(args.footerNotice, getScrollBodyWidth(args.width));
+	return rows.length > 0 ? { start, end: start + rows.length } : undefined;
+}
+
 function windowContent(
 	state: AskState,
 	viewport: AskViewport,
-	split: SplitBody
+	split: SplitBody & { notice?: RowRange }
 ): ScrollWindow {
+	if (split.notice) {
+		return windowScrollRegion({
+			contentRows: split.content.length,
+			focus: split.notice,
+			followFocus: true,
+			regionRows: split.regionRows,
+			top: viewport.scrollTop,
+		});
+	}
 	const editing = getEditingFocus(state, split.content, split.focus);
 	return windowScrollRegion({
 		contentRows: split.content.length,
@@ -560,6 +626,10 @@ function renderBody(args: RenderArgs, width: number): RenderedBody {
 		});
 	}
 	return { focus, introRows: starts[0] ?? 0, lines, pan, starts };
+}
+
+function findCursorRow(lines: string[]): number {
+	return lines.findIndex((line) => line.includes(CURSOR_MARKER));
 }
 
 function padTo(text: string, width: number): string {

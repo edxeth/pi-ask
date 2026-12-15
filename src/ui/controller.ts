@@ -7,6 +7,7 @@ import {
 	type Component,
 	Container,
 	type Editor,
+	matchesKey,
 	type TuiMouseEvent,
 } from "@earendil-works/pi-tui";
 import { openAskGate } from "../blocked-status-gate.ts";
@@ -355,6 +356,7 @@ function renderController(
 		config: controller.config,
 		editor: controller.editor,
 		footerNotice: getFooterNotice(controller),
+		noticeNeedsSight: !!controller.dismissNotice,
 		reviewShortcutHint: getActiveReviewShortcutHint(controller),
 		state: controller.state,
 		theme: controller.theme,
@@ -581,6 +583,9 @@ function handleControllerInput(controller: AskFlowController, data: string) {
 		!isEditingView(controller.state) &&
 		scrollAtArrowEdge(controller, command.delta)
 	) {
+		return;
+	}
+	if (handleEditorArrowEdge(controller, command, data)) {
 		return;
 	}
 	// Page and preview keys scroll on from the current view and minimize keeps
@@ -821,6 +826,57 @@ function scrollAtArrowEdge(
 	controller.viewport.followFocus = false;
 	refresh(controller);
 	return true;
+}
+
+/**
+ * Plain ↑/↓ in an open editor move its cursor. When the cursor cannot move
+ * further that way (an empty editor, or its first or last row), the arrow
+ * edge rule applies, so content past the editor stays reachable.
+ */
+function handleEditorArrowEdge(
+	controller: AskFlowController,
+	command: AskInputCommand,
+	data: string
+): boolean {
+	if (!isEditingView(controller.state)) {
+		return false;
+	}
+	const delta = getPlainArrowDelta(data);
+	if (delta === undefined) {
+		return false;
+	}
+	if (command.kind === "editMoveOption") {
+		return scrollAtArrowEdge(controller, delta);
+	}
+	if (command.kind !== "delegateToEditor") {
+		return false;
+	}
+	// The cursor's row in the rendered region tells whether the editor moved it.
+	const columns = controller.tui.terminal?.columns ?? 80;
+	renderController(controller, columns);
+	const before = controller.viewport.cursorRow;
+	controller.editor.handleInput(data);
+	renderController(controller, columns);
+	if (controller.viewport.cursorRow !== before) {
+		controller.viewport.followFocus = true;
+		refresh(controller);
+		return true;
+	}
+	if (!scrollAtArrowEdge(controller, delta)) {
+		controller.viewport.followFocus = true;
+		refresh(controller);
+	}
+	return true;
+}
+
+function getPlainArrowDelta(data: string): 1 | -1 | undefined {
+	if (matchesKey(data, "down")) {
+		return 1;
+	}
+	if (matchesKey(data, "up")) {
+		return -1;
+	}
+	return;
 }
 
 function handleNumberShortcut(controller: AskFlowController, digit: number) {

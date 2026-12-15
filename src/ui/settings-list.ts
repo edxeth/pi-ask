@@ -260,46 +260,73 @@ export class AskSettingsList {
 			content,
 			contentWidth,
 			innerWidth,
-			pinnedRows: top.length + bottom.length + 1 + notices.length,
+			notices,
+			pinnedRows: top.length + bottom.length,
+			title,
 		});
 		return this.frame(
 			top,
-			[title, ...region.lines, ...notices, ...region.hints],
+			[...region.title, ...region.lines, ...region.notices, ...region.hints],
 			bottom,
 			innerWidth,
 			width
 		);
 	}
 
-	/** Scrolls like the form: the shared scroll window, edge rule and scrollbar. */
+	/**
+	 * Scrolls like the form: the shared scroll window, edge rule and scrollbar.
+	 * Pinned rows (rules, title, notices, hints) take at most half the overlay;
+	 * past that the hints, then the notices move to the end of the region, and
+	 * the title moves to its start when no region row would be left.
+	 */
 	private layoutRegion(args: {
 		budget: number;
 		content: SettingsContent;
 		contentWidth: number;
 		innerWidth: number;
+		notices: string[];
 		pinnedRows: number;
-	}): { hints: string[]; lines: string[] } {
-		const { budget, content, contentWidth, innerWidth, pinnedRows } = args;
-		const reserve = `↓ ${content.lines.length}`;
-		const pinnedHintRows = this.renderHints(contentWidth, reserve).length;
-		const pinHints = areHintsPinned(pinnedRows + pinnedHintRows, budget);
-		const lines = pinHints
-			? content.lines
-			: [...content.lines, ...this.renderHints(contentWidth, reserve)];
-		const regionRows = Math.max(
-			1,
-			budget - pinnedRows - (pinHints ? pinnedHintRows : 0)
-		);
+		title: string;
+	}): { hints: string[]; lines: string[]; notices: string[]; title: string[] } {
+		const { budget, content, contentWidth, innerWidth, notices } = args;
+		const reserve = `↓ ${content.lines.length + notices.length + 1}`;
+		const hintRows = this.renderHints(contentWidth, reserve);
+		const pin = { hints: true, notices: true, title: true };
+		const pinnedCount = () =>
+			args.pinnedRows +
+			(pin.title ? 1 : 0) +
+			(pin.notices ? notices.length : 0) +
+			(pin.hints ? hintRows.length : 0);
+		for (const key of ["hints", "notices"] as const) {
+			if (!areHintsPinned(pinnedCount(), budget)) {
+				pin[key] = false;
+			}
+		}
+		if (budget - pinnedCount() < 1) {
+			pin.title = false;
+		}
+		const lead = pin.title ? [] : [args.title];
+		const lines = [
+			...lead,
+			...content.lines,
+			...(pin.notices ? [] : notices),
+			...(pin.hints ? [] : hintRows),
+		];
+		const blocks = content.blocks.map((block) => ({
+			start: block.start + lead.length,
+			end: block.end + lead.length,
+		}));
+		const regionRows = Math.max(1, budget - pinnedCount());
 		const view = windowScrollRegion({
 			contentRows: lines.length,
-			focus: content.blocks[this.focusIndex],
+			focus: blocks[this.focusIndex],
 			followFocus: this.scroll.followFocus,
 			regionRows,
 			top: this.scroll.top,
 		});
 		const shownRows = Math.min(regionRows, lines.length);
 		this.scroll = {
-			blocks: content.blocks,
+			blocks,
 			followFocus: this.scroll.followFocus,
 			maxTop: view.maxTop,
 			regionRows: shownRows,
@@ -307,7 +334,7 @@ export class AskSettingsList {
 		};
 		const scrollCount = getScrollCount(view.above, view.below);
 		const hints = this.renderHints(contentWidth, scrollCount, reserve);
-		if (!pinHints) {
+		if (!pin.hints) {
 			// Unpinned hints carry the live count on their last row.
 			lines.splice(lines.length - hints.length, hints.length, ...hints);
 		}
@@ -319,7 +346,12 @@ export class AskSettingsList {
 			theme: this.theme,
 			thumb: getScrollThumb(lines.length, shownRows, view.above),
 		});
-		return { hints: pinHints ? hints : [], lines: region };
+		return {
+			hints: pin.hints ? hints : [],
+			lines: region,
+			notices: pin.notices ? notices : [],
+			title: pin.title ? [args.title] : [],
+		};
 	}
 
 	private frame(
@@ -402,10 +434,13 @@ export class AskSettingsList {
 		let previousSection: SettingSection | undefined;
 		const blocks: RowRange[] = [];
 		for (const [index, setting] of SETTINGS.entries()) {
+			// A section heading belongs to its first setting's block, so arrows reach it.
+			let headingStart: number | undefined;
 			if (setting.section !== previousSection) {
 				if (previousSection) {
 					lines.push("");
 				}
+				headingStart = lines.length;
 				this.appendWrapped(
 					lines,
 					this.theme.fg("accent", setting.section),
@@ -413,7 +448,7 @@ export class AskSettingsList {
 				);
 				previousSection = setting.section;
 			}
-			const start = lines.length;
+			const start = headingStart ?? lines.length;
 			lines.push(...this.renderSetting(setting, index, width));
 			const indent = fitIndent(ROW_INDENT, width);
 			for (const line of wrapTextWithAnsi(

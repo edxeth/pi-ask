@@ -491,16 +491,18 @@ test("review with wrapped shortcut hint keeps all actions and the pinned hint in
 	const state = reviewState(12, 45);
 	const viewport = viewportFor(18);
 	const hint = "Press 1, 2, or 3 twice to confirm a review action.";
+	// Pinned rows past half the form move the notice to the end of the region;
+	// the frame where the press-again prompt first appears scrolls to it (layout F13).
 	const lines = render(state, 45, viewport, { reviewShortcutHint: hint });
 	assert.equal(lines.length, getFormRowBudget(18));
-	assert(lines.some((line) => line.includes(" 3 Cancel ")));
+	assert(lines.some((line) => line.includes("action.")));
 	assert(lines.at(-1)?.includes("─"));
-	// Pinned rows past half the form move the notice to the end of the region.
-	viewport.scrollTop = viewport.maxTop;
+	// The actions stay inside the form: the top of the region shows them.
+	viewport.scrollTop = 0;
 	viewport.followFocus = false;
-	const end = render(state, 45, viewport, { reviewShortcutHint: hint });
-	assert.equal(end.length, getFormRowBudget(18));
-	assert(end.some((line) => line.includes("action.")));
+	const top = render(state, 45, viewport, { reviewShortcutHint: hint });
+	assert.equal(top.length, getFormRowBudget(18));
+	assert(top.some((line) => line.includes(" 3 Cancel ")));
 });
 
 test("ask render takes at most half of the rows left by pi's footer, status, and widgets", async () => {
