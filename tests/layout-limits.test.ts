@@ -5,6 +5,7 @@ import { DEFAULT_ASK_CONFIG } from "../src/config/defaults.ts";
 import { getAskConfigStore } from "../src/config/store.ts";
 import { createInitialState } from "../src/state/create.ts";
 import { getFormRowBudget } from "../src/state/form-layout.ts";
+import { moveTab } from "../src/state/transitions.ts";
 import type { AskParams } from "../src/types.ts";
 import { runAskFlow } from "../src/ui/controller.ts";
 import { type AskViewport, renderAskScreen } from "../src/ui/render.ts";
@@ -237,6 +238,45 @@ test("a long custom answer on a preview question keeps the cursor and the option
 	await flow;
 });
 
+// F2: a preview question's option-note editor keeps its cursor in view under its sticky label.
+test("a long option note on a preview question keeps the cursor and the option label in view", async () => {
+	const { component, flow } = await startFlow(
+		{
+			questions: [
+				{
+					id: "q",
+					type: "preview",
+					prompt: "Pick",
+					options: [
+						{
+							value: "a",
+							label: "Alpha option",
+							preview: Array.from(
+								{ length: 12 },
+								(_, i) => `preview ${i}`
+							).join("\n"),
+						},
+						{ value: "b", label: "B", preview: "b" },
+					],
+				},
+			],
+		},
+		18,
+		46
+	);
+	component.render(46);
+	component.handleInput("n");
+	component.render(46);
+	type(component, "0123456789".repeat(18));
+	type(component, "ENDMARK");
+	const frame = component.render(46).join("\n");
+	assert.ok(frame.includes("ENDMARK"), frame);
+	assert.ok(frame.includes("Alpha option"), frame);
+	component.handleInput("\u0003");
+	component.handleInput("\u0003");
+	await flow;
+});
+
 // F3: a typed line of box-drawing characters is user text, not the editor's border.
 test("a typed line of box-drawing characters stays visible in the editor", async () => {
 	const { component, flow } = await startFlow(
@@ -264,10 +304,7 @@ test("a typed line of box-drawing characters stays visible in the editor", async
 });
 
 // F4: at every width of 2 or more nothing is cut and no line is wider than the width.
-// todo: F4 is not fixed yet; this test fails today (width 2 cuts the description).
-test("narrow widths wrap every text and never truncate", {
-	todo: "F4 narrow-width wrapping not implemented",
-}, () => {
+test("narrow widths wrap every text and never truncate", () => {
 	const state = createInitialState({
 		title: "Title",
 		questions: [
@@ -310,6 +347,67 @@ test("narrow widths wrap every text and never truncate", {
 		]) {
 			assert.ok(compact.includes(needle), `width ${width}: ${needle} missing`);
 		}
+	}
+});
+
+// F4: every screen kind and the overflowing layout stay within narrow widths.
+test("narrow widths keep review, preview, notices and scrolling forms within the width", () => {
+	const questions = [
+		{
+			id: "q",
+			label: "Q",
+			prompt: "Pick",
+			options: [{ value: "a", label: "Alpha", description: "ABCDEFGHIJK" }],
+		},
+		{
+			id: "p",
+			type: "preview" as const,
+			label: "P",
+			prompt: "Look",
+			options: [
+				{ value: "x", label: "Xray", preview: "PREVIEWLINE one\n┌──┐ box" },
+			],
+		},
+	];
+	const base = createInitialState({ questions });
+	const states = [base, moveTab(base, 1), moveTab(moveTab(base, 1), 1)];
+	for (const width of [2, 3, 4, 5, 6, 8, 10, 12, 16]) {
+		for (const state of states) {
+			for (const rows of [400, 20, 3]) {
+				const { frames } = allFrames(state, width, rows, {
+					footerNotice: "NOTICEWORD fits",
+				});
+				for (const line of frames.flat()) {
+					assert.ok(
+						visibleWidth(line) <= width,
+						`width ${width} rows ${rows}: ${JSON.stringify(line)}`
+					);
+					assert.ok(
+						!(line.includes("...") || line.includes("…")),
+						`width ${width}: ${JSON.stringify(line)}`
+					);
+				}
+			}
+			const compact = allFrames(state, width, 400, {
+				footerNotice: "NOTICEWORD fits",
+			}).text.replace(/[\s│┃]/g, "");
+			assert.ok(
+				compact.includes("NOTICEWORD"),
+				`width ${width}: notice missing`
+			);
+		}
+		const preview = allFrames(states[1], width, 400).text.replace(
+			/[\s│┃↪]/g,
+			""
+		);
+		assert.ok(
+			preview.includes("PREVIEWLINE"),
+			`width ${width}: preview missing`
+		);
+		assert.ok(
+			preview.includes("Xray"),
+			`width ${width}: preview label missing`
+		);
 	}
 });
 

@@ -17,13 +17,15 @@ import { UI_TEXT } from "../constants/ui.ts";
 import {
 	areHintsPinned,
 	getArrowScrollTop,
+	getScrollBodyWidth,
 	getScrollCount,
 	getScrollThumb,
 	hasFrameRules,
 	type RowRange,
 	windowScrollRegion,
 } from "../state/form-layout.ts";
-import { getScrollBodyWidth, renderRegion } from "./render.ts";
+import { renderRegion } from "./render.ts";
+import { fitIndent } from "./render-helpers.ts";
 
 interface Theme {
 	bg(color: string, text: string): string;
@@ -48,6 +50,8 @@ interface AskSettingsListOptions {
 
 // Rows start with one column of padding, then the cursor slot.
 const ROW_INDENT = "   ";
+/** Under this width the overlay drops its side borders and rules. */
+const MIN_BORDERED_WIDTH = 8;
 const COMPACT_WIDTH = 40;
 const RESET_CONFIRMATION_MS = 2000;
 const OVERLAY_HEIGHT_FRACTION = 0.9;
@@ -212,16 +216,30 @@ export class AskSettingsList {
 		}
 	}
 
+	/** Whether the last render drew side borders. */
+	private bordered = true;
+
 	render(width: number): string[] {
-		const innerWidth = Math.max(24, width - 2);
+		// Under 8 columns the side borders go, so the interior keeps the columns.
+		this.bordered = width >= MIN_BORDERED_WIDTH;
+		const innerWidth = Math.max(1, this.bordered ? width - 2 : width);
 		const budget = this.getRowBudget();
-		const rules = hasFrameRules(budget);
+		const rules = hasFrameRules(budget) && this.bordered;
 		const contentWidth = getScrollBodyWidth(innerWidth);
 		const content = this.renderContent(contentWidth);
-		const title = center(
+		const titleRows: string[] = [];
+		this.appendWrapped(
+			titleRows,
 			this.theme.fg("accent", "@fasalzein/pi-ask"),
-			innerWidth
+			contentWidth,
+			{ center: true }
 		);
+		const [title = "", ...titleRest] = titleRows;
+		content.lines.unshift(...titleRest);
+		content.blocks = content.blocks.map((block) => ({
+			start: block.start + titleRest.length,
+			end: block.end + titleRest.length,
+		}));
 		const notices = this.renderNotices(contentWidth);
 		const top = rules ? [this.topBorder(innerWidth)] : [];
 		const bottom = rules ? [this.bottomBorder(innerWidth)] : [];
@@ -353,26 +371,30 @@ export class AskSettingsList {
 		scrollCount: string,
 		reserve = scrollCount
 	): string[] {
-		const textWidth = Math.max(1, width - 1);
+		const margin = width >= 2 ? " " : "";
+		const textWidth = Math.max(1, width - margin.length);
 		const rows = wrapTextWithAnsi(
 			renderSettingsFooterKeymaps(this.config),
 			textWidth
 		);
-		const reserveWidth = Math.max(
-			visibleWidth(scrollCount),
-			visibleWidth(reserve)
-		);
+		// A count wider than the row is left out; the scrollbar still shows the position.
+		const fits =
+			Math.max(visibleWidth(scrollCount), visibleWidth(reserve)) <= textWidth;
+		const shownCount = fits ? scrollCount : "";
+		const reserveWidth = fits
+			? Math.max(visibleWidth(scrollCount), visibleWidth(reserve))
+			: 0;
 		const last = rows.at(-1) ?? "";
 		if (reserveWidth > 0 && visibleWidth(last) + 1 + reserveWidth > textWidth) {
 			rows.push("");
 		}
 		return rows.map((row, index) => {
-			const count = index === rows.length - 1 ? scrollCount : "";
+			const count = index === rows.length - 1 ? shownCount : "";
 			const gap = Math.max(
-				count ? 1 : 0,
+				0,
 				textWidth - visibleWidth(row) - visibleWidth(count)
 			);
-			return ` ${this.theme.fg("dim", `${row}${" ".repeat(gap)}${count}`)}`;
+			return `${margin}${this.theme.fg("dim", `${row}${" ".repeat(gap)}${count}`)}`;
 		});
 	}
 
@@ -384,16 +406,21 @@ export class AskSettingsList {
 				if (previousSection) {
 					lines.push("");
 				}
-				lines.push(this.theme.fg("accent", ` ${setting.section}`));
+				this.appendWrapped(
+					lines,
+					this.theme.fg("accent", setting.section),
+					width
+				);
 				previousSection = setting.section;
 			}
 			const start = lines.length;
 			lines.push(...this.renderSetting(setting, index, width));
+			const indent = fitIndent(ROW_INDENT, width);
 			for (const line of wrapTextWithAnsi(
 				this.theme.fg("muted", setting.description),
-				Math.max(1, width - ROW_INDENT.length)
+				Math.max(1, width - indent.length)
 			)) {
-				lines.push(`${ROW_INDENT}${line}`);
+				lines.push(`${indent}${line}`);
 			}
 			blocks.push({ start, end: lines.length });
 			if (width < COMPACT_WIDTH && index < SETTINGS.length - 1) {
@@ -413,9 +440,10 @@ export class AskSettingsList {
 
 	/** Read-only row: the minimize key is not a setting, but it is listed here. */
 	private appendMinimizeKey(lines: string[], width: number): void {
-		const keys = this.config.keymaps.global.minimize
-			.map(formatKeybindingLabel)
-			.join(" / ");
+		const keys =
+			this.config.keymaps.global.minimize
+				.map(formatKeybindingLabel)
+				.join(" / ") || "unbound";
 		lines.push("");
 		this.appendWrapped(
 			lines,
@@ -449,8 +477,10 @@ export class AskSettingsList {
 		width: number,
 		options: { center?: boolean } = {}
 	): void {
-		for (const line of wrapTextWithAnsi(content, Math.max(1, width - 1))) {
-			lines.push(` ${options.center ? center(line, width - 1) : line}`);
+		const margin = width >= 2 ? " " : "";
+		const textWidth = Math.max(1, width - margin.length);
+		for (const line of wrapTextWithAnsi(content, textWidth)) {
+			lines.push(`${margin}${options.center ? center(line, textWidth) : line}`);
 		}
 	}
 
@@ -471,6 +501,15 @@ export class AskSettingsList {
 			1,
 			innerWidth - visibleWidth(prefix) - valueWidth - 2
 		);
+		const room = innerWidth - visibleWidth(prefix) - valueWidth - 2;
+		if (room < Math.ceil(innerWidth / 2)) {
+			return this.renderNarrowSetting(
+				setting.label,
+				value,
+				selected,
+				innerWidth
+			);
+		}
 		const labelLines = wrapTextWithAnsi(setting.label, labelWidth);
 		const firstLabelLine = labelLines[0] ?? "";
 		const gap = " ".repeat(
@@ -481,6 +520,24 @@ export class AskSettingsList {
 			.slice(1)
 			.map((line) => `${continuationPrefix}${line}`);
 		return [firstLine, ...continuationLines];
+	}
+
+	/** A row too narrow for label and value side by side: the label wraps, the value follows. */
+	private renderNarrowSetting(
+		label: string,
+		value: string,
+		selected: boolean,
+		width: number
+	): string[] {
+		const pointer = selected ? this.theme.fg("accent", "▶ ") : "  ";
+		const prefix = width >= 6 ? pointer : "";
+		const textWidth = Math.max(1, width - visibleWidth(prefix));
+		const pad = " ".repeat(visibleWidth(prefix));
+		const rows = [
+			...wrapTextWithAnsi(label, textWidth),
+			...wrapTextWithAnsi(value, textWidth),
+		];
+		return rows.map((row, index) => `${index === 0 ? prefix : pad}${row}`);
 	}
 
 	private renderSettingValue(setting: Setting, selected: boolean): string {
@@ -627,6 +684,9 @@ export class AskSettingsList {
 	private line(content: string, innerWidth: number): string {
 		// Safety guard only: every caller wraps its content to the inner width.
 		const clipped = truncateToWidth(content, innerWidth, "");
+		if (!this.bordered) {
+			return padToWidth(clipped, innerWidth);
+		}
 		return `${this.theme.fg("border", "│")}${padToWidth(clipped, innerWidth)}${this.theme.fg("border", "│")}`;
 	}
 

@@ -3,6 +3,7 @@ import type { AskConfig } from "../config/schema.ts";
 import type { PreviewHintFlags } from "../constants/keymaps.ts";
 import {
 	getFormRowBudget,
+	getScrollBodyWidth,
 	getScrollCount,
 	getScrollThumb,
 	hasFrameRules,
@@ -453,14 +454,6 @@ function windowContent(
 		sticky: editing?.sticky,
 		top: viewport.scrollTop,
 	});
-}
-
-/**
- * Width that scroll-region content is laid out to: the form's 1-space left
- * margin and its text, then one blank column before the scrollbar column.
- */
-export function getScrollBodyWidth(width: number): number {
-	return Math.max(1, width - 2);
 }
 
 /** Region rows with the scrollbar column while the content overflows. */

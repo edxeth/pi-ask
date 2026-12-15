@@ -15,6 +15,15 @@ export function getFormRowBudget(availableRows: number): number {
 	return Math.max(MIN_FORM_ROWS, Math.floor(rows / 2));
 }
 
+/**
+ * Width that scroll-region content is laid out to: the form's 1-space left
+ * margin and its text, then one blank column before the scrollbar column.
+ * Under 4 columns the blank column goes, so text keeps a column.
+ */
+export function getScrollBodyWidth(width: number): number {
+	return Math.max(1, width - (width >= 4 ? 2 : 1));
+}
+
 /** A form with fewer than {@link MIN_FORM_ROWS} rows drops its top and bottom rules. */
 export function hasFrameRules(formRows: number): boolean {
 	return formRows >= MIN_FORM_ROWS;

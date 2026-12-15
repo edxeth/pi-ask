@@ -1,5 +1,6 @@
-import { truncateToWidth, visibleWidth } from "@earendil-works/pi-tui";
+import { visibleWidth } from "@earendil-works/pi-tui";
 import { UI_TEXT } from "../constants/ui.ts";
+import { wrapText } from "../text.ts";
 import type { AskState } from "../types.ts";
 import {
 	fitPageHint,
@@ -52,9 +53,12 @@ export function renderSubmitScreen(
 	const model = buildReviewScreenModel(state);
 	const hintLines = renderReviewShortcutHint(reviewShortcutHint, theme, width);
 	const offset = lines.length;
-	const actionLines = renderActionBar(model, theme, width);
+	const actionBar = renderActionBar(model, theme, width);
+	const actionLines = actionBar.lines;
 	lines.push(...actionLines);
-	reportActionRows(model, actionLines.length, offset, onActionRow);
+	for (const [index, range] of actionBar.ranges.entries()) {
+		onActionRow?.(index, offset + range.start, offset + range.end);
+	}
 	let room = availableRows - actionLines.length - hintLines.length;
 	// On very short terminals, the hint's leading blank goes to the answers.
 	if (reviewWindow && room < MIN_REVIEW_ROWS && hintLines[0] === "") {
@@ -71,19 +75,6 @@ export function renderSubmitScreen(
 	);
 	reportReviewRegion(reviewWindow, review, lines.length);
 	lines.push(...review.lines, ...hintLines);
-}
-
-function reportActionRows(
-	model: ReviewScreenModel,
-	rows: number,
-	offset: number,
-	onActionRow?: RowCallback
-) {
-	// One bar row holds all actions; a narrow fallback gives each action a row.
-	for (const index of model.actions.keys()) {
-		const row = rows === 1 ? 0 : index;
-		onActionRow?.(index, offset + row, offset + row + 1);
-	}
 }
 
 function reportReviewRegion(
@@ -181,11 +172,13 @@ function renderReviewQuestion(
 		});
 	}
 	if (question.unanswered) {
-		lines.push(
-			truncateToWidth(
-				`${BLOCK_INDENT}${theme.fg("warning", UI_TEXT.unanswered)}`,
-				width
-			)
+		pushWrappedText(
+			lines,
+			UI_TEXT.unanswered,
+			width,
+			theme,
+			"warning",
+			BLOCK_INDENT
 		);
 		return;
 	}
@@ -235,23 +228,45 @@ function renderReviewQuestion(
 	}
 }
 
+/**
+ * All actions on one bar row; too narrow for that, each action starts a row
+ * of its own and wraps when its label does not fit. Ranges are per action.
+ */
 function renderActionBar(
 	model: ReviewScreenModel,
 	theme: Theme,
 	width: number
-): string[] {
-	const items = model.actions.map(({ label, selected }, index) => {
-		const text = ` ${index + 1} ${label} `;
-		return selected
+): { lines: string[]; ranges: Array<{ end: number; start: number }> } {
+	const paint = (text: string, selected: boolean) =>
+		selected
 			? theme.bg("selectedBg", theme.fg("accent", text))
 			: theme.fg("muted", text);
-	});
+	const items = model.actions.map(({ label, selected }, index) =>
+		paint(` ${index + 1} ${label} `, selected)
+	);
 	const bar = ` ${items.join(theme.fg("dim", ACTION_SEPARATOR))}`;
-	// Too narrow for one row: one action per row, same styling.
-	if (visibleWidth(bar) > width) {
-		return items.map((item) => truncateToWidth(` ${item}`, width));
+	if (visibleWidth(bar) <= width) {
+		return { lines: [bar], ranges: items.map(() => ({ start: 0, end: 1 })) };
 	}
-	return [bar];
+	const lines: string[] = [];
+	const ranges: Array<{ end: number; start: number }> = [];
+	for (const [index, { label, selected }] of model.actions.entries()) {
+		const start = lines.length;
+		const single = ` ${items[index]}`;
+		if (visibleWidth(single) <= width) {
+			lines.push(single);
+		} else {
+			const margin = width >= 2 ? " " : "";
+			for (const row of wrapText(
+				`${index + 1} ${label}`,
+				Math.max(1, width - margin.length)
+			)) {
+				lines.push(`${margin}${paint(row, selected)}`);
+			}
+		}
+		ranges.push({ start, end: lines.length });
+	}
+	return { lines, ranges };
 }
 
 function renderReviewShortcutHint(

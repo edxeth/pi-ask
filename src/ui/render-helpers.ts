@@ -1,5 +1,9 @@
 import type { ExtensionContext } from "@earendil-works/pi-coding-agent";
-import { truncateToWidth, visibleWidth } from "@earendil-works/pi-tui";
+import {
+	truncateToWidth,
+	visibleWidth,
+	wrapTextWithAnsi,
+} from "@earendil-works/pi-tui";
 import type { AskConfig } from "../config/schema.ts";
 import {
 	type FooterKeymapContext,
@@ -44,15 +48,58 @@ export function fitPageHint(
 	return truncateToWidth(compact, width);
 }
 
+/**
+ * An indent that leaves the text at least half the row; otherwise none, so
+ * narrow rows keep their columns for text.
+ */
+export function fitIndent(indent: string, width: number): string {
+	return width - visibleWidth(indent) >= Math.ceil(width / 2) ? indent : "";
+}
+
+/**
+ * Prefixes that leave the text at least half the row. Past that they lose
+ * their padding spaces; a prefix still too wide gets rows of its own.
+ */
+function fitPrefixes(
+	lines: string[],
+	width: number,
+	prefix: string,
+	continuationPrefix: string
+): { continuationPrefix: string; prefix: string } {
+	const room = (first: string, rest: string) =>
+		width - Math.max(visibleWidth(first), visibleWidth(rest));
+	if (room(prefix, continuationPrefix) >= Math.ceil(width / 2)) {
+		return { continuationPrefix, prefix };
+	}
+	const first = prefix.replace(LEADING_SPACES, "").replace(TRAILING_SPACES, "");
+	const rest = continuationPrefix.trim() === "" ? "" : continuationPrefix;
+	const spaced = first ? `${first} ` : "";
+	if (room(spaced, rest) >= Math.ceil(width / 2)) {
+		return { continuationPrefix: rest, prefix: spaced };
+	}
+	// A label wider than the row gets its own rows; the text follows unprefixed.
+	lines.push(...wrapTextWithAnsi(first, Math.max(1, width)));
+	return { continuationPrefix: "", prefix: "" };
+}
+
+const LEADING_SPACES = /^ +/;
+const TRAILING_SPACES = / +$/;
+
 export function pushWrappedText(
 	lines: string[],
 	text: string,
 	width: number,
 	theme: Theme,
 	color: ThemeColor,
-	prefix = "",
-	continuationPrefix = prefix
+	rawPrefix = "",
+	rawContinuationPrefix = rawPrefix
 ) {
+	const { prefix, continuationPrefix } = fitPrefixes(
+		lines,
+		width,
+		rawPrefix,
+		rawContinuationPrefix
+	);
 	// Wrap for the wider prefix, or continuation lines get cut with "...".
 	const availableWidth = Math.max(
 		1,
@@ -72,17 +119,31 @@ export function pushWrappedText(
 	}
 }
 
+/** Side padding of an editor or input bar: none under 4 columns. */
+function getBarPadding(availableWidth: number): number {
+	return availableWidth >= 4 ? UI_DIMENSIONS.editorBarPadding : 0;
+}
+
+/** Text columns inside an editor or input bar of `availableWidth`. */
+export function getEditorTextWidth(availableWidth: number): number {
+	return Math.max(1, availableWidth - getBarPadding(availableWidth));
+}
+
 export function renderInputLine(
 	line: string,
 	availableWidth: number,
 	theme: Theme,
 	color: ThemeColor = "text"
 ): string {
-	const innerWidth = Math.max(4, availableWidth - 2);
+	const innerWidth = getEditorTextWidth(availableWidth);
+	const side = " ".repeat(getBarPadding(availableWidth) / 2);
 	// Safety guard only: callers wrap the text to this inner width.
 	const truncated = truncateToWidth(line, innerWidth);
 	const padding = " ".repeat(Math.max(0, innerWidth - visibleWidth(truncated)));
-	return theme.bg("selectedBg", ` ${theme.fg(color, truncated)}${padding} `);
+	return theme.bg(
+		"selectedBg",
+		`${side}${theme.fg(color, truncated)}${padding}${side}`
+	);
 }
 
 export function renderEditorBlock(args: {
@@ -112,7 +173,10 @@ export function renderEditorBlock(args: {
 
 	if (isEmpty && placeholder) {
 		// The placeholder wraps inside the bar, so it is never cut.
-		for (const line of wrapText(placeholder, Math.max(4, availableWidth - 2))) {
+		for (const line of wrapText(
+			placeholder,
+			getEditorTextWidth(availableWidth)
+		)) {
 			lines.push(
 				truncateToWidth(
 					`${indent}${renderInputLine(line, availableWidth, theme, placeholderColor)}`,
@@ -160,7 +224,7 @@ export function renderLabeledEditorBlock(args: {
 	const contentLines = getEditorContentLines(editorLines);
 	const labelText = theme.fg("accent", label);
 	const contentIndent = `${indent}${" ".repeat(visibleWidth(label) + 1)}`;
-	const editorWidth = Math.max(4, availableWidth - visibleWidth(label) - 1);
+	const editorWidth = Math.max(1, availableWidth - visibleWidth(label) - 1);
 	const firstLine =
 		isEmpty && placeholder
 			? renderInputLine(placeholder, editorWidth, theme, placeholderColor)
@@ -239,47 +303,42 @@ function renderEditorLine(
 	availableWidth: number,
 	theme: Theme
 ): string {
-	const innerWidth = Math.max(
-		4,
-		availableWidth - UI_DIMENSIONS.editorBarPadding
-	);
+	const innerWidth = getEditorTextWidth(availableWidth);
 	// Safety guard only: the editor wraps its lines to this inner width.
 	const truncated = truncateToWidth(line, innerWidth);
 	const padding = " ".repeat(Math.max(0, innerWidth - visibleWidth(truncated)));
 	return renderPersistentBackground(
 		`${truncated}${padding}`,
 		theme,
-		"selectedBg"
+		"selectedBg",
+		getBarPadding(availableWidth) > 0
 	);
 }
 
 function renderPersistentBackground(
 	text: string,
 	theme: Theme,
-	background: "selectedBg"
+	background: "selectedBg",
+	padded = true
 ): string {
+	const side = padded ? " " : "";
 	const marker = "__PI_BG_MARKER__";
 	const wrappedMarker = theme.bg(background, marker);
 	const markerIndex = wrappedMarker.indexOf(marker);
 	if (markerIndex === -1) {
-		return theme.bg(background, ` ${text} `);
+		return theme.bg(background, `${side}${text}${side}`);
 	}
 
 	const prefix = wrappedMarker.slice(0, markerIndex);
 	const suffix = wrappedMarker.slice(markerIndex + marker.length);
 	const ansiReset = "\u001b[0m";
 	const reopenedText = text.split(ansiReset).join(`${ansiReset}${prefix}`);
-	return `${prefix} ${reopenedText} ${suffix}`;
+	return `${prefix}${side}${reopenedText}${side}${suffix}`;
 }
 
 /** Text columns inside a box of `width`, after borders and inner padding. */
 function boxTextWidth(width: number): number {
-	return Math.max(
-		4,
-		Math.max(UI_DIMENSIONS.boxMinWidth, width) -
-			2 -
-			2 * UI_DIMENSIONS.boxPadding
-	);
+	return Math.max(1, width - 2 - 2 * UI_DIMENSIONS.boxPadding);
 }
 
 export function renderBox(
@@ -325,10 +384,9 @@ export function wrapPreviewLine(line: string, width: number): string[] {
 	if (visibleWidth(line) <= rowWidth) {
 		return [line];
 	}
-	const continuationRoom = Math.max(
-		1,
-		rowWidth - visibleWidth(PREVIEW_CONTINUATION)
-	);
+	// Under 4 columns the continuation mark would leave too little text.
+	const mark = rowWidth >= 4 ? PREVIEW_CONTINUATION : "";
+	const continuationRoom = Math.max(1, rowWidth - visibleWidth(mark));
 	// One pass over the graphemes: each row scans only its own cells.
 	const segments = Array.from(GRAPHEMES.segment(line), (part) => part.segment);
 	const widths = segments.map((segment) => visibleWidth(segment));
@@ -346,9 +404,7 @@ export function wrapPreviewLine(line: string, width: number): string[] {
 		room = continuationRoom;
 	}
 	parts.push(segments.slice(start).join(""));
-	return parts.map((part, index) =>
-		index === 0 ? part : `${PREVIEW_CONTINUATION}${part}`
-	);
+	return parts.map((part, index) => (index === 0 ? part : `${mark}${part}`));
 }
 
 /** End of the row from `start`: after the last space that fits, else as many graphemes as fit (at least one). */
@@ -478,14 +534,17 @@ export function getPreviewPan(
 	preview: string | undefined,
 	textWidth: number,
 	requestedOffset: number
-): (PreviewPanState & { viewWidth: number }) | undefined {
+): (PreviewPanState & { markers: boolean; viewWidth: number }) | undefined {
 	const widest = measureDrawingWidth(preview);
 	if (widest <= textWidth) {
 		return;
 	}
-	const viewWidth = Math.max(1, textWidth - 2);
+	// Under 3 columns the marker columns go, so the view keeps a column.
+	const markers = textWidth >= 3;
+	const viewWidth = Math.max(1, markers ? textWidth - 2 : textWidth);
 	const maxOffset = Math.max(0, widest - viewWidth);
 	return {
+		markers,
 		maxOffset,
 		offset: clamp(requestedOffset, 0, maxOffset),
 		viewWidth,
@@ -588,7 +647,9 @@ export function renderStackedPreviewContent(
 			pan.viewWidth
 		);
 		lines.push(
-			`${theme.fg("dim", left)}${theme.fg(color, text)}${theme.fg("dim", right)}`
+			pan.markers
+				? `${theme.fg("dim", left)}${theme.fg(color, text)}${theme.fg("dim", right)}`
+				: theme.fg(color, text)
 		);
 	}
 	return {

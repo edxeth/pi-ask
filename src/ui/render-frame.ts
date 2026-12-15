@@ -5,6 +5,7 @@ import {
 	getFooterHints,
 	type PreviewHintFlags,
 } from "../constants/keymaps.ts";
+import { getScrollBodyWidth } from "../state/form-layout.ts";
 import {
 	getCurrentQuestion,
 	isQuestionAnswered,
@@ -63,7 +64,7 @@ export function renderPinnedHeader(args: {
 	lines: string[];
 	/** Title rows after the first, then tab rows after the first: they may scroll. */
 	movable: string[];
-	/** The rule, the first title row and the first tab row. */
+	/** The rule, the row with the minimize button and the first tab row. */
 	pinned: string[];
 } {
 	const { spacers, state, theme, width } = args;
@@ -71,35 +72,36 @@ export function renderPinnedHeader(args: {
 		args.rules === false
 			? []
 			: [theme.fg("border", "─".repeat(Math.max(1, width)))];
-	const buttonX = Math.max(0, width - visibleWidth(MINIMIZE_BUTTON));
+	const ownRow = hasOwnButtonRow(state, width);
+	const label = ownRow ? getNarrowButtonLabel(width) : MINIMIZE_BUTTON;
+	const buttonX = Math.max(0, width - visibleWidth(label));
 	const button = {
 		y: lines.length,
 		start: buttonX,
-		end: buttonX + visibleWidth(MINIMIZE_BUTTON),
+		end: buttonX + visibleWidth(label),
 	};
 	const pinned = [...lines];
 	const movable: string[] = [];
-	if (state.title) {
-		const [first = "", ...rest] = renderTitleRows(
-			state.title,
-			theme,
-			width,
-			buttonX
-		);
-		lines.push(first, ...rest);
-		pinned.push(first);
-		movable.push(...rest);
-		if (spacers) {
-			lines.push("");
-		}
-	} else {
+	if (ownRow) {
+		const row = `${" ".repeat(buttonX)}${theme.fg("dim", label)}`;
+		lines.push(row);
+		pinned.push(row);
+	}
+	const title = renderHeaderTitle(state.title, theme, width, ownRow, buttonX);
+	lines.push(...title.pinned, ...title.movable);
+	pinned.push(...title.pinned);
+	movable.push(...title.movable);
+	if (state.title && spacers) {
+		lines.push("");
+	}
+	if (!(state.title || ownRow)) {
 		button.y = lines.length;
 	}
 	const [firstTab = "", ...restTabs] = renderTabRow(
 		state,
 		theme,
 		width,
-		!state.title
+		!(state.title || ownRow)
 	);
 	lines.push(firstTab, ...restTabs);
 	pinned.push(firstTab);
@@ -108,6 +110,69 @@ export function renderPinnedHeader(args: {
 		lines.push("");
 	}
 	return { button, lines, movable, pinned };
+}
+
+/** Under this width a titled form gives the title its whole row (the title would get under half beside the button). */
+const NARROW_TITLE_WIDTH = 14;
+/** Under this width the minimize button leaves an untitled form's tab row. */
+const NARROW_TAB_ROW_WIDTH = 20;
+
+/** A narrow form gives the button a row of its own, so the title and tabs keep the width. */
+function hasOwnButtonRow(state: AskState, width: number): boolean {
+	return (
+		width < NARROW_TITLE_WIDTH || (!state.title && width < NARROW_TAB_ROW_WIDTH)
+	);
+}
+
+/** The minimize button on a row of its own: compact where the full button does not fit. */
+function getNarrowButtonLabel(width: number): string {
+	if (width >= visibleWidth(MINIMIZE_BUTTON)) {
+		return MINIMIZE_BUTTON;
+	}
+	return width >= 3 ? "[–]" : "–";
+}
+
+/** Text wrapped with the form's 1-space left margin, dropped on a 1-column row. */
+function wrapMargined(text: string, width: number): string[] {
+	const margin = width >= 2 ? " " : "";
+	return wrapText(text, Math.max(1, width - margin.length)).map(
+		(line) => `${margin}${line}`
+	);
+}
+
+/**
+ * Title rows: beside the button the first stays pinned; under a button row of
+ * its own every title row may scroll.
+ */
+function renderHeaderTitle(
+	title: string | undefined,
+	theme: Theme,
+	width: number,
+	ownRow: boolean,
+	buttonX: number
+): { movable: string[]; pinned: string[] } {
+	if (!title) {
+		return { movable: [], pinned: [] };
+	}
+	if (ownRow) {
+		return {
+			movable: renderScrollingTitleRows(title, theme, width),
+			pinned: [],
+		};
+	}
+	const [first = "", ...rest] = renderTitleRows(title, theme, width, buttonX);
+	return { movable: rest, pinned: [first] };
+}
+
+/** Title rows under a button row of its own: each may scroll, so each wraps to the scroll region's width. */
+function renderScrollingTitleRows(
+	title: string,
+	theme: Theme,
+	width: number
+): string[] {
+	return wrapMargined(title, getScrollBodyWidth(width)).map((line) =>
+		line.replace(line.trim(), theme.fg("accent", theme.bold(line.trim())))
+	);
 }
 
 /** Wrapped title; the minimize button sits at the right end of its first row. */
@@ -143,12 +208,23 @@ function renderTabRow(
 	const trailingWidth = () =>
 		trailing.reduce((sum, part) => sum + visibleWidth(part) + 1, 0);
 	let tabs = renderTabs(state, theme, Math.max(1, width - trailingWidth()));
+	const below: string[] = [];
 	if (!tabs.complete) {
-		const position = Math.min(state.activeTabIndex, state.questions.length) + 1;
-		trailing.unshift(
-			theme.fg("dim", `${position}/${state.questions.length + 1}`)
-		);
-		tabs = renderTabs(state, theme, Math.max(1, width - trailingWidth()));
+		const position = `${Math.min(state.activeTabIndex, state.questions.length) + 1}/${state.questions.length + 1}`;
+		if (
+			width - trailingWidth() - visibleWidth(position) - 1 >=
+			MIN_TAB_TEXT_WIDTH
+		) {
+			trailing.unshift(theme.fg("dim", position));
+			tabs = renderTabs(state, theme, Math.max(1, width - trailingWidth()));
+		} else {
+			// Too narrow to share the row: the position gets rows of its own.
+			below.push(
+				...wrapMargined(position, getScrollBodyWidth(width)).map((line) =>
+					theme.fg("dim", line)
+				)
+			);
+		}
 	}
 	const tail = trailing.join(" ");
 	const [first = "", ...rest] = tabs.lines;
@@ -158,8 +234,21 @@ function renderTabRow(
 			width
 		),
 		...rest.map((line) => fitLine(line, width)),
+		...below,
 	];
 }
+
+/** The active tab alone; rows after the first may scroll, so they wrap to the scroll region's width. */
+function renderNarrowTab(
+	text: string,
+	width: number,
+	paint: (line: string) => string
+): string[] {
+	return wrapMargined(text, getScrollBodyWidth(width)).map(paint);
+}
+
+/** Narrowest room for tab text beside its arrows; below it the active tab wraps alone. */
+const MIN_TAB_TEXT_WIDTH = 4;
 
 /**
  * Key-hint rows: every hint, wrapped hint by hint to as many rows as needed,
@@ -182,10 +271,12 @@ export function renderHintRows(args: {
 			)
 		: [];
 	const rows = wrapHints(hints, width);
-	const reserveWidth = Math.max(
+	const countWidth = Math.max(
 		visibleWidth(scrollCount),
 		visibleWidth(args.reserve ?? "")
 	);
+	// A count wider than the row is left out; the scrollbar still shows the position.
+	const reserveWidth = countWidth <= width ? countWidth : 0;
 	if (reserveWidth === 0) {
 		return rows.map((row) => fitLine(theme.fg("dim", row), width));
 	}
@@ -206,9 +297,10 @@ export function renderHintRows(args: {
 /** Joins hints with ` · ` and starts a new row where the next hint does not fit; a hint wider than the row wraps. */
 function wrapHints(hints: readonly string[], width: number): string[] {
 	const rows: string[] = [];
+	const margin = width >= 2 ? " " : "";
 	let current = "";
 	for (const hint of hints) {
-		const next = current ? `${current} · ${hint}` : ` ${hint}`;
+		const next = current ? `${current} · ${hint}` : `${margin}${hint}`;
 		if (visibleWidth(next) <= width) {
 			current = next;
 			continue;
@@ -216,14 +308,12 @@ function wrapHints(hints: readonly string[], width: number): string[] {
 		if (current) {
 			rows.push(current);
 		}
-		const single = ` ${hint}`;
+		const single = `${margin}${hint}`;
 		if (visibleWidth(single) <= width) {
 			current = single;
 			continue;
 		}
-		const wrapped = wrapText(hint, Math.max(1, width - 1)).map(
-			(line) => ` ${line}`
-		);
+		const wrapped = wrapMargined(hint, width);
 		current = wrapped.pop() ?? "";
 		rows.push(...wrapped);
 	}
@@ -276,7 +366,7 @@ export function wrapNotice(
 	if (!notice) {
 		return [];
 	}
-	return wrapText(notice, Math.max(1, width - 1)).map((line) => ` ${line}`);
+	return wrapMargined(notice, width);
 }
 
 function padTo(text: string, width: number): string {
@@ -375,6 +465,15 @@ function renderTabs(
 	const leftArrow = theme.fg("dim", TAB_PREFIX.trimStart());
 	const rightArrow = theme.fg("dim", TAB_SUFFIX);
 	const activeTab = tabs[activeIndex];
+	if (activeTab && availableTabWidth < MIN_TAB_TEXT_WIDTH) {
+		// Too narrow for the arrows: the active tab wraps alone.
+		return {
+			complete: tabs.length === 1,
+			lines: renderNarrowTab(activeTab.text, width, (line) =>
+				paint(line, true, false)
+			),
+		};
+	}
 	// A label wider than the row wraps under the arrows; it is never cut.
 	if (activeTab && activeTab.width > availableTabWidth) {
 		const [first = "", ...rest] = activeTab.wrap(availableTabWidth);
