@@ -61,16 +61,26 @@ export function getInputCommand(
 
 export type MinimizedInputCommand = "restore" | "dismiss" | "ignore";
 
-/** Keys while the form is minimized: Enter or the minimize key restore; Esc and other keys do nothing. */
+/**
+ * Keys while the form is minimized. Enter always restores and Esc always does
+ * nothing, before any configured binding on those keys; the minimize key
+ * restores, the dismiss key dismisses, and other keys do nothing.
+ */
 export function getMinimizedInputCommand(
 	config: AskConfig,
 	data: string
 ): MinimizedInputCommand {
+	if (matchesKey(data, "enter")) {
+		return "restore";
+	}
+	if (matchesKey(data, "escape")) {
+		return "ignore";
+	}
 	const global = getGlobalBindings(config);
 	if (matchesBinding(data, global.dismiss)) {
 		return "dismiss";
 	}
-	if (matchesBinding(data, global.minimize) || matchesKey(data, "enter")) {
+	if (matchesBinding(data, global.minimize)) {
 		return "restore";
 	}
 	return "ignore";
