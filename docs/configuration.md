@@ -338,7 +338,7 @@ Some actions were added after a config file version: `global.minimize`, `main.pa
 
 `New keymap main.previewLeft did not get its default key <, because main.optionNote already uses it. main.previewLeft has no key; set one in the config and restart pi or run /reload.`
 
-Your keymaps are never replaced by the defaults because of a new action. Nothing is written to disk on load. Saving a setting from `/ask-settings` leaves an unbound new action out of the file, so its default is offered again once its key is free. To use the action, add a free key for it to the config and run `/reload`.
+Your keymaps are never replaced by the defaults because of a new action. Nothing is written to disk on load. Saving a setting from `/ask-settings` leaves an unbound new action out of the file, so its default is offered again once its key is free. To use the action, add a free key for it to the config and run `/reload`. While `global.minimize` has no key, the settings overlay shows `Minimize / restore: unbound`; a left click on `[ – ]` still minimizes in fullscreen pi.
 
 ### Fixed bindings
 
