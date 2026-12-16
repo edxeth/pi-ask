@@ -45,8 +45,9 @@ test("default config discovery prioritizes fork file before upstream locations",
 	const previousAgentDir = process.env.PI_CODING_AGENT_DIR;
 	try {
 		process.env.PI_CODING_AGENT_DIR = root;
-		assert.equal(getAskConfigPath(), join(root, "extensions", "pi-ask.json"));
+		assert.equal(getAskConfigPath(), join(root, "pi-ask.json"));
 		assert.deepEqual(getLegacyAskConfigPaths(), [
+			join(root, "extensions", "pi-ask.json"),
 			join(root, "extensions", "eko24ive-pi-ask.json"),
 			join(root, "eko24ive-pi-ask.json"),
 		]);
@@ -301,7 +302,7 @@ test("upstream extensions config loads as fallback and save leaves it byte-ident
 	const root = await import("node:fs/promises").then(({ mkdtemp }) =>
 		mkdtemp(join(tmpdir(), "pi-ask-fork-legacy-"))
 	);
-	const path = join(root, "extensions", "pi-ask.json");
+	const path = join(root, "pi-ask.json");
 	const legacyPath = join(root, "extensions", "eko24ive-pi-ask.json");
 	const previousAgentDir = process.env.PI_CODING_AGENT_DIR;
 	const legacyBytes = JSON.stringify({
@@ -313,7 +314,7 @@ test("upstream extensions config loads as fallback and save leaves it byte-ident
 	});
 	try {
 		process.env.PI_CODING_AGENT_DIR = root;
-		await mkdir(dirname(path), { recursive: true });
+		await mkdir(dirname(legacyPath), { recursive: true });
 		await writeFile(legacyPath, legacyBytes);
 		const store = new AskConfigStore();
 		assert.equal(
@@ -330,8 +331,11 @@ test("upstream extensions config loads as fallback and save leaves it byte-ident
 			true
 		);
 		assert.deepEqual(await readdir(dirname(path)), [
-			"eko24ive-pi-ask.json",
+			"extensions",
 			"pi-ask.json",
+		]);
+		assert.deepEqual(await readdir(dirname(legacyPath)), [
+			"eko24ive-pi-ask.json",
 		]);
 	} finally {
 		if (previousAgentDir === undefined) {
@@ -343,16 +347,16 @@ test("upstream extensions config loads as fallback and save leaves it byte-ident
 	}
 });
 
-test("current fork config wins over upstream extensions config", async () => {
+test("current config in the agent directory wins over upstream extensions config", async () => {
 	const root = await import("node:fs/promises").then(({ mkdtemp }) =>
 		mkdtemp(join(tmpdir(), "pi-ask-fork-current-"))
 	);
-	const path = join(root, "extensions", "pi-ask.json");
+	const path = join(root, "pi-ask.json");
 	const legacyPath = join(root, "extensions", "eko24ive-pi-ask.json");
 	const previousAgentDir = process.env.PI_CODING_AGENT_DIR;
 	try {
 		process.env.PI_CODING_AGENT_DIR = root;
-		await mkdir(dirname(path), { recursive: true });
+		await mkdir(dirname(legacyPath), { recursive: true });
 		await writeFile(path, JSON.stringify(expectedConfigFile()));
 		await writeFile(
 			legacyPath,
@@ -438,4 +442,50 @@ test("config store persists a disabled replay shortcut and leaves an existing fi
 		null
 	);
 	await rm(dirname(path), { force: true, recursive: true });
+});
+
+// Requirement: pi-ask.json lives in the agent directory (PI_CODING_AGENT_DIR);
+// the earlier extensions/pi-ask.json still loads, ahead of the upstream file,
+// and a save writes the new file and leaves the old one untouched.
+test("earlier extensions/pi-ask.json loads as fallback; save writes the agent-dir file", async () => {
+	const root = await import("node:fs/promises").then(({ mkdtemp }) =>
+		mkdtemp(join(tmpdir(), "pi-ask-agent-dir-"))
+	);
+	const path = join(root, "pi-ask.json");
+	const earlierPath = join(root, "extensions", "pi-ask.json");
+	const upstreamPath = join(root, "extensions", "eko24ive-pi-ask.json");
+	const previousAgentDir = process.env.PI_CODING_AGENT_DIR;
+	const withAutoSubmit = (value: boolean) =>
+		JSON.stringify({
+			...expectedConfigFile(),
+			behaviour: {
+				...DEFAULT_ASK_CONFIG.behaviour,
+				autoSubmitWhenAnsweredWithoutNotes: value,
+			},
+		});
+	const earlierBytes = withAutoSubmit(true);
+	try {
+		process.env.PI_CODING_AGENT_DIR = root;
+		await mkdir(dirname(earlierPath), { recursive: true });
+		await writeFile(earlierPath, earlierBytes);
+		await writeFile(upstreamPath, withAutoSubmit(false));
+		const store = new AskConfigStore();
+		const { config } = await store.ensureLoaded();
+		assert.equal(config.behaviour.autoSubmitWhenAnsweredWithoutNotes, true);
+		await assert.rejects(readFile(path, "utf-8"));
+		await store.save(config);
+		assert.equal(await readFile(earlierPath, "utf-8"), earlierBytes);
+		assert.equal(
+			JSON.parse(await readFile(path, "utf-8")).behaviour
+				.autoSubmitWhenAnsweredWithoutNotes,
+			true
+		);
+	} finally {
+		if (previousAgentDir === undefined) {
+			delete process.env.PI_CODING_AGENT_DIR;
+		} else {
+			process.env.PI_CODING_AGENT_DIR = previousAgentDir;
+		}
+		await rm(root, { force: true, recursive: true });
+	}
 });

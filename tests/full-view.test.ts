@@ -2,6 +2,7 @@ import assert from "node:assert/strict";
 import test from "node:test";
 import { visibleWidth } from "@earendil-works/pi-tui";
 import { DEFAULT_ASK_CONFIG } from "../src/config/defaults.ts";
+import { getAskConfigStore } from "../src/config/store.ts";
 import { createInitialState } from "../src/state/create.ts";
 import {
 	getArrowScrollTop,
@@ -234,6 +235,8 @@ async function openFlow(
 	keybindings: Record<string, unknown> = {}
 ) {
 	const { runAskFlow } = await import("../src/ui/controller.ts");
+	// The built-in defaults, never the user's config file in the agent directory.
+	getAskConfigStore().setConfig(DEFAULT_ASK_CONFIG);
 	let component: FlowComponent | undefined;
 	const flow = runAskFlow(
 		{

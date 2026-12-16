@@ -62,7 +62,7 @@ The replay commands read only the current session branch. If you cancel a replay
 
 ## Configuration
 
-The configuration file is `~/.pi/agent/extensions/pi-ask.json`. It holds the behaviour switches, notifications, key bindings, the replay shortcut, and the `/answer` extraction models. After you edit the file, run `/reload` or restart pi.
+The configuration file is `pi-ask.json` in pi's agent directory: `$PI_CODING_AGENT_DIR/pi-ask.json`, which is `~/.pi/agent/pi-ask.json` when the variable is unset. A file at the earlier `extensions/pi-ask.json` still loads until the new file exists. It holds the behaviour switches, notifications, key bindings, the replay shortcut, and the `/answer` extraction models. After you edit the file, run `/reload` or restart pi.
 
 You can also ask the agent to change the configuration. Mention `/ask-settings`, `pi-ask settings`, `keymap`, or `keybinding`, and pi-ask tells the agent to read the configuration guide first.
 

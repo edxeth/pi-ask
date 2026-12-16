@@ -16,11 +16,13 @@ pi-ask treats this file as user-owned config. It does not rewrite or back up the
 
 Default path:
 
-`~/.pi/agent/extensions/pi-ask.json`
+`<agent-dir>/pi-ask.json`
+
+`<agent-dir>` is pi's agent directory: `PI_CODING_AGENT_DIR` (or `pi --agent-dir`) when set, otherwise `~/.pi/agent`. The file sits there beside other extensions' config files.
 
 If the file does not exist yet, pi-ask attempts to create it with the current default settings when the extension loads to register the replay shortcut. If the config location is read-only or managed outside pi-ask, pi-ask uses built-in defaults for the session and leaves disk unchanged.
 
-If the current file is missing, pi-ask reads the upstream `~/.pi/agent/extensions/eko24ive-pi-ask.json` as a fallback. It also supports the older `~/.pi/agent/eko24ive-pi-ask.json` location. The current file wins when both exist. Loading never changes either legacy file; saving always writes `pi-ask.json` and never renames or backs up a legacy file.
+If the current file is missing, pi-ask reads these earlier locations as a fallback, in this order: `<agent-dir>/extensions/pi-ask.json` (pi-ask 1.2 and earlier), the upstream `<agent-dir>/extensions/eko24ive-pi-ask.json`, and the older `<agent-dir>/eko24ive-pi-ask.json`. The current file wins when it exists. Loading never changes either legacy file; saving always writes `pi-ask.json` and never renames or backs up a legacy file.
 
 ## Config versions and migrations
 

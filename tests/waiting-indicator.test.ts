@@ -2,8 +2,13 @@ import assert from "node:assert/strict";
 import test from "node:test";
 import { registerAskTool } from "../src/ask-tool.ts";
 import { installBlockedStatusGate } from "../src/blocked-status-gate.ts";
+import { DEFAULT_ASK_CONFIG } from "../src/config/defaults.ts";
+import { getAskConfigStore } from "../src/config/store.ts";
 import type { AskParams } from "../src/types.ts";
 import { runAskFlow } from "../src/ui/controller.ts";
+
+// The built-in defaults, never the user's config file in the agent directory.
+getAskConfigStore().setConfig(DEFAULT_ASK_CONFIG);
 
 const HAS_UI = "hasUI";
 const FAILED_RE = /failed/;

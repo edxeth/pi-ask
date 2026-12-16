@@ -97,8 +97,8 @@ The codebase is split so the implementation reads through file boundaries and na
 - ask settings behaviour and notification enabled changes attempt to persist immediately from the settings list; save failures revert the change and show an error; config reset is guarded by a short double-press confirmation
 - `presentSingleAsMulti` is applied at ask-flow creation; toggling it does not rewrite already-normalized questions in an open flow
 - `main.changeQuestionType` changes the active question type live (non-preview: `single <-> multi`; preview: `preview <-> multi`) and may require confirmation before destructive multi-to-single conversion
-- when the ask config file is missing, the first ask use attempts to write a default persisted config snapshot under `~/.pi/agent/extensions/`; if writing fails, built-in defaults are used for the session
-- legacy root config files are read as a fallback only when the current config file is absent; disk is left untouched
+- when the ask config file is missing, the first ask use attempts to write a default persisted config snapshot to `<agent-dir>/pi-ask.json` (`PI_CODING_AGENT_DIR`, default `~/.pi/agent`); if writing fails, built-in defaults are used for the session
+- earlier config files (`extensions/pi-ask.json`, then the upstream `eko24ive-pi-ask.json` files) are read as a fallback only when the current config file is absent; disk is left untouched
 - invalid config files are left untouched; defaults are loaded for the session with a notice
 - live config updates can affect an in-progress ask flow immediately
 - remote ask submissions must be explicit `answer` or `cancel` responses; pi-ask validates ids/values but never infers approve/deny semantics from labels or option values
