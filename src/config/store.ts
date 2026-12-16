@@ -175,12 +175,15 @@ export function resetAskConfigStore(): void {
 	askConfigStore = undefined;
 }
 
+/** In pi's agent directory (`PI_CODING_AGENT_DIR`, default `~/.pi/agent`), beside other extensions' config files. */
 export function getAskConfigPath(): string {
-	return join(getAgentDir(), "extensions", "pi-ask.json");
+	return join(getAgentDir(), "pi-ask.json");
 }
 
+/** Read in this order when the current file is missing; saves go to the current file. */
 export function getLegacyAskConfigPaths(): string[] {
 	return [
+		join(getAgentDir(), "extensions", "pi-ask.json"),
 		join(getAgentDir(), "extensions", "eko24ive-pi-ask.json"),
 		join(getAgentDir(), "eko24ive-pi-ask.json"),
 	];
