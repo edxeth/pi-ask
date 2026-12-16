@@ -384,12 +384,25 @@ test("preview wrapping keeps OSC and APC strings whole and zero-width", () => {
 });
 
 // F16: wrapping stays one pass over the line, with styles every few characters.
+// Compares growth, not wall time, so a loaded machine does not fail it: 8x the text
+// takes about 8x the time when linear and over 40x when quadratic.
 test("ANSI preview wrapping is linear in the line length", () => {
 	const chunk = `${ESC}[3${"1"}mab${ESC}[0m cd `;
-	const line = chunk.repeat(20_000);
-	const start = performance.now();
-	const rows = wrapPreviewLine(line, 40);
-	const elapsed = performance.now() - start;
-	assert.ok(rows.length > 100);
-	assert.ok(elapsed < 1500, `${Math.round(elapsed)} ms`);
+	const fastest = (repeats: number) => {
+		const line = chunk.repeat(repeats);
+		let best = Number.POSITIVE_INFINITY;
+		for (let run = 0; run < 3; run++) {
+			const start = performance.now();
+			const rows = wrapPreviewLine(line, 40);
+			best = Math.min(best, performance.now() - start);
+			assert.ok(rows.length > repeats / 10);
+		}
+		return best;
+	};
+	const small = fastest(2500);
+	const large = fastest(20_000);
+	assert.ok(
+		large < small * 24,
+		`${Math.round(small)} ms -> ${Math.round(large)} ms`
+	);
 });
