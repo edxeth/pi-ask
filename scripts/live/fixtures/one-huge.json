@@ -1,0 +1,55 @@
+{
+  "context": "The checkout form accepts any address today. Bounced deliveries cost about 14k EUR last month. The carrier API can validate addresses but has gaps (new streets, rural addresses without numbers) and occasional outages. I recommend validating with a soft warning first, then tightening once we see the override rate.",
+  "title": "Checkout address validation",
+  "questions": [
+    {
+      "id": "validation_policy",
+      "label": "Policy",
+      "type": "single",
+      "prompt": "Before I change anything in the checkout flow, I need you to decide how strict the new address validation should be. Right now the form accepts any text in every field, which caused 2.3% of last month's orders to bounce at the carrier and cost us about 14 thousand euros in re-shipping and support time. The carrier's API can validate an address in about 300 milliseconds, but it is unavailable for roughly 0.4% of requests and it does not know new-build streets for the first few months. Our support team also told me that customers in rural Ireland and parts of Portugal often have addresses without street numbers, which a strict validator would reject. Finally, the mobile app ships on a two-week release train, so whatever we decide for the web form will reach most mobile users only about three weeks later, and the two forms will disagree in the meantime. Which validation policy should the checkout use?",
+      "options": [
+        {
+          "label": "Soft warning with one-click override",
+          "recommended": true,
+          "description": "Validate every address with the carrier API and show a warning with the suggested correction when it fails, but let the customer keep their own text with one click. Log every override so we can tighten the rule later with real data about how often customers are right."
+        },
+        {
+          "label": "Hard block on invalid addresses",
+          "description": "Refuse to continue until the carrier API accepts the address. Stops almost all bounces, but blocks customers on new-build streets and rural addresses without numbers, and turns every carrier outage into a checkout outage."
+        },
+        {
+          "label": "Validate only postcodes",
+          "description": "Check only that the postcode exists and matches the city, which catches the most common typo without calling the carrier API at all. Cheap and fast, but it misses wrong street names and house numbers, which are half of the bounces."
+        },
+        {
+          "label": "Post-order review queue",
+          "description": "Accept every address, then validate in the background after the order is placed and send doubtful orders to a support queue before shipping. No friction at checkout, but it needs about two extra support hours a day."
+        },
+        {
+          "label": "Autocomplete only, no validation",
+          "description": "Offer address autocomplete from the carrier while typing, but never warn or block. Improves data quality for people who use it, changes nothing for the rest."
+        },
+        {
+          "label": "Country-specific rules",
+          "description": "Hard block in countries where the carrier data is complete, soft warning in Ireland and Portugal, and no validation where we have no data. Best fit, but the rules table needs an owner."
+        },
+        {
+          "label": "A/B test two policies",
+          "description": "Run the soft warning against the current form for four weeks on 50% of traffic and decide with real conversion and bounce numbers. Slowest decision, best evidence."
+        },
+        {
+          "label": "Defer to the mobile release",
+          "description": "Change nothing on the web until the mobile app can ship the same rule, so both forms always agree. Costs about three weeks."
+        },
+        {
+          "label": "Require a phone number instead",
+          "description": "Keep accepting any address, but require a phone number so the carrier can call when the address is wrong. Fixes some bounces without validating anything."
+        },
+        {
+          "label": "Let me describe a mix",
+          "description": "None of these fits exactly; I will explain the policy I want in my own words in the custom answer."
+        }
+      ]
+    }
+  ]
+}
