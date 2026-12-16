@@ -43,7 +43,7 @@ Terms: **available rows** = terminal rows minus the rows of pi's other dock chil
   4. the title rows after the first and the tab-bar rows after the first, to the start of the region.
 
   The first title row with `[ – ]` (or, when there is no title, the tab row that carries it) and the first tab row always stay pinned. The form never exceeds its height budget, and nothing is cut either way.
-- **Narrow widths**: at every width of 2 columns or more, nothing is truncated and no line is wider than the terminal; indents, borders and editors shrink to the width, and a word that does not fit its row is hard-broken across rows.
+- **Narrow widths**: at every width of 2 columns or more, nothing is truncated and no line is wider than the terminal; indents, borders and editors shrink to the width, and a word that does not fit its row is hard-broken across rows. Under 14 columns (20 without a title) `[ – ]` gets its own pinned row at the right and every title row can scroll; under 5 columns it shows as `[–]`, under 3 as `–`. Under 9 columns the tab bar drops its arrows and shows only the active tab, wrapped; the `n/N` position takes its own row when it cannot share the tab row. A `↓ N`/`↑ N` count wider than its row is left out, and the scrollbar still shows the position. Under 8 columns the settings overlay has no borders or rules, and a setting whose label and value do not fit side by side shows the value on the next row.
 - **Tab bar** (round 4, verdict B): keeps today's sliding window with `←` `→` and the `n/N` position; a tab label is never cut (a label wider than the row wraps).
 
 ## Components
