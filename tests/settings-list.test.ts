@@ -68,13 +68,18 @@ function createList(
 	});
 }
 
+/** The overlay's title row names the extension. */
+function hasTitleRow(lines: string[]): boolean {
+	return lines.some((line) => line.replace(/[\s│┃┌┐└┘─]/g, "") === "pi-ask");
+}
+
 test("settings list renders behaviour settings and config path", () => {
 	const list = createList();
 	const text = list.render(72).join("\n");
 
 	assert(text.includes("┌"));
 	assert(!text.includes("╭"));
-	assert(text.includes("@fasalzein/pi-ask"));
+	assert(hasTitleRow(text.split("\n")));
 	assert(text.includes("Live settings"));
 	assert(text.includes("Defaults for future asks"));
 	assert(text.includes("Auto-submit when answered without notes"));
@@ -397,7 +402,7 @@ for (const width of [100, 50]) {
 		assert(hidden > 0);
 		assert(hasScrollCue(lines));
 		assert(lines.some((line) => BELOW_COUNT.test(line)));
-		assert(lines.join("\n").includes("@fasalzein/pi-ask"));
+		assert(hasTitleRow(lines));
 	});
 }
 
@@ -523,7 +528,8 @@ test("settings overlay fits every width of 2 or more without cutting a label", (
 				`width ${width}: ${setting.description}`
 			);
 		}
-		assert.ok(compact.includes("@fasalzein/pi-ask"), `width ${width}: title`);
+		// The title is the overlay's first content, wrapped but whole.
+		assert.ok(compact.startsWith("pi-ask"), `width ${width}: title`);
 		assert.ok(
 			compact.includes("Minimize/restore:Alt+?"),
 			`width ${width}: minimize row`

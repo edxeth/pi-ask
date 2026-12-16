@@ -230,7 +230,7 @@ export class AskSettingsList {
 		const titleRows: string[] = [];
 		this.appendWrapped(
 			titleRows,
-			this.theme.fg("accent", "@fasalzein/pi-ask"),
+			this.theme.fg("accent", "pi-ask"),
 			contentWidth,
 			{ center: true }
 		);

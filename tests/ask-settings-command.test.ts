@@ -67,8 +67,10 @@ test("registers /ask-settings and opens the shared settings overlay", async () =
 			width: "80%",
 		},
 	});
-	const text = customCalls[0]?.lines.join("\n") ?? "";
-	assert(text.includes("@fasalzein/pi-ask"));
+	const lines = customCalls[0]?.lines ?? [];
+	const text = lines.join("\n");
+	// The overlay's title row names the extension.
+	assert(lines.some((line) => line.replace(/[\s│┃┌┐└┘─]/g, "") === "pi-ask"));
 	assert(text.includes("Edit this config file to customize"));
 	assert(text.includes("keymaps"));
 	assert(text.includes("notifications"));

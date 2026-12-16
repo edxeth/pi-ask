@@ -3,7 +3,7 @@
   "configVersion": 1,
   "workspaces": {
     "": {
-      "name": "@fasalzein/pi-ask",
+      "name": "pi-ask",
       "devDependencies": {
         "@biomejs/biome": "2.4.12",
         "@commitlint/cli": "^19.8.1",

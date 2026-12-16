@@ -1,6 +1,6 @@
 # Contributing
 
-Thanks for contributing to `@fasalzein/pi-ask`.
+Thanks for contributing to `pi-ask`.
 
 ## Development setup
 

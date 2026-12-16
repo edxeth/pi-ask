@@ -1,16 +1,16 @@
 {
-  "name": "@fasalzein/pi-ask",
+  "name": "pi-ask",
   "version": "1.2.0",
   "description": "Pi package that adds an interactive ask_user clarification tool.",
   "license": "MIT",
   "type": "module",
   "repository": {
     "type": "git",
-    "url": "git+https://github.com/FasalZein/pi-ask.git"
+    "url": "git+https://github.com/edxeth/pi-ask.git"
   },
-  "homepage": "https://github.com/FasalZein/pi-ask#readme",
+  "homepage": "https://github.com/edxeth/pi-ask#readme",
   "bugs": {
-    "url": "https://github.com/FasalZein/pi-ask/issues"
+    "url": "https://github.com/edxeth/pi-ask/issues"
   },
   "keywords": [
     "pi-package",

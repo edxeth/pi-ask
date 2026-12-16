@@ -1,7 +1,7 @@
-# @fasalzein/pi-ask
+# pi-ask
 
-[![last commit](https://badgen.net/github/last-commit/FasalZein/pi-ask)](https://github.com/FasalZein/pi-ask/commits/main)
-[![stars](https://badgen.net/github/stars/FasalZein/pi-ask)](https://github.com/FasalZein/pi-ask/stargazers)
+[![last commit](https://badgen.net/github/last-commit/edxeth/pi-ask)](https://github.com/edxeth/pi-ask/commits/main)
+[![stars](https://badgen.net/github/stars/edxeth/pi-ask)](https://github.com/edxeth/pi-ask/stargazers)
 
 pi-ask is a [pi](https://pi.dev) extension. It gives the agent an `ask_user` tool. When the agent needs a decision, it stops and asks you structured questions in a terminal UI. Its explanation appears in the chat above the form, and the form holds only the questions and options. You answer, and the agent continues with normalized answers instead of a guess.
 
@@ -10,19 +10,19 @@ pi-ask is a [pi](https://pi.dev) extension. It gives the agent an `ask_user` too
 pi-ask needs pi 0.99.0 or later. The project checks run against pi 1.0.2 and against the 0.99.0 floor. On older pi, stay on pi-ask 1.0.1.
 
 ```bash
-pi install git:github.com/FasalZein/pi-ask
+pi install git:github.com/edxeth/pi-ask
 ```
 
 To pin a release, add its tag. `pi update` does not move a pinned tag.
 
 ```bash
-pi install git:github.com/FasalZein/pi-ask@v1.2.0
+pi install git:github.com/edxeth/pi-ask@v1.2.0
 ```
 
 To try it for one run without an install:
 
 ```bash
-pi -e git:github.com/FasalZein/pi-ask
+pi -e git:github.com/edxeth/pi-ask
 ```
 
 pi-ask is not published to npm. Install it from GitHub.
@@ -78,10 +78,10 @@ pi-ask works alone. Without other extensions, the `/` list uses pi's own skill r
 - pi-better-skills loads the skills that you name, with its `<skill_context>` directories and the skills that those skills reference.
 - A skill that is already loaded in the session does not load a second time.
 
-The skill API uses the event channel `pi-better-skills:request`, version 1. It is in the FasalZein/pi-better-skills fork and is proposed upstream in [edxeth/pi-better-skills#7](https://github.com/edxeth/pi-better-skills/pull/7). To use it now:
+The skill API uses the event channel `pi-better-skills:request`, version 1. It is in [edxeth/pi-better-skills](https://github.com/edxeth/pi-better-skills). To use it:
 
 ```bash
-pi install git:github.com/FasalZein/pi-better-skills
+pi install git:github.com/edxeth/pi-better-skills
 ```
 
 With a pi-better-skills version that does not have the API, pi-ask works as it does alone.
@@ -114,6 +114,6 @@ See [`docs/README.md`](docs/README.md) for the documentation index.
 
 ## Credits
 
-pi-ask started as a fork of [`@eko24ive/pi-ask`](https://github.com/eko24ive/pi-ask) by eko24ive. It keeps the MIT license and the original copyright. See [`LICENSE`](LICENSE). The fork history is in [FasalZein/pi-ask-fork-archive](https://github.com/FasalZein/pi-ask-fork-archive).
+pi-ask started as a fork of [`@eko24ive/pi-ask`](https://github.com/eko24ive/pi-ask) by eko24ive. It keeps the MIT license and the original copyright. See [`LICENSE`](LICENSE). The fork history is in [FasalZein/pi-ask-fork-archive](https://github.com/FasalZein/pi-ask-fork-archive). This repository, [edxeth/pi-ask](https://github.com/edxeth/pi-ask), is a fork of [FasalZein/pi-ask](https://github.com/FasalZein/pi-ask).
 
 The `/answer` command came from an idea by [@k0valik](https://github.com/k0valik).
