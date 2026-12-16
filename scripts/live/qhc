@@ -1,0 +1,6 @@
+#!/usr/bin/env bash
+# hc bound to the scratch herdr-core session pi-ask-live, detached from the caller's
+# terminal and scope, so nothing appears in the owner's Herdr window.
+export HC_SESSION=pi-ask-live
+unset HC_TERMINAL_ID HC_TERMINAL_SOCKET HC_SCOPE
+exec hc "$@"

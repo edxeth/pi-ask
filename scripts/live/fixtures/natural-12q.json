@@ -1,0 +1,523 @@
+{
+  "title": "Planning a 3-day engineering offsite for 40 people",
+  "context": "## Offsite planning intake\n\nI need your decisions on the main parts of a 3-day engineering offsite for 40 people. Your answers will drive the venue search, the budget, the agenda and the travel plan. Where you have no strong view, pick the option marked recommended.\n\n- Group size: 40 engineers, possibly spread across several teams\n- Length: 3 days, with the travel days counted separately\n- Purpose: to be decided by your answers below\n- Timing: the planning date is 2026-12-15, so the event would fall in the next few months\n- Budget: not fixed yet; the per-person figure will shape the venue class\n- Venue: not chosen; we can search by region or by type of property\n- Agenda: not drafted; the format options will set how much time goes to working sessions\n- Constraints: dietary needs, accessibility and remote colleagues are not yet collected\n- Lodging: not booked; the sharing rules will affect cost and comfort\n- Deliverables: nothing agreed yet on what the team should leave with\n- Next step after this form: I will draft a short venue shortlist and a timeline\n\nNothing will be booked, paid for or sent to anyone until you approve it separately.",
+  "questions": [
+    {
+      "id": "goal",
+      "label": "Goal",
+      "type": "single",
+      "prompt": "What is the main goal of this offsite? The answer decides which sessions we plan and how much time goes to building versus talking. Teams often try to do too much in three days, so one clear goal helps us say no to extra items. Please pick the single goal that matters most to you right now.",
+      "options": [
+        {
+          "label": "Align on the next year's roadmap",
+          "description": "The team agrees on the top technical priorities and the order they will be built in. Most sessions are planning and decision-making with product leaders.",
+          "recommended": true
+        },
+        {
+          "label": "Reduce cross-team friction",
+          "description": "Engineers from different teams work through shared problems and handoffs. The time goes to pairing, joint design sessions and clearing known blockers.",
+          "recommended": false
+        },
+        {
+          "label": "Strengthen team bonds",
+          "description": "The main aim is to get people who rarely meet to know each other. Most time goes to social activities, shared meals and light workshops.",
+          "recommended": false
+        },
+        {
+          "label": "Pay down technical debt",
+          "description": "The group picks the worst legacy problems and plans fixes together. Sessions cover architecture reviews, migration plans and incident reviews.",
+          "recommended": false
+        },
+        {
+          "label": "Learn a new tool or practice",
+          "description": "Everyone is trained on a new engineering method, platform or language. Sessions are hands-on labs with an instructor and follow-up exercises.",
+          "recommended": false
+        },
+        {
+          "label": "Onboard new hires",
+          "description": "The offsite introduces recent joiners to the systems and people they will work with. Sessions focus on architecture walkthroughs and guided exercises.",
+          "recommended": false
+        }
+      ]
+    },
+    {
+      "id": "region",
+      "label": "Region",
+      "type": "single",
+      "prompt": "Where should the offsite take place? The region controls travel cost, time zone fit and how many people can reach the venue without flying. Forty people from several cities usually means at least one long trip for someone. Please choose the region type that fits where most attendees live.",
+      "options": [
+        {
+          "label": "Same city as the main office",
+          "description": "Most attendees can commute, which keeps travel cost low. Lodging is needed only for those who live far away.",
+          "recommended": false
+        },
+        {
+          "label": "Within a two-hour drive",
+          "description": "Attendees can drive or take a short train to a quieter location. A few people may still need to stay overnight.",
+          "recommended": true
+        },
+        {
+          "label": "Within a short flight",
+          "description": "Attendees fly in from nearby hubs, which suits a regional team. Flight costs and airport transfers become a major budget item.",
+          "recommended": false
+        },
+        {
+          "label": "Long-haul destination",
+          "description": "The venue is far from most attendees, and the trip becomes an event in itself. Travel days, visas and jet lag must be planned carefully.",
+          "recommended": false
+        },
+        {
+          "label": "Hybrid city with a major airport",
+          "description": "A central city with good flight links makes arrival simple for all sites. Venue choice is wider, but hotel prices tend to be higher.",
+          "recommended": false
+        },
+        {
+          "label": "Remote-only with no physical venue",
+          "description": "The whole offsite runs online with scheduled video sessions. This removes travel cost but loses in-person bonding.",
+          "recommended": false
+        }
+      ]
+    },
+    {
+      "id": "season",
+      "label": "Season",
+      "type": "single",
+      "prompt": "Which season should the offsite be in? Season affects venue availability, weather for outdoor activities and the chance that people are on holiday. Mid-December is already close, so the choice may be limited by existing bookings. Please pick the season that you think works best for the team.",
+      "options": [
+        {
+          "label": "Late winter",
+          "description": "Venues are usually easier to book and rates are lower. Weather can be cold, so indoor sessions need to be well planned.",
+          "recommended": false
+        },
+        {
+          "label": "Spring",
+          "description": "Weather is mild and outdoor breaks are pleasant. Many companies plan events in this season, so popular venues fill up early.",
+          "recommended": true
+        },
+        {
+          "label": "Early summer",
+          "description": "Long days leave time for evening activities after sessions. Some people will be on holiday, so attendance must be confirmed early.",
+          "recommended": false
+        },
+        {
+          "label": "Late summer",
+          "description": "Good weather and a calmer period for most businesses. Rates can rise near the peak travel weeks.",
+          "recommended": false
+        },
+        {
+          "label": "Autumn",
+          "description": "Cooler weather with a settled schedule after the summer break. Venues may be busy with other corporate events.",
+          "recommended": false
+        },
+        {
+          "label": "Flexible, whichever is cheapest",
+          "description": "We choose the lowest-cost window that still fits the roadmap. This widens the search but may push the date further from the planning period.",
+          "recommended": false
+        }
+      ]
+    },
+    {
+      "id": "budget",
+      "label": "Budget",
+      "type": "single",
+      "prompt": "What is the budget per person for the three days, excluding travel to the venue? This figure decides the class of venue, the quality of meals and whether lodging is shared or private. A higher budget allows more comfort but also needs more approval. Please choose the range closest to what your finance team has indicated.",
+      "options": [
+        {
+          "label": "Under 400 per person",
+          "description": "A basic budget that covers simple accommodation, plain meals and a small amount of activity. Venues in this range are usually basic conference centres.",
+          "recommended": false
+        },
+        {
+          "label": "400 to 700 per person",
+          "description": "A moderate budget that covers comfortable shared rooms, good meals and a session space. This range suits most two- to three-day offsites for a team this size.",
+          "recommended": true
+        },
+        {
+          "label": "700 to 1000 per person",
+          "description": "A higher budget that allows private rooms in some cases and a better venue. Activities such as a group dinner or a guided trip become possible.",
+          "recommended": false
+        },
+        {
+          "label": "1000 to 1500 per person",
+          "description": "A premium budget with a resort-style venue and full meal service. Approval will likely need senior sign-off.",
+          "recommended": false
+        },
+        {
+          "label": "Above 1500 per person",
+          "description": "A luxury budget that covers a top venue and extended activities. It is hard to justify without a clear and measurable goal.",
+          "recommended": false
+        },
+        {
+          "label": "Not yet decided",
+          "description": "We keep the search open and show options across several price levels. The final choice can then be made after comparing real quotes.",
+          "recommended": false
+        }
+      ]
+    },
+    {
+      "id": "formats",
+      "label": "Formats",
+      "type": "multi",
+      "prompt": "Which session formats should the agenda include? Each format serves a different purpose, and too many long lectures can make a three-day event feel tiring. A good mix usually includes planning, hands-on work and time to talk informally. Please select every format you would like to see in the agenda.",
+      "options": [
+        {
+          "label": "Keynote talks",
+          "description": "A few short talks from leaders on strategy and company direction. They give everyone the same context before the working sessions begin.",
+          "recommended": true
+        },
+        {
+          "label": "Breakout workshops",
+          "description": "Small groups work on a defined problem and report back to the room. This suits design questions and cross-team dependencies.",
+          "recommended": true
+        },
+        {
+          "label": "Architecture reviews",
+          "description": "Teams present their systems and invite questions from others. These sessions reduce duplicate work and expose hidden risks.",
+          "recommended": true
+        },
+        {
+          "label": "Hackathon",
+          "description": "Small groups build a prototype in a set time and demo it at the end. This is a good way to test ideas quickly and energize the room.",
+          "recommended": false
+        },
+        {
+          "label": "Pair programming blocks",
+          "description": "Engineers from different teams work together on real backlog items. They help people meet colleagues they would not normally work with.",
+          "recommended": false
+        },
+        {
+          "label": "Free time and informal meals",
+          "description": "Unstructured periods for walks, games or conversation over food. These matter for trust, though they are hard to measure.",
+          "recommended": true
+        },
+        {
+          "label": "Retrospective and feedback session",
+          "description": "The group reviews what worked in the offsite and what to change next time. It closes the event with clear follow-up owners.",
+          "recommended": false
+        }
+      ]
+    },
+    {
+      "id": "dietary",
+      "label": "Needs",
+      "type": "multi",
+      "prompt": "Which attendee needs should we collect before booking catering, rooms and the venue? Forty people will always include some with dietary restrictions, mobility needs or sensory preferences. Collecting these early prevents last-minute changes that cost money and can exclude people. Please select every category we should ask about on the registration form.",
+      "options": [
+        {
+          "label": "Food allergies and intolerances",
+          "description": "Allergies such as nuts, shellfish or gluten must be recorded with severity. Caterers need this information several weeks before the event.",
+          "recommended": true
+        },
+        {
+          "label": "Dietary preferences",
+          "description": "Vegetarian, vegan, halal, kosher or similar choices affect menu planning. Asking early lets the caterer offer a real choice rather than a single substitute.",
+          "recommended": true
+        },
+        {
+          "label": "Mobility and step-free access",
+          "description": "Some attendees need lifts, step-free rooms or accessible transport. The venue must confirm these details in writing before booking.",
+          "recommended": true
+        },
+        {
+          "label": "Quiet room or sensory needs",
+          "description": "Some people need a low-noise space to rest or to focus during long sessions. Recording this helps the planning team reserve a suitable room.",
+          "recommended": false
+        },
+        {
+          "label": "Caring responsibilities",
+          "description": "Parents or carers may need childcare options, flexible start times or a closer lodging option. Asking privately keeps the form respectful and useful.",
+          "recommended": false
+        },
+        {
+          "label": "Preferred pronouns and name on badge",
+          "description": "Attendees can choose how their name and pronouns appear on badges and seating cards. This small step makes the event more welcoming for everyone.",
+          "recommended": false
+        }
+      ]
+    },
+    {
+      "id": "lodging",
+      "label": "Lodging",
+      "type": "preview",
+      "prompt": "How should lodging be arranged for the three nights? Lodging is one of the largest costs and has a strong effect on how people feel about the event. Shared rooms cut cost but can reduce rest, while private rooms cost more and need more rooms booked. Please pick the arrangement that you think fits the budget and team culture, and look at the preview for each option.",
+      "options": [
+        {
+          "label": "Private rooms for everyone",
+          "description": "Each attendee has a single room for the full stay. This gives the most rest but needs the largest number of rooms and the highest cost.",
+          "preview": "Rooms needed: 40 singles\nCost: highest\nRest: best\nSocial mixing: lower, since people retreat to their own rooms after sessions",
+          "recommended": false
+        },
+        {
+          "label": "Twin shared rooms",
+          "description": "Two attendees share a room with two beds, paired by a planning rule. This halves the room count while keeping some privacy.",
+          "preview": "Rooms needed: 20 twins\nCost: moderate\nRest: fair\nSocial mixing: good when pairs are matched across teams",
+          "recommended": true
+        },
+        {
+          "label": "Mixed: private for senior staff, shared for others",
+          "description": "Leaders get private rooms and the rest share. This keeps cost down while acknowledging different needs for quiet.",
+          "preview": "Rooms needed: about 28 rooms\nCost: moderate\nRest: fair for most\nSocial mixing: good among the shared group",
+          "recommended": false
+        },
+        {
+          "label": "Self-booked nearby hotels",
+          "description": "Attendees choose and pay for their own rooms within a set budget cap. This removes booking work for the planning team but reduces control over location.",
+          "preview": "Rooms needed: booked by each person\nCost: varies, reimbursed up to a cap\nRest: depends on choice\nSocial mixing: low, since people are spread across hotels",
+          "recommended": false
+        },
+        {
+          "label": "Venue-block with day commuters allowed",
+          "description": "The venue holds a block of rooms, and people who live nearby may commute. This keeps the core group together while respecting local needs.",
+          "preview": "Rooms needed: about 30 rooms in a block\nCost: moderate\nRest: good for those who stay\nSocial mixing: good for the core group",
+          "recommended": false
+        },
+        {
+          "label": "No overnight stay, day sessions only",
+          "description": "Everyone commutes each day and the event runs for three working days. This is cheapest but loses most of the bonding and deep-work benefits.",
+          "preview": "Rooms needed: none\nCost: lowest\nRest: depends on commute\nSocial mixing: limited to working hours",
+          "recommended": false
+        }
+      ]
+    },
+    {
+      "id": "pairing",
+      "label": "Grouping",
+      "type": "single",
+      "prompt": "How should attendees be grouped for breakouts and meals? The grouping rule shapes who meets whom and how much cross-team learning happens. Random grouping mixes people well but can split natural teams that need to work together. Please choose the grouping rule that suits the goal you picked earlier.",
+      "options": [
+        {
+          "label": "Fully random each session",
+          "description": "Groups are drawn at random for every session, so people meet many colleagues. This maximizes mixing but can break up teams that need to plan together.",
+          "recommended": false
+        },
+        {
+          "label": "Cross-team by design",
+          "description": "Each group contains people from at least three different teams. This suits alignment and reducing friction between teams.",
+          "recommended": true
+        },
+        {
+          "label": "Team-based for working, random for meals",
+          "description": "Teams work together in sessions and mix freely at meals. This gives focus where it is needed and broad contact at social times.",
+          "recommended": false
+        },
+        {
+          "label": "Self-selected groups",
+          "description": "Attendees choose their own groups and topics within set limits. This increases ownership but can leave some people out.",
+          "recommended": false
+        },
+        {
+          "label": "Role-based groups",
+          "description": "Groups form by discipline, such as backend, frontend, data or platform. This helps with craft topics but limits cross-discipline contact.",
+          "recommended": false
+        },
+        {
+          "label": "Seniority-balanced groups",
+          "description": "Each group has a mix of junior and senior engineers. This supports mentoring and makes sure quieter voices are heard.",
+          "recommended": false
+        }
+      ]
+    },
+    {
+      "id": "outcomes",
+      "label": "Outcomes",
+      "type": "multi",
+      "prompt": "Which outcomes should the team leave with at the end of the three days? Clear outcomes make it possible to measure the offsite and to follow up within a month. Too many outcomes can dilute attention, so choose the ones that are most important. Please select every outcome that you want written down and owned by a named person.",
+      "options": [
+        {
+          "label": "Ranked list of roadmap priorities",
+          "description": "The group produces an ordered list of the top projects for the next period. Each item has a named owner and a rough size estimate.",
+          "recommended": true
+        },
+        {
+          "label": "Written decisions on architecture",
+          "description": "Key technical choices are recorded in short decision records with reasons. This helps future engineers understand why things were built a certain way.",
+          "recommended": true
+        },
+        {
+          "label": "Cross-team working agreements",
+          "description": "Teams agree how they will request help, hand off work and escalate issues. The agreements are shared in a single document.",
+          "recommended": true
+        },
+        {
+          "label": "Prototype or proof of concept",
+          "description": "At least one idea is built to a working demo during the event. This gives the team evidence before committing real effort.",
+          "recommended": false
+        },
+        {
+          "label": "Follow-up action list with dates",
+          "description": "Each action has a clear owner and a due date within 30 days. This keeps the energy from the offsite from fading.",
+          "recommended": true
+        },
+        {
+          "label": "Team health survey results",
+          "description": "Attendees complete a short survey on working practices and the results are shared. This gives a baseline for measuring change later.",
+          "recommended": false
+        }
+      ]
+    },
+    {
+      "id": "travel",
+      "label": "Travel",
+      "type": "single",
+      "prompt": "What travel policy should apply to attendees? Travel policy affects cost, fairness and how many people can attend comfortably. Some companies cover all costs, while others ask people to book within a limit. Please pick the policy that matches your company's rules and the budget you chose earlier.",
+      "options": [
+        {
+          "label": "Company books and pays for all travel",
+          "description": "The planning team books flights, trains and transfers for everyone. This is simplest for attendees but needs the most admin time.",
+          "recommended": true
+        },
+        {
+          "label": "Company pays with a booking limit",
+          "description": "Attendees book their own travel within a fixed cap per trip. This reduces central work but needs clear rules for exceptions.",
+          "recommended": false
+        },
+        {
+          "label": "Attendees pay and claim back",
+          "description": "Attendees pay upfront and submit receipts for reimbursement. This can exclude people who cannot afford to wait for repayment.",
+          "recommended": false
+        },
+        {
+          "label": "Group transport from the office",
+          "description": "A coach or shared car collects people from the main office. This is cheap and sociable but fixes the departure time.",
+          "recommended": false
+        },
+        {
+          "label": "Preferred rail or low-carbon travel only",
+          "description": "Travel must use trains or other lower-carbon options where possible. This aligns with sustainability goals but may lengthen some journeys.",
+          "recommended": false
+        },
+        {
+          "label": "Travel reimbursed only for those outside the region",
+          "description": "People who live near the venue commute at their own cost. This keeps total spend lower but may feel unfair to some.",
+          "recommended": false
+        }
+      ]
+    },
+    {
+      "id": "layout",
+      "label": "Layout",
+      "type": "preview",
+      "prompt": "Which room layout should the main sessions use? The room shape changes how people talk, how easily they can see slides and how much energy the room has. A theatre layout suits presentations while round tables suit discussion. Please pick the layout that fits most of your sessions and look at the preview for each option.",
+      "options": [
+        {
+          "label": "Theatre rows",
+          "description": "Chairs face a single front stage with rows facing forward. This works well for keynotes but makes discussion difficult.",
+          "preview": "Best for: keynotes and demos\nDiscussion: low\nSeats: about 40 to 50\nScreens: one main screen at the front",
+          "recommended": false
+        },
+        {
+          "label": "Round tables of six",
+          "description": "Six people sit at each table with a shared surface for notes. This encourages group discussion and easy note-taking.",
+          "preview": "Best for: breakouts and workshops\nDiscussion: high\nTables: about seven\nScreens: one display per room with a shared whiteboard",
+          "recommended": true
+        },
+        {
+          "label": "U-shape with open centre",
+          "description": "Chairs form a U facing a central screen and open floor. This suits facilitated discussions and mixed presentations.",
+          "preview": "Best for: facilitated reviews\nDiscussion: good\nSeats: about 40\nScreens: one main screen at the open end",
+          "recommended": false
+        },
+        {
+          "label": "Cabaret style",
+          "description": "Small rounds with chairs facing a stage at one end. This mixes presenting and discussing well for mid-size groups.",
+          "preview": "Best for: talks followed by small group work\nDiscussion: good\nSeats: about 40\nScreens: one stage screen plus table monitors",
+          "recommended": false
+        },
+        {
+          "label": "Standing and lounge areas",
+          "description": "Informal seating with sofas and standing tables for short conversations. This suits social time but is weak for focused working sessions.",
+          "preview": "Best for: informal meals and networking\nDiscussion: casual\nSeats: flexible\nScreens: none required",
+          "recommended": false
+        },
+        {
+          "label": "Mixed rooms by session type",
+          "description": "Different rooms are set up for different formats. This is the most flexible but needs more rooms and more setup time.",
+          "preview": "Best for: whole agenda with varied formats\nDiscussion: high where needed\nRooms: three to four\nScreens: set per room",
+          "recommended": false
+        }
+      ]
+    },
+    {
+      "id": "remote",
+      "label": "Remote",
+      "type": "single",
+      "prompt": "How should remote colleagues join the offsite? Some engineers may not be able to travel, and a hybrid setup can leave them feeling left out if it is not planned well. Good hybrid sessions need a camera, a microphone and a named host who watches the remote queue. Please pick the approach that you think is realistic for the team.",
+      "options": [
+        {
+          "label": "No remote participation",
+          "description": "The offsite is in person only, and remote colleagues receive a written summary afterwards. This is simple but excludes people who cannot travel.",
+          "recommended": false
+        },
+        {
+          "label": "Remote attendance for keynotes only",
+          "description": "Remote colleagues join the main talks online but not the workshops. This gives access to shared information with less setup.",
+          "recommended": false
+        },
+        {
+          "label": "Full hybrid with a dedicated host",
+          "description": "Every session is streamed with a remote host who manages questions. This gives the best inclusion but needs equipment and a trained host.",
+          "recommended": true
+        },
+        {
+          "label": "Remote breakouts with their own rooms",
+          "description": "Remote people get separate video rooms for breakout work. This keeps them active but may split the group into two halves.",
+          "recommended": false
+        },
+        {
+          "label": "Remote pair partners assigned",
+          "description": "Each remote person is paired with an on-site buddy who brings them into discussions. This is personal and effective for small remote groups.",
+          "recommended": false
+        },
+        {
+          "label": "Asynchronous contribution only",
+          "description": "Remote colleagues contribute through a shared document before and after the event. This suits people in very distant time zones.",
+          "recommended": false
+        }
+      ]
+    },
+    {
+      "id": "schedule",
+      "label": "Schedule",
+      "type": "preview",
+      "prompt": "Which daily rhythm should the three days follow? The daily rhythm sets how long people work, when they rest and how much time is left for conversation. A tight schedule gives more content but can leave people exhausted by the third day. Please pick the rhythm that you think suits this group and look at the preview for each option.",
+      "options": [
+        {
+          "label": "Full days from nine to six",
+          "description": "Sessions fill most of the day with short breaks between them. This gives the most content but risks fatigue by day three.",
+          "preview": "Day plan: 09:00 start, 18:00 end\nBreaks: two short\nFree time: evening only\nRisk: high fatigue",
+          "recommended": false
+        },
+        {
+          "label": "Morning sessions and afternoon free",
+          "description": "Core sessions run in the morning and the afternoon is open for work and rest. This keeps energy high and leaves room for spontaneous meetings.",
+          "preview": "Day plan: 09:00 to 12:30 sessions, afternoon free\nBreaks: one long\nFree time: afternoon and evening\nRisk: content may feel light",
+          "recommended": true
+        },
+        {
+          "label": "Two sessions with a long lunch and walk",
+          "description": "Two working blocks are split by a long lunch and a group walk. This supports both focus and fresh air.",
+          "preview": "Day plan: 09:30 to 12:30, lunch and walk, 14:00 to 17:00\nBreaks: lunch and walk\nFree time: evening\nRisk: walk needs good weather",
+          "recommended": false
+        },
+        {
+          "label": "Late start and evening activity",
+          "description": "Sessions start at ten and an optional activity runs in the evening. This suits people who work late but can cut into rest.",
+          "preview": "Day plan: 10:00 to 16:00 sessions, 19:00 activity\nBreaks: two\nFree time: short\nRisk: evening may run long",
+          "recommended": false
+        },
+        {
+          "label": "Short sessions with rolling blocks",
+          "description": "Sessions are kept to forty-five minutes with many changes of topic. This suits varied audiences but makes deep work harder.",
+          "preview": "Day plan: 45-minute blocks across the day\nBreaks: between each block\nFree time: lunch only\nRisk: deep work is hard",
+          "recommended": false
+        },
+        {
+          "label": "Each day themed with a single focus",
+          "description": "Day one is planning, day two is building and day three is review. This gives a clear arc but needs careful facilitation.",
+          "preview": "Day plan: planning, building and review blocks\nBreaks: standard\nFree time: standard\nRisk: day themes may not fit every team",
+          "recommended": false
+        }
+      ]
+    }
+  ]
+}

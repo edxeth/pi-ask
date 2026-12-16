@@ -1,0 +1,23 @@
+walk_46x33|python3 walk2run.py many-long 46 33
+walk_46x18|python3 walk2run.py many-long 46 18
+walk_98x10|python3 walk2run.py many-long 98 10
+walk_69x10|python3 walk2run.py many-long 69 10
+walk_48x22|python3 walk2run.py many-long 48 22
+walk_48x40|python3 walk2run.py many-long 48 40
+walk_100x18|python3 walk2run.py many-long 100 18
+walk_109x28|python3 walk2run.py many-long 109 28
+walk_huge_46x33|python3 walk2run.py one-huge 46 33
+walk_huge_48x30|python3 walk2run.py one-huge 48 30
+baseline|python3 baseline_set.py
+phone_46x33|python3 phone.py 46 33
+phone_46x18|python3 phone.py 46 18
+phone_98x10|python3 phone.py 98 10
+phone_69x10|python3 phone.py 69 10
+desk|python3 desk.py
+extras|python3 extras.py
+pan|python3 panshots.py
+cust_46x18|python3 custrun.py 46 18
+cust_98x10|python3 custrun.py 98 10
+cust_69x10|python3 custrun.py 69 10
+cust_46x33|python3 custrun.py 46 33
+settings2|python3 settings2.py

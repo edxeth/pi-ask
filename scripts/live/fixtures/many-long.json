@@ -1,0 +1,175 @@
+{
+  "context": "I read the billing service, the three cron workers and the Postgres schema. The `invoices` table has 41M rows and grows by about 90k a day; `line_items` is 6x that. Two workers still write to the old `payments_v1` table through a raw SQL path that bypasses the repository layer, so any migration has to cover them or freeze them first.\n\n- **Strategy** matters most: dual-write keeps the API live but doubles the write path for weeks; a big-bang cutover is simpler but needs a maintenance window that sales will push back on.\n- **Downtime window**: the quietest hour in the last 90 days is Sunday 03:00-04:00 UTC, with about 120 requests per minute, mostly from the EU mobile app.\n- **Order of tables**: `customers` and `plans` are small and referenced by everything, so they are cheap to move first, but they also gain the least.\n- **Rollback**: we have point-in-time recovery for 7 days, but restoring 300 GB takes roughly 2 hours based on last quarter's drill.\n- I recommend dual-write with a shadow-read comparison, because it is the only option that lets us stop at any point without data loss.",
+  "title": "Billing database migration plan",
+  "questions": [
+    {
+      "id": "strategy",
+      "label": "Strategy",
+      "type": "single",
+      "prompt": "Which migration strategy should we use to move the billing data from the legacy Postgres 11 cluster to the new Postgres 17 cluster, given that the API must keep serving checkout traffic, two cron workers write through raw SQL, and the finance team needs the month-end close on the 31st to run on exactly one database?",
+      "options": [
+        {
+          "label": "Dual-write with shadow reads",
+          "recommended": true,
+          "description": "Write every change to both clusters through the repository layer, compare reads from the new cluster against the old one for two weeks, then flip reads and later stop the old writes. Slowest, but every step can be reversed without losing data."
+        },
+        {
+          "label": "Logical replication then cutover",
+          "description": "Use Postgres logical replication to stream changes into the new cluster, wait until lag is under one second, then stop writes for a few minutes and switch the connection strings. Needs the raw SQL workers paused during the switch."
+        },
+        {
+          "label": "Big-bang dump and restore",
+          "description": "Take a maintenance window, dump the whole database, restore it into the new cluster and switch over. Simple and well understood, but the restore of 300 GB took about two hours in the last drill, so the window is long."
+        },
+        {
+          "label": "Table-by-table with a routing proxy",
+          "description": "Put a routing proxy in front of both clusters and move one table group at a time, updating the routing rules as each group finishes. Flexible, but the proxy is new infrastructure that someone has to own after the migration."
+        },
+        {
+          "label": "Postpone until after month-end close",
+          "description": "Do nothing this month and revisit after the 31st, when finance no longer needs a frozen dataset. Costs two weeks but removes the biggest scheduling risk."
+        }
+      ]
+    },
+    {
+      "id": "window",
+      "label": "Window",
+      "type": "single",
+      "prompt": "If any step needs writes to stop, which maintenance window should we ask for? The quietest hour over the last 90 days was Sunday 03:00-04:00 UTC with about 120 requests per minute, most of them from the EU mobile app, which retries failed requests for up to ten minutes.",
+      "options": [
+        {
+          "label": "Sunday 03:00-04:00 UTC",
+          "recommended": true,
+          "description": "Lowest traffic of the week. The EU mobile app retries for ten minutes, so a short write freeze inside this hour should be invisible to most users."
+        },
+        {
+          "label": "Saturday 22:00-23:00 UTC",
+          "description": "About twice the traffic of Sunday morning, but the on-call engineer for billing is in a friendlier time zone and the support team is still online."
+        },
+        {
+          "label": "Weekday 05:00-06:00 UTC",
+          "description": "Moderate traffic, and the whole team is around to react, but the US west coast batch jobs are still running at that time."
+        },
+        {
+          "label": "No window: zero-downtime only",
+          "description": "Refuse any write freeze and choose only strategies that keep writes flowing, even if they take weeks longer and add more code."
+        }
+      ]
+    },
+    {
+      "id": "tables",
+      "label": "Tables",
+      "type": "multi",
+      "prompt": "Which table groups should move in the first wave? Small reference tables are cheap and low risk, while the large append-only tables give the biggest performance win but carry the most risk if the copy goes wrong.",
+      "options": [
+        {
+          "label": "customers and plans",
+          "recommended": true,
+          "description": "Small, referenced by everything else, rarely written. A good first wave to prove the tooling end to end."
+        },
+        {
+          "label": "invoices",
+          "description": "41 million rows, growing by about 90 thousand a day. The biggest single win for report queries, and the biggest risk."
+        },
+        {
+          "label": "line_items",
+          "description": "Six times the size of invoices. Only worth moving together with invoices because almost every query joins the two."
+        },
+        {
+          "label": "payments_v1 (legacy)",
+          "description": "Still written by two cron workers through raw SQL that bypasses the repository layer. Needs those workers changed or frozen first."
+        },
+        {
+          "label": "refunds and disputes",
+          "description": "Small but touched by the support tool, which uses its own database user and connection string that is hard-coded in two places."
+        },
+        {
+          "label": "audit_log",
+          "description": "Append-only and huge, but nothing reads it except compliance exports once a quarter, so it could stay behind for months."
+        },
+        {
+          "label": "tax_rates",
+          "description": "Tiny table refreshed nightly from a third-party feed. Moving it is trivial, but the import job must be repointed at the same time."
+        },
+        {
+          "label": "webhook_events",
+          "description": "High write rate from the payment provider callbacks. Losing even one event means a manual reconciliation, so it needs the strongest guarantees."
+        }
+      ]
+    },
+    {
+      "id": "rollback",
+      "label": "Rollback",
+      "type": "single",
+      "prompt": "What should our rollback plan be if the new cluster misbehaves after the switch? Point-in-time recovery covers seven days, but restoring 300 GB took roughly two hours in last quarter's drill, and any writes made to the new cluster after the switch would have to be replayed by hand.",
+      "options": [
+        {
+          "label": "Keep old cluster writable for 14 days",
+          "recommended": true,
+          "description": "Keep writing to the old cluster in parallel for two weeks after the switch, so a rollback is only a connection-string change. Costs the extra cluster for two weeks."
+        },
+        {
+          "label": "Rely on point-in-time recovery",
+          "description": "Turn the old cluster off after the switch and restore from backups if needed. Cheapest, but a rollback means two hours of downtime and manual replay."
+        },
+        {
+          "label": "Reverse logical replication",
+          "description": "After the switch, replicate from the new cluster back to the old one, so the old one stays current. Needs extra setup and testing of the reverse path."
+        }
+      ]
+    },
+    {
+      "id": "notify",
+      "label": "Notify",
+      "type": "multi",
+      "prompt": "Who needs to be told before and during the migration, and through which channels? Finance asked for at least one week of notice, and the support team wants a status-page entry for anything that could delay invoices.",
+      "options": [
+        {
+          "label": "Finance channel in Slack",
+          "recommended": true,
+          "description": "One week ahead and again on the day, with the exact window and who to call."
+        },
+        {
+          "label": "Public status page",
+          "description": "Scheduled maintenance entry visible to customers, created at least 72 hours ahead."
+        },
+        {
+          "label": "Email to enterprise customers",
+          "description": "Account managers send a short note to the 40 enterprise customers with contractual uptime terms."
+        },
+        {
+          "label": "On-call handover note",
+          "description": "Written runbook link and rollback steps for whoever is on call that weekend."
+        },
+        {
+          "label": "Engineering all-hands",
+          "description": "Five-minute slot at the next all-hands to explain the plan and the freeze on schema changes."
+        }
+      ]
+    },
+    {
+      "id": "topology",
+      "label": "Topology",
+      "type": "preview",
+      "prompt": "Which topology should the new cluster use during the migration? Each option shows the layout and where the application, the workers and the replication streams connect.",
+      "options": [
+        {
+          "label": "Primary plus two replicas",
+          "recommended": true,
+          "description": "Same shape as today, so runbooks stay valid.",
+          "preview": "Primary plus two replicas\n\n  ┌──────────────┐        ┌──────────────┐\n  │   API pods   │──────▶│  pg17 primary │\n  └──────────────┘        └──────┬───────┘\n          │                      │ streaming\n          │ reads          ┌─────┴─────┐\n          ▼                ▼           ▼\n  ┌──────────────┐  ┌───────────┐ ┌───────────┐\n  │  pgbouncer   │  │ replica a │ │ replica b │\n  └──────────────┘  └───────────┘ └───────────┘\n\n  Cron workers write to the primary through pgbouncer.\n  Reports read from replica b only.\n  Failover: Patroni promotes replica a within 30 seconds.\n  Backups: nightly base backup plus WAL archiving to S3.\n  Cost: about the same as today's cluster.\n  Risk: lowest, because every runbook already covers this shape.\n  Migration path: logical replication into the primary,\n  replicas follow automatically once the primary is current."
+        },
+        {
+          "label": "Primary with a dedicated reporting replica",
+          "description": "Moves heavy reports off the main path.",
+          "preview": "Primary with a reporting replica\n\n  ┌──────────────┐        ┌──────────────┐\n  │   API pods   │──────▶│  pg17 primary │\n  └──────────────┘        └──────┬───────┘\n                                 │ logical\n                          ┌──────┴────────┐\n                          │ reporting db  │\n                          │ (own indexes) │\n                          └───────────────┘\n\n  Reports get their own indexes without slowing writes.\n  The reporting database can lag by a few seconds.\n  Finance month-end close must read from the primary.\n  Needs a new runbook for the logical stream."
+        },
+        {
+          "label": "Citus with sharded invoices",
+          "description": "Scales writes, but a big change.",
+          "preview": "Citus coordinator with workers\n\n  ┌──────────────┐     ┌──────────────────┐\n  │   API pods   │───▶│ citus coordinator │\n  └──────────────┘     └────────┬─────────┘\n              ┌─────────────────┼──────────────────┐\n              ▼                 ▼                  ▼\n        ┌──────────┐      ┌──────────┐       ┌──────────┐\n        │ worker 1 │      │ worker 2 │       │ worker 3 │\n        └──────────┘      └──────────┘       └──────────┘\n\n  invoices and line_items sharded by customer_id.\n  Cross-customer reports become distributed queries.\n  Every raw SQL path must be checked for shard-key filters.\n  Biggest win for write throughput, biggest change for the team."
+        }
+      ]
+    }
+  ]
+}
