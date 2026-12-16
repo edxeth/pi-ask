@@ -5,7 +5,11 @@ set -euo pipefail
 root="$(cd "$(dirname "${BASH_SOURCE[0]}")/.." && pwd)"
 floor="$(mktemp -d)"
 trap 'rm -rf "$floor"' EXIT
-rsync -a --exclude=.git --exclude=node_modules "$root/" "$floor/"
+if command -v rsync >/dev/null; then
+  rsync -a --exclude=.git --exclude=node_modules "$root/" "$floor/"
+else
+  tar -C "$root" --exclude=.git --exclude=node_modules -cf - . | tar -C "$floor" -xf -
+fi
 
 cd "$floor"
 node --input-type=module <<'NODE'
