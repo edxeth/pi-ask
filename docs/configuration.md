@@ -51,7 +51,7 @@ Unsupported future versions or invalid files are left unchanged and defaults are
     "showFooterHints": true
   },
   "keymaps": {
-    "global": { "dismiss": ["ctrl+c"], "settings": ["?"], "minimize": ["alt+?"] },
+    "global": { "dismiss": ["ctrl+c"], "settings": ["?"], "minimize": ["alt+?", "alt+/"] },
     "main": {
       "confirm": ["enter"],
       "cancel": ["esc"],
@@ -230,7 +230,7 @@ Arrays are aliases: any listed key triggers the same action.
   "global": {
     "dismiss": ["ctrl+c"],
     "settings": ["?"],
-    "minimize": ["alt+?"]
+    "minimize": ["alt+?", "alt+/"]
   },
   "main": {
     "confirm": ["enter"],
@@ -275,7 +275,7 @@ Arrays are aliases: any listed key triggers the same action.
 }
 ```
 
-`global.minimize` (default `alt+?`) minimizes the open ask form to a one-row reminder bar and restores it; it works from every view of the form, including the editors, the review tab and the settings overlay. A binding of a shifted symbol with a modifier also matches the form some terminals send for it, so `alt+?` matches `Alt+Shift+/` under legacy and kitty keyboard encoding. Like the other global keys, it must not repeat a key of another pi-ask keymap that is active at the same time, including the settings overlay's keys (the shifted form counts as the same key; see Conflicts); the default is bound by none of pi's default keybindings, including the fullscreen transcript keys. A config file without `global.minimize` gets the default when no binding of yours uses it, without a schema version change (see Upgrading older keymaps).
+`global.minimize` (default `alt+?` and `alt+/`) minimizes the open ask form to a one-row reminder bar and restores it; it works from every view of the form, including the editors, the review tab and the settings overlay. A binding of a shifted symbol with a modifier also matches the form some terminals send for it, so `alt+?` matches `Alt+Shift+/` under legacy and kitty keyboard encoding. `alt+/` is a default too because the herdr app drops the Shift and sends Alt+? as Alt+/. Like the other global keys, it must not repeat a key of another pi-ask keymap that is active at the same time, including the settings overlay's keys (the shifted form counts as the same key; see Conflicts); the default is bound by none of pi's default keybindings, including the fullscreen transcript keys. A config file without `global.minimize` gets the default when no binding of yours uses it, without a schema version change (see Upgrading older keymaps).
 
 While the form is minimized, Enter always restores it and Esc always does nothing. Both come before any keymap: a `global.dismiss`, `global.minimize` or other binding on Enter or Esc does not act on the minimized bar. Every other configured key works as usual there: the minimize key restores, and the dismiss key dismisses, with its dirty-ask confirmation.
 
@@ -340,7 +340,7 @@ Some actions were added after a config file version: `global.minimize`, `main.ch
 
 `Keymap main.previewLeft did not get its default key <, because main.optionNote already uses it. main.previewLeft has no key; set one in the config and restart pi or run /reload.`
 
-Your keymaps are never replaced by the defaults because of a new action. Nothing is written to disk on load. Saving a setting from `/ask-settings` leaves an unbound new action out of the file, so its default is offered again once its key is free. To use the action, add a free key for it to the config and run `/reload`. While `global.minimize` has no key, the settings overlay shows `Minimize / restore: unbound`; a left click on `[ – ]` still minimizes in fullscreen pi.
+Your keymaps are never replaced by the defaults because of a new action. Nothing is written to disk on load. Saving a setting from `/ask-settings` leaves an unbound new action out of the file, so its default is offered again once its key is free. To use the action, add a free key for it to the config and run `/reload`. While `global.minimize` has no key, the settings overlay shows `Minimize / restore: unbound`; a left click on `[-]` still minimizes in fullscreen pi.
 
 ### Fixed bindings
 

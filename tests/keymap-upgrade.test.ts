@@ -54,7 +54,7 @@ test("schema v5 keymaps keep a user's < binding and leave previewLeft unbound wi
 	assert.deepEqual(result.config.keymaps.main.confirm, ["ctrl+k"]);
 	assert.deepEqual(result.config.keymaps.main.previewLeft, []);
 	assert.deepEqual(result.config.keymaps.main.previewRight, [">"]);
-	assert.deepEqual(result.config.keymaps.global.minimize, ["alt+?"]);
+	assert.deepEqual(result.config.keymaps.global.minimize, ["alt+?", "alt+/"]);
 	assert.equal(result.config.behaviour.showFooterHints, false);
 	assert.match(result.notice ?? "", PREVIEW_LEFT_NOTICE);
 	assert.doesNotMatch(result.notice ?? "", DEFAULT_KEYMAPS_FALLBACK);
@@ -70,27 +70,27 @@ test("schema v5 keymaps keep a user's < binding and leave previewLeft unbound wi
 });
 
 // F6: equivalent encodings count as the same key: alt+shift+/ is the key alt+? sends in kitty.
-test("schema v5 keymaps keep global.settings on alt+shift+/ and leave minimize unbound with a notice", () => {
+test("schema v5 keymaps keep global.settings on alt+shift+/ and bind minimize only to alt+/, with a notice", () => {
 	const keymaps = keymapsBeforeNewActions();
 	keymaps.global.settings = ["alt+shift+/"];
 
 	const result = migrateAskConfig(v5File(keymaps));
 
 	assert.deepEqual(result.config.keymaps.global.settings, ["shift+alt+/"]);
-	assert.deepEqual(result.config.keymaps.global.minimize, []);
+	assert.deepEqual(result.config.keymaps.global.minimize, ["alt+/"]);
 	assert.match(result.notice ?? "", MINIMIZE_NOTICE);
 	assert.doesNotMatch(result.notice ?? "", DEFAULT_KEYMAPS_FALLBACK);
 });
 
 // F6: the settings overlay runs the minimize key, so its bindings count against the minimize default.
-test("schema v5 keymaps keep settingsModal.close on alt+? and leave minimize unbound", () => {
+test("schema v5 keymaps keep settingsModal.close on alt+? and bind minimize only to alt+/", () => {
 	const keymaps = keymapsBeforeNewActions();
 	keymaps.settingsModal.close = ["esc", "alt+?"];
 
 	const result = migrateAskConfig(v5File(keymaps));
 
 	assert.deepEqual(result.config.keymaps.settingsModal.close, ["esc", "alt+?"]);
-	assert.deepEqual(result.config.keymaps.global.minimize, []);
+	assert.deepEqual(result.config.keymaps.global.minimize, ["alt+/"]);
 	assert.match(result.notice ?? "", MINIMIZE_NOTICE);
 });
 
@@ -126,6 +126,7 @@ test("an upgraded config keeps its keymaps through normalize, save and reload, a
 	const keymaps = keymapsBeforeNewActions();
 	keymaps.main.optionNote = ["<"];
 	keymaps.global.settings = ["alt+shift+/"];
+	keymaps.global.dismiss = ["ctrl+c", "alt+/"];
 	const content = `${JSON.stringify(v5File(keymaps), null, 2)}\n`;
 	await writeFile(path, content);
 	try {
@@ -185,7 +186,7 @@ test("legacy flat keymaps keep optionNote on < and confirm on ctrl+k, leaving pr
 		assert.deepEqual(config.keymaps.noteEditor.save, ["ctrl+k"]);
 		assert.deepEqual(config.keymaps.main.previewLeft, []);
 		assert.deepEqual(config.keymaps.main.previewRight, [">"]);
-		assert.deepEqual(config.keymaps.global.minimize, ["alt+?"]);
+		assert.deepEqual(config.keymaps.global.minimize, ["alt+?", "alt+/"]);
 		assert.match(notice?.text ?? "", PREVIEW_LEFT_NOTICE);
 		assert.doesNotMatch(notice?.text ?? "", DEFAULT_KEYMAPS_FALLBACK);
 	} finally {
@@ -193,15 +194,15 @@ test("legacy flat keymaps keep optionNote on < and confirm on ctrl+k, leaving pr
 	}
 });
 
-// F6 round 2: an old flat dismiss on alt+? stays; minimize, which the file never set, stays unbound.
-test("legacy flat dismiss on alt+? keeps its key and leaves minimize unbound", () => {
+// F6 round 2: an old flat dismiss on alt+? stays; minimize, which the file never set, gets only its free alt+/.
+test("legacy flat dismiss on alt+? keeps its key and binds minimize only to alt+/", () => {
 	const result = migrateAskConfig({
 		schemaVersion: 3,
 		keymaps: { dismiss: "alt+?", confirm: "ctrl+k" },
 	});
 	assert.deepEqual(result.config.keymaps.global.dismiss, ["alt+?"]);
 	assert.deepEqual(result.config.keymaps.main.confirm, ["ctrl+k"]);
-	assert.deepEqual(result.config.keymaps.global.minimize, []);
+	assert.deepEqual(result.config.keymaps.global.minimize, ["alt+/"]);
 	assert.match(result.notice ?? "", MINIMIZE_NOTICE);
 	assert.doesNotMatch(result.notice ?? "", DEFAULT_KEYMAPS_FALLBACK);
 });

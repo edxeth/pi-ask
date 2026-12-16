@@ -32,7 +32,7 @@ Paths are relative to the repository root.
 
 ```sh
 scripts/live/start_pi.py --fixture many-long phone 46 33
-scripts/live/qhc read phone            # screen as plain text; the form is open when "[ – ]" shows
+scripts/live/qhc read phone            # screen as plain text; the form is open when "[-]" shows
 scripts/live/qhc keys phone down tab shift+down esc pageup
 scripts/live/qhc keys phone alt+shift+/   # minimize; enter or alt+shift+/ restores
 scripts/live/qhc send phone "text"     # paste a prompt and press Enter
@@ -51,7 +51,7 @@ scripts/live/qhc kill phone; scripts/live/qhc rm phone
 
 ```sh
 LIVE="${PI_ASK_LIVE_DIR:-${TMPDIR:-/tmp}/pi-ask-live}"
-printf '\033[<0;44;18M\033[<0;44;18m' > "$LIVE/fifo/phone.fifo"   # click [ – ] at column 44, row 18
+printf '\033[<0;44;18M\033[<0;44;18m' > "$LIVE/fifo/phone.fifo"   # click [-] at column 44, row 18
 ```
 
 ## Fixtures and the session generator

@@ -139,7 +139,7 @@ test("a long title stays within the height budget and every title word renders a
 	const { frames } = allFrames(state, 46, 18);
 	for (const frame of frames) {
 		assert.ok(frame.length <= getFormRowBudget(18), `${frame.length} rows`);
-		assert.ok(frame.some((line) => line.includes("[ – ]")));
+		assert.ok(frame.some((line) => line.includes("[-]")));
 	}
 	const seen = wordSet(frames);
 	for (const token of tokens(90, "t")) {
@@ -434,7 +434,6 @@ test("the minimized bar fits every width, breaking words that cannot fit", () =>
 	});
 	for (const width of [2, 3, 4, 5, 6, 8, 10, 12]) {
 		const lines = renderMinimizedBar({
-			config: DEFAULT_ASK_CONFIG,
 			state,
 			theme,
 			width,
@@ -451,7 +450,7 @@ test("the minimized bar fits every width, breaking words that cannot fit", () =>
 				compact.includes("1questionwaiting"),
 			`width ${width}: ${compact}`
 		);
-		assert.ok(compact.includes("[Show]"), `width ${width}: ${compact}`);
+		assert.ok(compact.includes("[+]"), `width ${width}: ${compact}`);
 	}
 });
 

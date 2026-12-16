@@ -54,6 +54,7 @@ The codebase is split so the implementation reads through file boundaries and na
 - `src/ui/dismiss-guard.ts` — pure helpers for dirty-flow exit confirmation behavior
 - `src/ui/render.ts` and `src/ui/render-*.ts` — screen rendering, including config-backed footer/keymap hints
 - `src/ui/render-minimized.ts` — the one-row minimized bar, laid out by `src/state/form-layout.ts`
+- `src/ui/editor-slot.ts` — while minimized, lowers pi's 3-row editor slot minimum in the fullscreen dock (reads pi internals; does nothing when the layout differs)
 - `src/ui/settings-list.ts` / `src/ui/show-settings.ts` — lightweight ask settings list rendering and launcher
 - `src/ui/constants.ts` and `src/ui/render-types.ts` — rendering constants/contracts
 

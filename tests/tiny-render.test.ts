@@ -329,14 +329,14 @@ test("tiny forms lay moved header rows out to the region width and keep the butt
 						`${rows} rows, width ${width}: ${JSON.stringify(frame)}`
 					);
 				}
-				const y = frame.findIndex((line) => line.includes("[ – ]"));
+				const y = frame.findIndex((line) => line.includes("[-]"));
 				if (y >= 0) {
 					buttonShown = true;
-					const start = (frame[y] ?? "").indexOf("[ – ]");
+					const start = (frame[y] ?? "").indexOf("[-]");
 					assert.deepEqual(viewport.minimizeButton, {
 						y,
 						start,
-						end: start + 5,
+						end: start + 3,
 					});
 				} else {
 					assert.equal(viewport.minimizeButton, undefined);

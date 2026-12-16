@@ -21,8 +21,8 @@ s=h.paste(n,h.LONG); sv('custom_long_input',s); ref=s
 # minimize by key from editor
 k1=h.keys(n,'alt+shift+/',settle=1.0); sv('minimized_key',k1)
 r1=h.keys(n,'enter',settle=1.0); sv('restored_enter',r1); print('restored==before:', r1==ref)
-# click on [ – ]
-pos=h.find(r1,'[ – ]'); print('btn pos',pos)
+# click on [-]
+pos=h.find(r1,'[-]'); print('btn pos',pos)
 if pos:
     m=h.click(n,pos[1]+2,pos[0]); time_=1.0
     import time; time.sleep(0.8); m=h.read(n); sv('minimized_click',m)

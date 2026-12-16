@@ -28,7 +28,7 @@ def start(name, cols, rows, fixture="many-long"):
     start_pi(name, cols, rows, fixture)
     for _ in range(60):
         time.sleep(1)
-        if "[ – ]" in read(name):
+        if "[-]" in read(name):
             time.sleep(1.5)
             return read(name)
     raise SystemExit("form did not open:\n" + read(name))
@@ -102,12 +102,12 @@ def find(s, sub):
 
 
 def form_bounds(lines):
-    """(start, end) rows of the open form: from the title row with [ – ] to the bottom rule.
+    """(start, end) rows of the open form: from the title row with [-] to the bottom rule.
 
     The bottom rule is the last full-width row of ─ after the title; pi's footer follows it.
     end is len(lines) when no rule is found, start is None when no form is open.
     """
-    start = next((i for i, line in enumerate(lines) if "[ – ]" in line), None)
+    start = next((i for i, line in enumerate(lines) if "[-]" in line), None)
     if start is None:
         return None, len(lines)
     rules = [i for i in range(start + 1, len(lines)) if lines[i].startswith("─") and set(lines[i].rstrip()) == {"─"}]

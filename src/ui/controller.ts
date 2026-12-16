@@ -67,6 +67,7 @@ import {
 	shouldConfirmDirtyDismiss,
 	shouldDiscardAfterConfirmation,
 } from "./dismiss-guard.ts";
+import { releaseEditorSlotMinimum } from "./editor-slot.ts";
 import type { AskInputCommand } from "./input.ts";
 import { getInputCommand, getMinimizedInputCommand } from "./input.ts";
 import { type AskViewport, renderAskScreen } from "./render.ts";
@@ -131,6 +132,8 @@ interface AskFlowController {
 	pendingReviewShortcutActionIndex?: number;
 	remoteFlow?: RemoteAskFlowHandle;
 	removeAbortListeners: () => void;
+	/** Set while minimized and the bar's dock slot minimum is lowered; puts it back. */
+	restoreEditorSlot?: () => void;
 	settingsOpen: boolean;
 	state: AskState;
 	suppressAutoInputForSelection: boolean;
@@ -301,6 +304,7 @@ function createAskComponent(controller: AskFlowController) {
 			return handleMouse(controller, event);
 		},
 		dispose() {
+			restoreEditorSlot(controller);
 			controller.removeAbortListeners();
 			controller.remoteFlow?.dispose();
 			controller.unsubscribeConfig();
@@ -345,7 +349,6 @@ function renderController(
 	controller.viewport.rows = availableAskRows(controller, width);
 	if (controller.minimized) {
 		return renderMinimizedBar({
-			config: controller.config,
 			state: controller.state,
 			theme: controller.theme,
 			width,
@@ -474,8 +477,27 @@ function getClickTarget(
 }
 
 function toggleMinimized(controller: AskFlowController) {
-	controller.minimized = !controller.minimized;
+	setMinimized(controller, !controller.minimized);
+}
+
+/** The minimized bar also lowers pi's 3-row editor slot minimum, so no blank rows stay under it. */
+function setMinimized(controller: AskFlowController, minimized: boolean) {
+	controller.minimized = minimized;
+	if (minimized && controller.component && !controller.restoreEditorSlot) {
+		controller.restoreEditorSlot = releaseEditorSlotMinimum(
+			controller.tui,
+			controller.component
+		);
+	}
+	if (!minimized) {
+		restoreEditorSlot(controller);
+	}
 	refresh(controller);
+}
+
+function restoreEditorSlot(controller: AskFlowController) {
+	controller.restoreEditorSlot?.();
+	controller.restoreEditorSlot = undefined;
 }
 
 function handleWheel(
@@ -535,8 +557,7 @@ function handleMinimizedInput(controller: AskFlowController, data: string) {
 		handleExitFlow(controller, dismissFlow(controller.state));
 		// A dirty ask asks for confirmation: restore the form to show it.
 		if (!controller.finished && controller.dismissNotice) {
-			controller.minimized = false;
-			refresh(controller);
+			setMinimized(controller, false);
 		}
 	}
 }
@@ -1142,7 +1163,7 @@ function showSettingsModal(controller: AskFlowController) {
 	}
 	controller.settingsOpen = true;
 	showAskSettings(controller.ctx, () => {
-		controller.minimized = true;
+		setMinimized(controller, true);
 	}).finally(() => {
 		controller.settingsOpen = false;
 		refresh(controller);
@@ -1180,6 +1201,7 @@ function finish(controller: AskFlowController, result: AskResult) {
 		return;
 	}
 	controller.finished = true;
+	restoreEditorSlot(controller);
 	controller.removeAbortListeners();
 	controller.remoteFlow?.complete(result);
 	controller.done(result);

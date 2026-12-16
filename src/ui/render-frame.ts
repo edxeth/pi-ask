@@ -41,7 +41,7 @@ export function renderFrameHeader(args: {
 	add();
 }
 
-export const MINIMIZE_BUTTON = "[ – ]";
+export const MINIMIZE_BUTTON = "[-]";
 
 /** Cell range of the minimize button in the rows a pinned header returns. */
 export interface MinimizeButtonRegion {
@@ -127,12 +127,9 @@ function hasOwnButtonRow(state: AskState, width: number): boolean {
 	);
 }
 
-/** The minimize button on a row of its own: compact where the full button does not fit. */
+/** The minimize button on a row of its own: a bare dash where the brackets do not fit. */
 function getNarrowButtonLabel(width: number): string {
-	if (width >= visibleWidth(MINIMIZE_BUTTON)) {
-		return MINIMIZE_BUTTON;
-	}
-	return width >= 3 ? "[–]" : "–";
+	return width >= visibleWidth(MINIMIZE_BUTTON) ? MINIMIZE_BUTTON : "-";
 }
 
 /** Text wrapped with the form's 1-space left margin, dropped on a 1-column row. */

@@ -90,7 +90,8 @@ export const DEFAULT_ASK_KEYMAPS: AskConfigKeymaps = {
 	global: {
 		dismiss: ["ctrl+c"],
 		settings: ["?"],
-		minimize: ["alt+?"],
+		// The herdr app drops Shift and sends Alt+? as Alt+/ (\x1b[47;3u), so both are defaults.
+		minimize: ["alt+?", "alt+/"],
 	},
 	main: {
 		confirm: ["enter"],

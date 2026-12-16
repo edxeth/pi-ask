@@ -1,6 +1,6 @@
 import assert from "node:assert/strict";
 import test from "node:test";
-import type { TuiMouseEvent } from "@earendil-works/pi-tui";
+import { Container, type TuiMouseEvent, VStack } from "@earendil-works/pi-tui";
 import { DEFAULT_ASK_CONFIG } from "../src/config/defaults.ts";
 import { getAskConfigStore } from "../src/config/store.ts";
 import { runAskFlow } from "../src/ui/controller.ts";
@@ -11,7 +11,7 @@ const theme = {
 	bold: (value: string) => value,
 };
 const ALT_QUESTION = "\x1b?";
-const BUTTON = "[ – ]";
+const BUTTON = "[-]";
 
 interface FlowComponent {
 	handleInput(data: string): void;
@@ -31,7 +31,13 @@ const questions = [
 	{ id: "q2", prompt: "Second?", options },
 ];
 
-async function openFlow() {
+/** pi's fullscreen layout: the ask mounts in an editor slot of the dock. */
+interface PiLayout {
+	editorSlot: Container;
+	layoutRoot: VStack;
+}
+
+async function openFlow(layout?: PiLayout) {
 	getAskConfigStore().setConfig(DEFAULT_ASK_CONFIG);
 	let component: FlowComponent | undefined;
 	const overlays: Overlay[] = [];
@@ -46,6 +52,7 @@ async function openFlow() {
 				custom(factory: (...args: unknown[]) => unknown) {
 					return new Promise((resolve) => {
 						const tui = {
+							layoutRoot: layout?.layoutRoot,
 							terminal: { rows: 18, columns: 80 },
 							requestRender() {
 								// The test renders on demand.
@@ -56,6 +63,7 @@ async function openFlow() {
 							overlays.push(created as Overlay);
 						} else {
 							component = created as FlowComponent;
+							layout?.editorSlot.addChild(component as never);
 						}
 					});
 				},
@@ -79,7 +87,7 @@ function buttonCell(lines: string[]) {
 	return { x: (lines[y] ?? "").indexOf(BUTTON) + 2, y };
 }
 
-// Requirement: a left click on [ – ] minimizes; a left click on the bar restores.
+// Requirement: a left click on [-] minimizes; a left click on the bar restores.
 test("click on the minimize button minimizes; click on the bar restores", async () => {
 	const { component, flow } = await openFlow();
 	const expanded = component.render(80);
@@ -89,7 +97,7 @@ test("click on the minimize button minimizes; click on the bar restores", async 
 	const bar = component.render(80);
 	assert.equal(bar.length, 1);
 	assert.ok(bar[0]?.includes("● Demo · 2 questions waiting"));
-	assert.ok(bar[0]?.includes("[ Show · Alt+? ]"));
+	assert.ok(bar[0]?.includes("[+]"));
 	assert.deepEqual(click(component, 3, 0), { handled: true });
 	assert.deepEqual(component.render(80), expanded);
 	component.handleInput("\u0003");
@@ -202,8 +210,7 @@ test("wheel over the minimized bar is left to pi", async () => {
 });
 
 // Requirement (DESIGN.md minimized bar): the minimized form renders exactly one
-// row at the measured widths; the 2 blank rows under it on the rig come from
-// pi's editor slot (chat-viewport.js: editor minSize 3), not from pi-ask.
+// row at the measured widths.
 test("the minimized form renders exactly one row at the measured widths", async () => {
 	const { component, flow } = await openFlow();
 	component.handleInput("\u001b?");
@@ -214,4 +221,27 @@ test("the minimized form renders exactly one row at the measured widths", async 
 	}
 	component.handleInput("\u0003");
 	await flow;
+});
+
+// Requirement: in pi's fullscreen dock the minimized bar takes one row with no
+// blank editor-slot rows under it; pi's 3-row slot minimum (chat-viewport.js
+// minSize: 3) comes back on restore and when the ask ends.
+test("the minimized bar leaves no blank editor-slot rows in pi's fullscreen dock", async () => {
+	const editorSlot = new Container();
+	const dock = new VStack([{ component: editorSlot, shrink: 1, minSize: 3 }]);
+	const layoutRoot = new VStack([
+		{ component: new Container(), basis: 0, grow: 1, shrink: 1, minSize: 1 },
+		{ component: dock, basis: "auto", grow: 0, shrink: 1, minSize: 1 },
+	]);
+	const { component, flow } = await openFlow({ editorSlot, layoutRoot });
+	component.handleInput(ALT_QUESTION);
+	assert.equal(dock.render(80).length, 1);
+	component.handleInput("\r");
+	assert.equal(dock.render(80).length, component.render(80).length);
+	component.handleInput(ALT_QUESTION);
+	assert.equal(dock.render(80).length, 1);
+	component.handleInput("\u0003");
+	await flow;
+	editorSlot.clear();
+	assert.equal(dock.render(80).length, 3);
 });
