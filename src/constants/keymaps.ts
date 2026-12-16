@@ -92,6 +92,7 @@ export const DEFAULT_ASK_KEYMAPS: AskConfigKeymaps = {
 		settings: ["?"],
 		// The herdr app drops Shift and sends Alt+? as Alt+/ (\x1b[47;3u), so both are defaults.
 		minimize: ["alt+?", "alt+/"],
+		maximize: ["alt+m"],
 	},
 	main: {
 		confirm: ["enter"],
@@ -140,6 +141,7 @@ const DESCRIPTIONS: Record<AskKeymapContext, Record<string, string>> = {
 		dismiss: "Dismiss the active ask surface",
 		settings: "Open ask settings",
 		minimize: "Minimize or restore the ask form",
+		maximize: "Toggle the ask form between half and full height",
 	},
 	main: {
 		confirm: "Confirm selection, continue, or submit",
@@ -642,7 +644,9 @@ function isOptionalKeymapAction(
 			"previewRight",
 		].includes(action);
 	}
-	return context === "global" && action === "minimize";
+	return (
+		context === "global" && (action === "minimize" || action === "maximize")
+	);
 }
 
 function normalizeBindingList(
@@ -954,6 +958,7 @@ function cloneKeymaps(keymaps: AskConfigKeymaps): AskConfigKeymaps {
 			dismiss: [...keymaps.global.dismiss],
 			settings: [...keymaps.global.settings],
 			minimize: [...keymaps.global.minimize],
+			maximize: [...keymaps.global.maximize],
 		},
 		main: {
 			confirm: [...keymaps.main.confirm],

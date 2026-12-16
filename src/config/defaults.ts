@@ -126,6 +126,7 @@ function cloneKeymaps(keymaps: AskConfigKeymaps): AskConfigKeymaps {
 			dismiss: [...keymaps.global.dismiss],
 			settings: [...keymaps.global.settings],
 			minimize: [...keymaps.global.minimize],
+			maximize: [...keymaps.global.maximize],
 		},
 		main: {
 			cancel: [...keymaps.main.cancel],

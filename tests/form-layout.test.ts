@@ -27,6 +27,12 @@ test("height budget per tested size follows DESIGN.md's table", () => {
 	assert.equal(getFormRowBudget(21), 10);
 });
 
+// Requirement: at full height the form may use every available row but one, which pi keeps for its transcript.
+test("full-height budget is every available row but the transcript row", () => {
+	assert.equal(getFormRowBudget(26, true), 25);
+	assert.equal(getFormRowBudget(7, true), 7);
+});
+
 // Requirement: prompt pinned while its rows <= floor(form rows / 3).
 test("prompt is pinned up to one third of the form and scrolls above it", () => {
 	assert.equal(isPromptPinned(3, 10), true);
@@ -209,12 +215,14 @@ test("minimize key collisions with pi-ask keymaps are rejected, also in the shif
 		global: Partial<typeof DEFAULT_ASK_KEYMAPS.global>;
 	};
 	missing.global.minimize = undefined;
+	missing.global.maximize = undefined;
 	const migrated = normalizeConfiguredKeymaps(missing);
 	assert.ok(migrated.ok);
 	assert.deepEqual(migrated.ok && migrated.keymaps.global.minimize, [
 		"alt+?",
 		"alt+/",
 	]);
+	assert.deepEqual(migrated.ok && migrated.keymaps.global.maximize, ["alt+m"]);
 });
 
 // Requirement: while minimized, Enter and the key restore, Esc and other keys do nothing, dismiss keeps working.

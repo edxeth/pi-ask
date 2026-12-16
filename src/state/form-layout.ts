@@ -6,11 +6,22 @@
 /** The form never shrinks below this many rows, unless fewer rows exist. */
 export const MIN_FORM_ROWS = 10;
 
-/** Rows the form may take: at most half of the available rows, at least {@link MIN_FORM_ROWS}. */
-export function getFormRowBudget(availableRows: number): number {
+/**
+ * Rows the form may take: at most half of the available rows, at least
+ * {@link MIN_FORM_ROWS}. Maximized, every available row but one: pi's
+ * fullscreen transcript keeps a 1-row minimum (chat-viewport.js), and pi
+ * would take a missing row from its status line or from the form.
+ */
+export function getFormRowBudget(
+	availableRows: number,
+	maximized = false
+): number {
 	const rows = Math.max(1, Math.floor(availableRows));
 	if (rows <= MIN_FORM_ROWS) {
 		return rows;
+	}
+	if (maximized) {
+		return rows - 1;
 	}
 	return Math.max(MIN_FORM_ROWS, Math.floor(rows / 2));
 }

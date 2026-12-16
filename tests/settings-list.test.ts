@@ -447,7 +447,8 @@ test("settings view lists the minimize key with its configured label", () => {
 			.map((line) => line.replace(/[│┃]/g, " ").trim())
 			.join(" ")
 			.replace(/\s+/g, " ");
-	assert(text(createList(), 72).includes("Minimize / restore: Alt+?"));
+	assert(text(createList(), 72).includes("Minimize / restore: Alt+? / Alt+/"));
+	assert(text(createList(), 72).includes("Full height / half height: Alt+M"));
 	// At width 28 the row is reached by scrolling down with ↓.
 	const narrow = createList();
 	let narrowText = text(narrow, 28);

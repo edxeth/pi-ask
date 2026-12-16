@@ -115,6 +115,7 @@ test("each shifted symbol conflicts with its Shift+base form under every modifie
 				dismiss: ["f10"],
 				settings: ["f11"],
 				minimize: ["f12"],
+				maximize: ["f8"],
 			};
 			keymaps.editor.nextTabWhenEmpty = [symbolKey];
 			keymaps.editor.previousTabWhenEmpty = [baseKey];
@@ -255,7 +256,12 @@ function keyPairsSharingInput(): [string, string][] {
 
 function editorKeymapsWith(first: string, second: string) {
 	const keymaps = structuredClone(DEFAULT_ASK_KEYMAPS);
-	keymaps.global = { dismiss: ["f10"], settings: ["f11"], minimize: ["f12"] };
+	keymaps.global = {
+		dismiss: ["f10"],
+		settings: ["f11"],
+		minimize: ["f12"],
+		maximize: ["f8"],
+	};
 	keymaps.editor = {
 		submit: ["f1"],
 		close: ["f2"],
