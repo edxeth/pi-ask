@@ -1,6 +1,6 @@
 # The fork ships as @fasalzein/pi-ask, installed from GitHub
 
-Superseded in part by [0009](0009-standalone-repo.md): the repository is standalone and versions restart at 1.0.0.
+Superseded in part by [0009](0009-standalone-repo.md): the repository is standalone and versions restart at 1.0.0. Superseded in part by [0012](0012-edxeth-fork-named-pi-ask.md): the package is named `pi-ask`, at `edxeth/pi-ask`.
 
 This fork of `eko24ive/pi-ask` (upstream) becomes its own product named `@fasalzein/pi-ask`. It is not published to npm. Users install it from GitHub with pi's git install, and the README credits `@eko24ive/pi-ask` as the origin.
 
