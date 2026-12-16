@@ -221,7 +221,6 @@ export function getScrollCount(above: number, below: number): string {
 
 export interface MinimizedBarInput {
 	answered: number;
-	keyLabel: string;
 	/** Measures terminal cells. */
 	measure: (text: string) => number;
 	questions: number;
@@ -234,9 +233,12 @@ export interface MinimizedBarLine {
 	right: string;
 }
 
+/** The minimized bar's restore button, the expanded form's `[-]` turned to `[+]`. */
+export const RESTORE_BUTTON = "[+]";
+
 /**
  * Lines of the minimized bar. Parts drop in this order as the width shrinks:
- * the title, the answered count, the key inside the button; only then the
+ * the title, then the answered count; only then the
  * bar wraps word by word; a word wider than the bar breaks across rows, so
  * no row is wider than the terminal. Bars under 3 cells drop the side padding.
  */
@@ -247,14 +249,10 @@ export function layoutMinimizedBar(
 	const answered = input.answered > 0 ? `${input.answered} answered` : "";
 	const title = input.title?.trim() ?? "";
 	const left = (parts: string[]) => `● ${parts.filter(Boolean).join(" · ")}`;
-	const fullButton = input.keyLabel
-		? `[ Show · ${input.keyLabel} ]`
-		: "[ Show ]";
 	const candidates: MinimizedBarLine[] = [
-		{ left: left([title, waiting, answered]), right: fullButton },
-		{ left: left([waiting, answered]), right: fullButton },
-		{ left: left([waiting]), right: fullButton },
-		{ left: left([waiting]), right: "[ Show ]" },
+		{ left: left([title, waiting, answered]), right: RESTORE_BUTTON },
+		{ left: left([waiting, answered]), right: RESTORE_BUTTON },
+		{ left: left([waiting]), right: RESTORE_BUTTON },
 	];
 	for (const candidate of candidates) {
 		// One cell of padding on each side and at least one cell between.
@@ -274,7 +272,7 @@ export function layoutMinimizedBar(
 			left: line,
 			right: "",
 		})),
-		...wrapWords("[ Show ]", inner, input.measure).map((line) => ({
+		...wrapWords(RESTORE_BUTTON, inner, input.measure).map((line) => ({
 			left: "",
 			right: line,
 		})),

@@ -9,7 +9,7 @@ e=h.keys(n,'esc',settle=1.0); sv(P,'minimized_esc_ignored',e); print('esc ignore
 x=h.keys(n,'x','a','down','tab','shift+down',settle=1.0); print('other keys ignored:', x==m)
 r=h.keys(n,'alt+shift+/',settle=1.0); print('restored equals pre-minimize:', r==ref)
 m2=h.keys(n,'alt+shift+/',settle=1.0)
-c=h.keys(n,'ctrl+c',settle=1.0); sv(P,'minimized_ctrl_c',c); print('ctrl+c restores form:', '[ – ]' in c); print(c)
+c=h.keys(n,'ctrl+c',settle=1.0); sv(P,'minimized_ctrl_c',c); print('ctrl+c restores form:', '[-]' in c); print(c)
 h.kill(n)
 # notes + settings at 69x10 and 46x18
 for cols,rows in ((69,10),(46,18)):

@@ -1,6 +1,4 @@
 import { visibleWidth } from "@earendil-works/pi-tui";
-import type { AskConfig } from "../config/schema.ts";
-import { formatKeybindingLabel } from "../constants/keymaps.ts";
 import {
 	getMinimizedBarPadding,
 	layoutMinimizedBar,
@@ -11,18 +9,15 @@ import type { Theme } from "./render-types.ts";
 
 /** The minimized form: one highlighted row, no rules. */
 export function renderMinimizedBar(args: {
-	config: AskConfig;
 	state: AskState;
 	theme: Theme;
 	width: number;
 }): string[] {
-	const { config, state, theme, width } = args;
-	const key = config.keymaps.global.minimize[0];
+	const { state, theme, width } = args;
 	const lines = layoutMinimizedBar({
 		answered: state.questions.filter((question) =>
 			isQuestionAnswered(state, question.id)
 		).length,
-		keyLabel: key ? formatKeybindingLabel(key) : "",
 		measure: visibleWidth,
 		questions: state.questions.length,
 		title: state.title,

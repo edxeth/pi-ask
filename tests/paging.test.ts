@@ -127,13 +127,13 @@ async function openFlow(
 }
 
 // Replaces the indicator-row counts: the hint row carries ↓ N / ↑ N (DESIGN.md scroll cue).
-test("an 18-row form pins rule, title with [ – ], tabs and hint row, follows focus, and counts hidden lines", () => {
+test("an 18-row form pins rule, title with [-], tabs and hint row, follows focus, and counts hidden lines", () => {
 	let state = createInitialState(params);
 	const viewport = viewportFor(36);
 	const initial = render(state, 80, viewport);
 	assert.equal(initial.length, 18);
 	assert.ok(initial[0]?.includes("─"));
-	assert.ok(initial[1]?.includes("Demo") && initial[1]?.includes("[ – ]"));
+	assert.ok(initial[1]?.includes("Demo") && initial[1]?.includes("[-]"));
 	assert.ok(initial[2]?.includes("Review"));
 	// The pinned prompt keeps no spacer row while the form scrolls.
 	assert.equal(initial[3]?.trim(), "Choose");

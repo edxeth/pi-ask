@@ -141,11 +141,10 @@ test("scroll cue counts and thumb", () => {
 
 const measure = (text: string) => [...text].length;
 
-// Requirement: bar drops title, then answered count, then key; wraps only after that, never mid-word.
+// Requirement: bar drops title, then answered count; wraps only after that, never mid-word.
 test("minimized bar degrades by width in the decided order", () => {
 	const base = {
 		answered: 2,
-		keyLabel: "Alt+?",
 		measure,
 		questions: 6,
 		title: "Billing database migration plan",
@@ -153,17 +152,14 @@ test("minimized bar degrades by width in the decided order", () => {
 	assert.deepEqual(layoutMinimizedBar({ ...base, width: 120 }), [
 		{
 			left: "● Billing database migration plan · 6 questions waiting · 2 answered",
-			right: "[ Show · Alt+? ]",
+			right: "[+]",
 		},
 	]);
 	assert.deepEqual(layoutMinimizedBar({ ...base, width: 60 }), [
-		{ left: "● 6 questions waiting · 2 answered", right: "[ Show · Alt+? ]" },
+		{ left: "● 6 questions waiting · 2 answered", right: "[+]" },
 	]);
-	assert.deepEqual(layoutMinimizedBar({ ...base, width: 45 }), [
-		{ left: "● 6 questions waiting", right: "[ Show · Alt+? ]" },
-	]);
-	assert.deepEqual(layoutMinimizedBar({ ...base, width: 32 }), [
-		{ left: "● 6 questions waiting", right: "[ Show ]" },
+	assert.deepEqual(layoutMinimizedBar({ ...base, width: 30 }), [
+		{ left: "● 6 questions waiting", right: "[+]" },
 	]);
 	const wrapped = layoutMinimizedBar({ ...base, width: 16 });
 	assert.ok(wrapped.length > 1);
@@ -171,10 +167,7 @@ test("minimized bar degrades by width in the decided order", () => {
 		for (const part of [line.left, line.right]) {
 			assert.ok(measure(part) <= 14);
 			for (const word of part.split(" ").filter(Boolean)) {
-				assert.ok(
-					"● 6 questions waiting [ Show ]".split(" ").includes(word),
-					word
-				);
+				assert.ok("● 6 questions waiting [+]".split(" ").includes(word), word);
 			}
 		}
 	}
@@ -193,9 +186,12 @@ test("minimized bar degrades by width in the decided order", () => {
 const config = normalizeAskConfig();
 const minimize = getAskContextBindings(config, "global").minimize;
 
-// Requirement: alt+? matches legacy Alt+? and kitty's Alt+Shift+/ forms.
-test("minimize key matches alt+? and alt+shift+/ in legacy and kitty encodings", () => {
-	assert.deepEqual(DEFAULT_ASK_KEYMAPS.global.minimize, ["alt+?"]);
+// Requirement: alt+? matches legacy Alt+? and kitty's Alt+Shift+/ forms; the
+// alt+/ default catches the herdr app, which drops Shift and sends \x1b[47;3u.
+test("minimize key matches alt+? and alt+shift+/ in legacy and kitty encodings, and herdr's alt+/", () => {
+	assert.deepEqual(DEFAULT_ASK_KEYMAPS.global.minimize, ["alt+?", "alt+/"]);
+	assert.equal(matchesBinding("\x1b[47;3u", minimize), true);
+	assert.equal(matchesBinding("\x1b/", minimize), true);
 	assert.equal(matchesBinding("\x1b?", minimize), true);
 	assert.equal(matchesBinding("\x1b[47;4u", minimize), true);
 	assert.equal(matchesBinding("\x1b[47:63;4u", minimize), true);
@@ -215,7 +211,10 @@ test("minimize key collisions with pi-ask keymaps are rejected, also in the shif
 	missing.global.minimize = undefined;
 	const migrated = normalizeConfiguredKeymaps(missing);
 	assert.ok(migrated.ok);
-	assert.deepEqual(migrated.ok && migrated.keymaps.global.minimize, ["alt+?"]);
+	assert.deepEqual(migrated.ok && migrated.keymaps.global.minimize, [
+		"alt+?",
+		"alt+/",
+	]);
 });
 
 // Requirement: while minimized, Enter and the key restore, Esc and other keys do nothing, dismiss keeps working.
