@@ -82,6 +82,7 @@ The codebase is split so the implementation reads through file boundaries and na
 - deselected option notes stay in UI state
 - only selected option notes are emitted in the final result
 - editor lifecycle stays in the controller, not in the reducers
+- the form finds the end of the editor's text by an invisible marker that `src/ui/skill-reference-editor.ts` adds to the editor's bottom border, never by matching row text, so typed rows and completion rows that look like a border stay visible
 - persisted ask settings are migrated to the current schema version in memory, validated, and normalized before use without rewriting the config file on load
 - config schema migrations preserve user-provided values and add new defaults only when fields are absent
 - replay payload lookup scans only the current session branch and revalidates payloads before use
