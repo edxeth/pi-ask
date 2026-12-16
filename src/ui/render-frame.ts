@@ -42,12 +42,26 @@ export function renderFrameHeader(args: {
 }
 
 export const MINIMIZE_BUTTON = "[-]";
+/** Full-height toggle left of `[-]`: `[^]` grows the form, `[v]` returns it to half height. */
+export const MAXIMIZE_BUTTON = "[^]";
+export const UNMAXIMIZE_BUTTON = "[v]";
 
-/** Cell range of the minimize button in the rows a pinned header returns. */
+/** Cell ranges of the header buttons in the rows a pinned header returns: `start`/`end` is `[-]`. */
 export interface MinimizeButtonRegion {
 	end: number;
+	/** The full-height toggle, when the row has room for it. */
+	maximize?: { end: number; start: number };
 	start: number;
 	y: number;
+}
+
+/** The header's button group: both buttons, or `[-]` alone (a bare `-` under 3 cells) where both do not fit. */
+function getButtonLabel(maximized: boolean, room: number): string {
+	const both = `${maximized ? UNMAXIMIZE_BUTTON : MAXIMIZE_BUTTON} ${MINIMIZE_BUTTON}`;
+	if (room >= visibleWidth(both)) {
+		return both;
+	}
+	return room >= visibleWidth(MINIMIZE_BUTTON) ? MINIMIZE_BUTTON : "-";
 }
 
 /**
@@ -56,6 +70,8 @@ export interface MinimizeButtonRegion {
  * when the whole form fits.
  */
 export function renderPinnedHeader(args: {
+	/** The form uses every available row; the toggle shows `[v]`. */
+	maximized?: boolean;
 	/** Forms under 10 rows drop the top rule. */
 	rules?: boolean;
 	spacers: boolean;
@@ -76,12 +92,25 @@ export function renderPinnedHeader(args: {
 			? []
 			: [theme.fg("border", "─".repeat(Math.max(1, width)))];
 	const ownRow = hasOwnButtonRow(state, width);
-	const label = ownRow ? getNarrowButtonLabel(width) : MINIMIZE_BUTTON;
-	const buttonX = Math.max(0, width - visibleWidth(label));
-	const button = {
+	const label = getButtonLabel(
+		!!args.maximized,
+		ownRow ? width : Number.POSITIVE_INFINITY
+	);
+	const labelWidth = visibleWidth(label);
+	const buttonX = Math.max(0, width - labelWidth);
+	const minimizeWidth = Math.min(labelWidth, visibleWidth(MINIMIZE_BUTTON));
+	const button: MinimizeButtonRegion = {
 		y: lines.length,
-		start: buttonX,
-		end: buttonX + visibleWidth(label),
+		start: buttonX + labelWidth - minimizeWidth,
+		end: buttonX + labelWidth,
+		...(labelWidth > visibleWidth(MINIMIZE_BUTTON)
+			? {
+					maximize: {
+						start: buttonX,
+						end: buttonX + visibleWidth(MAXIMIZE_BUTTON),
+					},
+				}
+			: {}),
 	};
 	const pinned = [...lines];
 	const movable: string[] = [];
@@ -90,7 +119,7 @@ export function renderPinnedHeader(args: {
 		lines.push(row);
 		pinned.push(row);
 	}
-	const title = renderHeaderTitle(state.title, theme, width, ownRow, buttonX);
+	const title = renderHeaderTitle(state.title, theme, width, ownRow, label);
 	lines.push(...title.pinned, ...title.movable);
 	pinned.push(...title.pinned);
 	movable.push(...title.movable);
@@ -104,7 +133,7 @@ export function renderPinnedHeader(args: {
 		state,
 		theme,
 		width,
-		!(state.title || ownRow)
+		state.title || ownRow ? undefined : label
 	);
 	lines.push(firstTab, ...restTabs);
 	pinned.push(firstTab);
@@ -116,20 +145,15 @@ export function renderPinnedHeader(args: {
 }
 
 /** Under this width a titled form gives the title its whole row (the title would get under half beside the button). */
-const NARROW_TITLE_WIDTH = 14;
+const NARROW_TITLE_WIDTH = 18;
 /** Under this width the minimize button leaves an untitled form's tab row. */
-const NARROW_TAB_ROW_WIDTH = 20;
+const NARROW_TAB_ROW_WIDTH = 22;
 
 /** A narrow form gives the button a row of its own, so the title and tabs keep the width. */
 function hasOwnButtonRow(state: AskState, width: number): boolean {
 	return (
 		width < NARROW_TITLE_WIDTH || (!state.title && width < NARROW_TAB_ROW_WIDTH)
 	);
-}
-
-/** The minimize button on a row of its own: a bare dash where the brackets do not fit. */
-function getNarrowButtonLabel(width: number): string {
-	return width >= visibleWidth(MINIMIZE_BUTTON) ? MINIMIZE_BUTTON : "-";
 }
 
 /** Text wrapped with the form's 1-space left margin, dropped on a 1-column row. */
@@ -150,7 +174,7 @@ function renderHeaderTitle(
 	theme: Theme,
 	width: number,
 	ownRow: boolean,
-	buttonX: number
+	label: string
 ): { movable: string[]; pinned: string[] } {
 	if (!title) {
 		return { movable: [], pinned: [] };
@@ -161,7 +185,7 @@ function renderHeaderTitle(
 			pinned: [],
 		};
 	}
-	const [first = "", ...rest] = renderTitleRows(title, theme, width, buttonX);
+	const [first = "", ...rest] = renderTitleRows(title, theme, width, label);
 	return { movable: rest, pinned: [first] };
 }
 
@@ -176,35 +200,33 @@ function renderScrollingTitleRows(
 	);
 }
 
-/** Wrapped title; the minimize button sits at the right end of its first row. */
+/** Wrapped title; the header buttons sit at the right end of its first row. */
 function renderTitleRows(
 	title: string,
 	theme: Theme,
 	width: number,
-	buttonX: number
+	label: string
 ): string[] {
+	const buttonX = Math.max(0, width - visibleWidth(label));
 	const titleWidth = Math.max(1, buttonX - 2);
 	return wrapText(title, titleWidth).map((line, index) => {
 		const text = ` ${theme.fg("accent", theme.bold(line))}`;
 		return index === 0
-			? fitLine(
-					`${padTo(text, buttonX)}${theme.fg("dim", MINIMIZE_BUTTON)}`,
-					width
-				)
+			? fitLine(`${padTo(text, buttonX)}${theme.fg("dim", label)}`, width)
 			: fitLine(text, width);
 	});
 }
 
-/** Tabs, then `n/N` when not every tab fits, then the button when there is no title. */
+/** Tabs, then `n/N` when not every tab fits, then the header buttons when there is no title. */
 function renderTabRow(
 	state: AskState,
 	theme: Theme,
 	width: number,
-	withButton: boolean
+	buttonLabel: string | undefined
 ): string[] {
 	const trailing: string[] = [];
-	if (withButton) {
-		trailing.push(theme.fg("dim", MINIMIZE_BUTTON));
+	if (buttonLabel) {
+		trailing.push(theme.fg("dim", buttonLabel));
 	}
 	const trailingWidth = () =>
 		trailing.reduce((sum, part) => sum + visibleWidth(part) + 1, 0);

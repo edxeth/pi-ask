@@ -333,10 +333,14 @@ test("tiny forms lay moved header rows out to the region width and keep the butt
 				if (y >= 0) {
 					buttonShown = true;
 					const start = (frame[y] ?? "").indexOf("[-]");
+					const toggle = (frame[y] ?? "").indexOf("[^]");
 					assert.deepEqual(viewport.minimizeButton, {
 						y,
 						start,
 						end: start + 3,
+						...(toggle >= 0
+							? { maximize: { start: toggle, end: toggle + 3 } }
+							: {}),
 					});
 				} else {
 					assert.equal(viewport.minimizeButton, undefined);

@@ -65,6 +65,7 @@ const AskConfigKeymapsV4Schema = Type.Object({
 const AskConfigKeymapsSchema = Type.Object({
 	global: Type.Object({
 		dismiss: Type.Optional(AskKeyBindingSchema),
+		maximize: Type.Optional(AskKeyBindingSchema),
 		minimize: Type.Optional(AskKeyBindingSchema),
 		settings: Type.Optional(AskKeyBindingSchema),
 	}),
@@ -247,6 +248,7 @@ export interface AskConfigKeymaps {
 	};
 	global: {
 		dismiss: string[];
+		maximize: string[];
 		minimize: string[];
 		settings: string[];
 	};

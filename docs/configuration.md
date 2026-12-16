@@ -51,7 +51,7 @@ Unsupported future versions or invalid files are left unchanged and defaults are
     "showFooterHints": true
   },
   "keymaps": {
-    "global": { "dismiss": ["ctrl+c"], "settings": ["?"], "minimize": ["alt+?", "alt+/"] },
+    "global": { "dismiss": ["ctrl+c"], "settings": ["?"], "minimize": ["alt+?", "alt+/"], "maximize": ["alt+m"] },
     "main": {
       "confirm": ["enter"],
       "cancel": ["esc"],
@@ -230,7 +230,8 @@ Arrays are aliases: any listed key triggers the same action.
   "global": {
     "dismiss": ["ctrl+c"],
     "settings": ["?"],
-    "minimize": ["alt+?", "alt+/"]
+    "minimize": ["alt+?", "alt+/"],
+    "maximize": ["alt+m"]
   },
   "main": {
     "confirm": ["enter"],
@@ -276,6 +277,8 @@ Arrays are aliases: any listed key triggers the same action.
 ```
 
 `global.minimize` (default `alt+?` and `alt+/`) minimizes the open ask form to a one-row reminder bar and restores it; it works from every view of the form, including the editors, the review tab and the settings overlay. A binding of a shifted symbol with a modifier also matches the form some terminals send for it, so `alt+?` matches `Alt+Shift+/` under legacy and kitty keyboard encoding. `alt+/` is a default too because the herdr app drops the Shift and sends Alt+? as Alt+/. Like the other global keys, it must not repeat a key of another pi-ask keymap that is active at the same time, including the settings overlay's keys (the shifted form counts as the same key; see Conflicts); the default is bound by none of pi's default keybindings, including the fullscreen transcript keys. A config file without `global.minimize` gets the default when no binding of yours uses it, without a schema version change (see Upgrading older keymaps).
+
+`global.maximize` (default `alt+m`) toggles the open form between half height and every available row but one, from the main flow and the editors (not from the settings overlay). Like `global.minimize`, a config file without it gets the default when no binding of yours uses it.
 
 While the form is minimized, Enter always restores it and Esc always does nothing. Both come before any keymap: a `global.dismiss`, `global.minimize` or other binding on Enter or Esc does not act on the minimized bar. Every other configured key works as usual there: the minimize key restores, and the dismiss key dismisses, with its dirty-ask confirmation.
 

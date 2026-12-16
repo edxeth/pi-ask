@@ -35,6 +35,14 @@ import { renderSubmitScreen } from "./render-submit.ts";
 import type { QuestionRenderContext, Theme } from "./render-types.ts";
 
 export interface AskViewport {
+	/**
+	 * Set by a height toggle: the body line the view keeps at its top while
+	 * the reader does not move. A clamp at full height does not change it, so
+	 * toggling back returns to it; the next key, scroll or tab change drops it.
+	 */
+	anchorBodyTop?: number;
+	/** Body line at the top of the scroll region in the last scrolling render. */
+	bodyTop?: number;
 	/** Content row of an open editor's cursor in the last render, or -1. */
 	cursorRow?: number;
 	/** Focused block in scroll-region content rows. */
@@ -42,6 +50,8 @@ export interface AskViewport {
 	followFocus?: boolean;
 	/** Rows of the rendered form. */
 	formRows: number;
+	/** The form may use every available row instead of half of them. */
+	maximized?: boolean;
 	/** Largest scroll offset of the scroll region; 0 when everything fits. */
 	maxTop: number;
 	minimizeButton?: MinimizeButtonRegion;
@@ -127,7 +137,7 @@ function renderInteractiveScreen(
 	args: RenderArgs,
 	viewport: AskViewport
 ): string[] {
-	const budget = getFormRowBudget(viewport.rows);
+	const budget = getFormRowBudget(viewport.rows, viewport.maximized);
 	const rules = hasFrameRules(budget);
 	// A review shortcut prompt answers a key press, so it stays pinned in view.
 	const notice =
@@ -158,7 +168,12 @@ function renderWholeForm(
 	budget: number,
 	rules: boolean
 ): string[] | undefined {
-	const header = renderPinnedHeader({ ...args, rules, spacers: true });
+	const header = renderPinnedHeader({
+		...args,
+		maximized: viewport.maximized,
+		rules,
+		spacers: true,
+	});
 	const footer = renderPinnedFooter({
 		...args,
 		preview: { pan: !!body.pan, scroll: false },
@@ -170,6 +185,7 @@ function renderWholeForm(
 		return;
 	}
 	const lines = [...header.lines, ...body.lines, ...footer];
+	// `bodyTop` and a held anchor stay, so a height toggle back to a scrolling form returns to them.
 	Object.assign(viewport, {
 		cursorRow: findCursorRow(body.lines),
 		focus: body.focus,
@@ -214,7 +230,12 @@ function renderScrollingForm(
 	revealNotice: boolean
 ): string[] {
 	const { width } = args;
-	const header = renderPinnedHeader({ ...args, rules, spacers: false });
+	const header = renderPinnedHeader({
+		...args,
+		maximized: viewport.maximized,
+		rules,
+		spacers: false,
+	});
 	const contentWidth = Math.max(1, width - 1);
 	const layout = (scroll: boolean) =>
 		layoutScrollingForm(args, {
@@ -265,7 +286,7 @@ function layoutScrollingForm(
 		regionWidth,
 	});
 	const split = splitPinnedPrompt(body, plan.prompt);
-	const lead = plan.lead;
+	const offset = split.contentOffset - plan.lead.length;
 	const content = assembleRegion(args, plan, split.content, hintRows(reserve));
 	const footerFor = (scrollCount: string) =>
 		renderPinnedFooter({
@@ -279,9 +300,9 @@ function layoutScrollingForm(
 		1,
 		budget - plan.headerRows.length - split.pinned.length - footerRows
 	);
-	const focus = shiftRange(split.focus, lead.length);
+	const focus = shiftRange(split.focus, plan.lead.length);
 	const notice = parts.revealNotice
-		? getMovedNoticeRange(args, plan, lead.length + split.content.length)
+		? getMovedNoticeRange(args, plan, plan.lead.length + split.content.length)
 		: undefined;
 	const view = windowContent(args.state, viewport, {
 		...split,
@@ -289,6 +310,7 @@ function layoutScrollingForm(
 		focus,
 		notice,
 		regionRows,
+		top: getRegionTop(viewport, offset),
 	});
 	const scrollCount = getScrollCount(view.above, view.below);
 	if (!plan.hints) {
@@ -307,10 +329,10 @@ function layoutScrollingForm(
 	});
 	const footer = footerFor(scrollCount);
 	const lines = [...plan.headerRows, ...split.pinned, ...region, ...footer];
-	const offset = split.contentOffset - lead.length;
 	return {
 		lines,
 		patch: {
+			bodyTop: view.top + offset,
 			cursorRow: findCursorRow(content),
 			focus,
 			formRows: lines.length,
@@ -328,6 +350,17 @@ function layoutScrollingForm(
 			...(notice ? { followFocus: false } : {}),
 		},
 	};
+}
+
+/**
+ * Scroll offset to lay the region out from. Body line = region content row +
+ * `offset`; after a height toggle the pinned rows differ, so the anchored body
+ * line, not the old offset, decides the top.
+ */
+function getRegionTop(viewport: AskViewport, offset: number): number {
+	return viewport.anchorBodyTop === undefined
+		? viewport.scrollTop
+		: Math.max(0, viewport.anchorBodyTop - offset);
 }
 
 /** Pinned rows and the header they come from. */
@@ -366,6 +399,7 @@ function planHeader(
 	// to pin them lays its header out to the region width.
 	const header = renderPinnedHeader({
 		...args,
+		maximized: args.viewport?.maximized,
 		rules,
 		spacers: false,
 		width: parts.regionWidth,
@@ -564,15 +598,16 @@ function getMovedNoticeRange(
 function windowContent(
 	state: AskState,
 	viewport: AskViewport,
-	split: SplitBody & { notice?: RowRange }
+	split: SplitBody & { notice?: RowRange; top: number }
 ): ScrollWindow {
+	const { top } = split;
 	if (split.notice) {
 		return windowScrollRegion({
 			contentRows: split.content.length,
 			focus: split.notice,
 			followFocus: true,
 			regionRows: split.regionRows,
-			top: viewport.scrollTop,
+			top,
 		});
 	}
 	const editing = getEditingFocus(state, split.content, split.focus);
@@ -582,7 +617,7 @@ function windowContent(
 		followFocus: viewport.followFocus !== false,
 		regionRows: split.regionRows,
 		sticky: editing?.sticky,
-		top: viewport.scrollTop,
+		top,
 	});
 }
 

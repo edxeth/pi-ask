@@ -24,6 +24,7 @@ export type AskInputCommand =
 	| { kind: "dismiss" }
 	| { kind: "showSettings" }
 	| { kind: "minimize" }
+	| { kind: "maximize" }
 	| { kind: "numberShortcut"; digit: number }
 	| { kind: "editMoveTab"; delta: 1 | -1 }
 	| { kind: "editMoveOption"; delta: 1 | -1 }
@@ -44,6 +45,9 @@ export function getInputCommand(
 	}
 	if (matchesBinding(data, global.minimize)) {
 		return { kind: "minimize" };
+	}
+	if (matchesBinding(data, global.maximize)) {
+		return { kind: "maximize" };
 	}
 	if (matchesBinding(data, global.settings) && editingText.length === 0) {
 		return { kind: "showSettings" };

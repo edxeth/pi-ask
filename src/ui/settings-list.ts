@@ -377,7 +377,7 @@ export class AskSettingsList {
 		);
 	}
 
-	/** Scroll-region content: config notice, every setting with its description, the minimize row. */
+	/** Scroll-region content: config notice, every setting with its description, the minimize and full-height rows. */
 	private renderContent(width: number): SettingsContent {
 		const lines: string[] = [];
 		this.appendWrapped(
@@ -393,7 +393,9 @@ export class AskSettingsList {
 		});
 		lines.push("");
 		const blocks = this.appendSettings(lines, width);
-		this.appendMinimizeKey(lines, width);
+		lines.push("");
+		this.appendFormKey(lines, width, "Minimize / restore", "minimize");
+		this.appendFormKey(lines, width, "Full height / half height", "maximize");
 		return { blocks, lines };
 	}
 
@@ -473,16 +475,20 @@ export class AskSettingsList {
 		this.close();
 	}
 
-	/** Read-only row: the minimize key is not a setting, but it is listed here. */
-	private appendMinimizeKey(lines: string[], width: number): void {
+	/** Read-only row: the form's minimize and full-height keys are not settings, but they are listed here. */
+	private appendFormKey(
+		lines: string[],
+		width: number,
+		label: string,
+		action: "maximize" | "minimize"
+	): void {
 		const keys =
-			this.config.keymaps.global.minimize
+			this.config.keymaps.global[action]
 				.map(formatKeybindingLabel)
 				.join(" / ") || "unbound";
-		lines.push("");
 		this.appendWrapped(
 			lines,
-			this.theme.fg("muted", `Minimize / restore: ${keys}`),
+			this.theme.fg("muted", `${label}: ${keys}`),
 			width
 		);
 	}

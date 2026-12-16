@@ -126,7 +126,7 @@ interface AskFlowController {
 	keybindings: Keybindings;
 	minimized: boolean;
 	/** Left press seen on a click target; a press/release pair acts like a click. */
-	mousePress?: "minimize" | "restore";
+	mousePress?: ClickTarget;
 	mouseReleaseActed?: boolean;
 	pendingQuestionTypeChangeQuestionId?: string;
 	pendingReviewShortcutActionIndex?: number;
@@ -435,7 +435,7 @@ function handleRelease(
 		return;
 	}
 	controller.mouseReleaseActed = true;
-	toggleMinimized(controller);
+	actOnClick(controller, target);
 	return { handled: true };
 }
 
@@ -451,11 +451,19 @@ function handleClick(
 	if (!target) {
 		return;
 	}
-	toggleMinimized(controller);
+	actOnClick(controller, target);
 	return { handled: true };
 }
 
-type ClickTarget = "minimize" | "restore";
+type ClickTarget = "maximize" | "minimize" | "restore";
+
+function actOnClick(controller: AskFlowController, target: ClickTarget) {
+	if (target === "maximize") {
+		toggleMaximized(controller);
+		return;
+	}
+	toggleMinimized(controller);
+}
 
 function getClickTarget(
 	controller: AskFlowController,
@@ -465,15 +473,28 @@ function getClickTarget(
 		return "restore";
 	}
 	const button = controller.viewport.minimizeButton;
-	if (
-		button &&
-		event.y === button.y &&
-		event.x >= button.start &&
-		event.x < button.end
-	) {
+	if (!button || event.y !== button.y) {
+		return;
+	}
+	if (isWithin(event.x, button)) {
 		return "minimize";
 	}
+	if (button.maximize && isWithin(event.x, button.maximize)) {
+		return "maximize";
+	}
 	return;
+}
+
+function isWithin(x: number, range: { end: number; start: number }): boolean {
+	return x >= range.start && x < range.end;
+}
+
+/** Full height keeps the same body line at the top of the view, although the pinned rows change. */
+function toggleMaximized(controller: AskFlowController) {
+	const { viewport } = controller;
+	viewport.maximized = !viewport.maximized;
+	viewport.anchorBodyTop = viewport.anchorBodyTop ?? viewport.bodyTop;
+	refresh(controller);
 }
 
 function toggleMinimized(controller: AskFlowController) {
@@ -519,6 +540,7 @@ function handleWheel(
 		return;
 	}
 	target.set(next);
+	controller.viewport.anchorBodyTop = undefined;
 	controller.viewport.followFocus = false;
 	refresh(controller);
 	return { handled: true };
@@ -598,6 +620,10 @@ function handleControllerInput(controller: AskFlowController, data: string) {
 	}
 	controller.editor.disableSubmit = !isNativeEditorSubmitEnabled(controller);
 	const command = resolveInputCommand(controller, data);
+	if (command.kind !== "maximize" && command.kind !== "minimize") {
+		// Any other key may move the view: the next height toggle anchors on the new view.
+		controller.viewport.anchorBodyTop = undefined;
+	}
 	// Arrows at the edges of the view scroll instead of moving focus.
 	if (
 		command.kind === "moveOption" &&
@@ -615,12 +641,17 @@ function handleControllerInput(controller: AskFlowController, data: string) {
 		command.kind !== "page" &&
 		command.kind !== "previewScroll" &&
 		command.kind !== "previewPan" &&
-		command.kind !== "minimize"
+		command.kind !== "minimize" &&
+		command.kind !== "maximize"
 	) {
 		controller.viewport.followFocus = true;
 	}
 	if (command.kind === "minimize") {
 		toggleMinimized(controller);
+		return;
+	}
+	if (command.kind === "maximize") {
+		toggleMaximized(controller);
 		return;
 	}
 	if (isEditingView(controller.state)) {
@@ -1048,8 +1079,12 @@ function reportTabChange(controller: AskFlowController, previousTab: number) {
 	if (controller.state.activeTabIndex === previousTab) {
 		return;
 	}
-	controller.viewport.scrollTop = 0;
-	controller.viewport.followFocus = false;
+	Object.assign(controller.viewport, {
+		anchorBodyTop: undefined,
+		bodyTop: undefined,
+		followFocus: false,
+		scrollTop: 0,
+	});
 	controller.flowOptions.onTabChange?.(controller.state.activeTabIndex);
 }
 

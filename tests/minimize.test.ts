@@ -245,3 +245,37 @@ test("the minimized bar leaves no blank editor-slot rows in pi's fullscreen dock
 	editorSlot.clear();
 	assert.equal(dock.render(80).length, 3);
 });
+
+const ALT_M = "\x1bm";
+
+// Requirement: Alt+M and a click on [^] give the form every available row and
+// show [v]; again returns it to half height; minimize and restore keep full height.
+test("full height: key and [^] toggle every available row, and restore keeps it", async () => {
+	const { component, flow } = await openFlow();
+	component.handleInput("\t");
+	const half = component.render(80);
+	assert.equal(half.length, 10);
+	assert.ok(half.some((line) => line.includes("[^] [-]")));
+	component.handleInput(ALT_M);
+	const full = component.render(80);
+	assert.equal(full.length, 17);
+	assert.ok(full.some((line) => line.includes("[v] [-]")));
+	component.handleInput(ALT_QUESTION);
+	assert.equal(component.render(80).length, 1);
+	component.handleInput("\r");
+	assert.equal(component.render(80).length, 17);
+	component.handleInput(ALT_M);
+	assert.equal(component.render(80).length, 10);
+	const y = half.findIndex((line) => line.includes("[^]"));
+	const x = (half[y] ?? "").indexOf("[^]") + 1;
+	assert.deepEqual(click(component, x, y), { handled: true });
+	assert.equal(component.render(80).length, 17);
+	component.handleInput("\u0003");
+	await flow;
+	// Every new ask opens at half height.
+	const next = await openFlow();
+	next.component.handleInput("\t");
+	assert.equal(next.component.render(80).length, 10);
+	next.component.handleInput("\u0003");
+	await next.flow;
+});
