@@ -18,11 +18,17 @@ export function getFormRowBudget(availableRows: number): number {
 /**
  * Width that scroll-region content is laid out to: the form's 1-space left
  * margin and its text, then one blank column before the scrollbar column.
- * Under 4 columns the blank column goes, so text keeps a column.
+ * Under 4 columns the blank column goes, and the body keeps at least two
+ * cells, so a two-cell grapheme fits; a row that needs the scrollbar's column
+ * takes it.
  */
 export function getScrollBodyWidth(width: number): number {
-	return Math.max(1, width - (width >= 4 ? 2 : 1));
+	const floor = Math.min(Math.max(1, width), WIDE_GRAPHEME_CELLS);
+	return Math.max(floor, width - (width >= 4 ? 2 : 1));
 }
+
+/** Cells of the widest grapheme a terminal draws: text areas keep at least this many when the row has them. */
+export const WIDE_GRAPHEME_CELLS = 2;
 
 /** A form with fewer than {@link MIN_FORM_ROWS} rows drops its top and bottom rules. */
 export function hasFrameRules(formRows: number): boolean {
@@ -129,7 +135,11 @@ export function windowScrollRegion(input: ScrollWindowInput): ScrollWindow {
 		return windowStickyBlock(total, regionRows, input.top, sticky);
 	}
 	let top = clamp(input.top, 0, maxTop);
-	const { focus } = input;
+	// One region row cannot hold a sticky label beside the cursor: the cursor wins.
+	const focus =
+		sticky && sticky.end - sticky.start > regionRows
+			? { start: sticky.cursorRow, end: sticky.cursorRow + 1 }
+			: input.focus;
 	if (input.followFocus && focus) {
 		if (focus.end - focus.start > regionRows || focus.start < top) {
 			top = focus.start;

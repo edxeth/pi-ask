@@ -1,5 +1,6 @@
 import { Editor, matchesKey } from "@earendil-works/pi-tui";
 import { SKILL_COMPLETION_PREFIX } from "./autocomplete.ts";
+import { EDITOR_BOTTOM_BORDER_MARKER } from "./render-helpers.ts";
 
 const AT_FILE_TOKEN = /@(?:"[^"]*|[^\s"']*)$/u;
 
@@ -7,6 +8,17 @@ const AT_FILE_TOKEN = /@(?:"[^"]*|[^\s"']*)$/u;
 // and custom answers need the same menu after prose and on later lines.
 export class SkillReferenceEditor extends Editor {
 	private tabRequestedCompletion = false;
+
+	/**
+	 * Tags the bottom border with a zero-width marker, so the form tells it
+	 * apart from typed rows and autocomplete rows by structure, not by text.
+	 */
+	protected override renderBottomBorder(
+		width: number,
+		hiddenLineCount: number
+	): string {
+		return `${super.renderBottomBorder(width, hiddenLineCount)}${EDITOR_BOTTOM_BORDER_MARKER}`;
+	}
 
 	override handleInput(data: string): void {
 		const menuOpen = this.isShowingAutocomplete();

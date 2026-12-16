@@ -5,7 +5,10 @@ import {
 	getFooterHints,
 	type PreviewHintFlags,
 } from "../constants/keymaps.ts";
-import { getScrollBodyWidth } from "../state/form-layout.ts";
+import {
+	getScrollBodyWidth,
+	WIDE_GRAPHEME_CELLS,
+} from "../state/form-layout.ts";
 import {
 	getCurrentQuestion,
 	isQuestionAnswered,
@@ -134,7 +137,8 @@ function getNarrowButtonLabel(width: number): string {
 
 /** Text wrapped with the form's 1-space left margin, dropped on a 1-column row. */
 function wrapMargined(text: string, width: number): string[] {
-	const margin = width >= 2 ? " " : "";
+	// The margin goes when it would leave less than a two-cell grapheme.
+	const margin = width - 1 >= WIDE_GRAPHEME_CELLS ? " " : "";
 	return wrapText(text, Math.max(1, width - margin.length)).map(
 		(line) => `${margin}${line}`
 	);
