@@ -250,7 +250,7 @@ function layoutScrollingForm(
 		rules: boolean;
 	}
 ): { lines: string[]; patch: Partial<AskViewport> & { maxTop: number } } {
-	const { body, budget, contentWidth, header, preview, rules } = parts;
+	const { body, budget, contentWidth, preview, rules } = parts;
 	const { theme } = args;
 	const viewport = args.viewport as AskViewport;
 	const regionWidth = getScrollBodyWidth(args.width);
@@ -259,13 +259,10 @@ function layoutScrollingForm(
 	const footerArgs = { ...args, preview, reserve, rules, spacers: false };
 	const hintRows = (scrollCount: string) =>
 		renderHintRows({ ...footerArgs, scrollCount, width: regionWidth });
-	const plan = planPinnedRows({
-		budget,
-		header,
+	const { header, plan } = planHeader(args, {
+		...parts,
 		hintRows: renderHintRows({ ...footerArgs, scrollCount: reserve }).length,
-		noticeRows: wrapNotice(args.footerNotice, args.width).length,
-		...getPromptPinning(body, budget),
-		rules,
+		regionWidth,
 	});
 	const split = splitPinnedPrompt(body, plan.prompt);
 	const lead = plan.lead;
@@ -282,10 +279,7 @@ function layoutScrollingForm(
 		1,
 		budget - plan.headerRows.length - split.pinned.length - footerRows
 	);
-	const focus = {
-		start: split.focus.start + lead.length,
-		end: split.focus.end + lead.length,
-	};
+	const focus = shiftRange(split.focus, lead.length);
 	const notice = parts.revealNotice
 		? getMovedNoticeRange(args, plan, lead.length + split.content.length)
 		: undefined;
@@ -321,7 +315,12 @@ function layoutScrollingForm(
 			focus,
 			formRows: lines.length,
 			maxTop: view.maxTop,
-			minimizeButton: plan.button ? header.button : undefined,
+			minimizeButton: getMinimizeButton(
+				header,
+				plan,
+				view,
+				plan.headerRows.length + split.pinned.length
+			),
 			mouseForm: { end: lines.length },
 			optionStarts: body.starts.map((start) => start - offset),
 			regionRows: shownRows,
@@ -331,17 +330,76 @@ function layoutScrollingForm(
 	};
 }
 
-function getPromptPinning(
-	body: RenderedBody,
-	budget: number
-): { promptPinnable: boolean; promptRows: number } {
-	if (body.introRows === 0) {
-		return { promptPinnable: false, promptRows: 0 };
+/** Pinned rows and the header they come from. */
+function planHeader(
+	args: RenderArgs,
+	parts: {
+		body: RenderedBody;
+		budget: number;
+		header: ReturnType<typeof renderPinnedHeader>;
+		hintRows: number;
+		regionWidth: number;
+		rules: boolean;
 	}
-	return {
-		promptPinnable: isPromptPinned(body.introRows, budget),
-		promptRows: splitPinnedPrompt(body, true).pinned.length,
-	};
+): {
+	header: ReturnType<typeof renderPinnedHeader>;
+	plan: ReturnType<typeof planPinnedRows>;
+} {
+	const { body, budget, rules } = parts;
+	const planFor = (header: ReturnType<typeof renderPinnedHeader>) =>
+		planPinnedRows({
+			budget,
+			header,
+			hintRows: parts.hintRows,
+			noticeRows: wrapNotice(args.footerNotice, args.width).length,
+			promptRows:
+				body.introRows > 0 ? splitPinnedPrompt(body, true).pinned.length : 0,
+			promptPinnable:
+				body.introRows > 0 && isPromptPinned(body.introRows, budget),
+			rules,
+		});
+	const plan = planFor(parts.header);
+	if (!plan.movedPinned) {
+		return { header: parts.header, plan };
+	}
+	// Pinned rows that scroll sit beside the scrollbar, so a form too short
+	// to pin them lays its header out to the region width.
+	const header = renderPinnedHeader({
+		...args,
+		rules,
+		spacers: false,
+		width: parts.regionWidth,
+	});
+	return { header, plan: planFor(header) };
+}
+
+function shiftRange(
+	range: { end: number; start: number },
+	by: number
+): { end: number; start: number } {
+	return { start: range.start + by, end: range.end + by };
+}
+
+/** The minimize button's click target: pinned, or in a scrolling header row while that row shows. */
+function getMinimizeButton(
+	header: ReturnType<typeof renderPinnedHeader>,
+	plan: ReturnType<typeof planPinnedRows>,
+	view: ScrollWindow,
+	rowsAbove: number
+): MinimizeButtonRegion | undefined {
+	return plan.button
+		? header.button
+		: getScrolledButton(header.button, view, rowsAbove);
+}
+
+/** A button row that scrolls (the region's first row) keeps its click target while it shows. */
+function getScrolledButton(
+	button: MinimizeButtonRegion,
+	view: ScrollWindow,
+	rowsAbove: number
+): MinimizeButtonRegion | undefined {
+	const index = view.rows.indexOf(0);
+	return index < 0 ? undefined : { ...button, y: rowsAbove + index };
 }
 
 /** Region content: moved header rows, the body, moved notices, moved hints. */
@@ -375,9 +433,11 @@ function keepOneRegionRow(
 	otherRows: number,
 	budget: number,
 	buttonIndex: number
-): boolean {
+): { button: boolean; moved: number } {
 	let button = true;
+	let moved = 0;
 	while (headerRows.length > 0 && headerRows.length + otherRows >= budget) {
+		moved++;
 		const movableIndex = headerRows.findIndex(
 			(_, index) => index !== buttonIndex
 		);
@@ -386,9 +446,10 @@ function keepOneRegionRow(
 			button = false;
 		}
 		const [row] = headerRows.splice(index, 1);
+		// The button row moves last, so it is the region's first row.
 		lead.unshift(row ?? "");
 	}
-	return button;
+	return { button, moved };
 }
 
 function planPinnedRows(input: {
@@ -404,6 +465,8 @@ function planPinnedRows(input: {
 	headerRows: string[];
 	hints: boolean;
 	lead: string[];
+	/** Pinned header rows moved into the region of a form too short to keep them. */
+	movedPinned: boolean;
 	notices: boolean;
 	prompt: boolean;
 } {
@@ -435,7 +498,7 @@ function planPinnedRows(input: {
 		pinnedCount() -
 		header.pinned.length -
 		(plan.headerRest ? header.movable.length : 0);
-	const button = keepOneRegionRow(
+	const { button, moved } = keepOneRegionRow(
 		headerRows,
 		lead,
 		otherRows,
@@ -447,6 +510,7 @@ function planPinnedRows(input: {
 		headerRows,
 		hints: plan.hints,
 		lead,
+		movedPinned: moved > 0,
 		notices: plan.notices,
 		prompt: plan.prompt,
 	};
@@ -536,6 +600,10 @@ export function renderRegion(args: {
 		const row = rows[index];
 		const line = row === undefined ? "" : (content[row] ?? "");
 		if (!thumb) {
+			return line;
+		}
+		if (visibleWidth(line) > contentWidth) {
+			// A row that needs the scrollbar's column for a wide grapheme takes it.
 			return line;
 		}
 		const inThumb = index >= thumb.start && index < thumb.end;

@@ -4,10 +4,11 @@ import {
 	wrapTextWithAnsi,
 } from "@earendil-works/pi-tui";
 import { UI_DIMENSIONS, UI_TEXT } from "../constants/ui.ts";
+import { WIDE_GRAPHEME_CELLS } from "../state/form-layout.ts";
 import { getAnswer } from "../state/selectors.ts";
 import {
 	fitIndent,
-	getEditorTextWidth,
+	getEditorRenderWidth,
 	getPreviewRightWidth,
 	measurePreviewLeftWidth,
 	mergeColumns,
@@ -210,7 +211,7 @@ function renderStackedPreviewLayout(
 	add("");
 	// No border when stacked: the content starts at column 1, like the option rows.
 	// Narrow rows give the margins back to the preview text.
-	const margin = width >= 2 ? " " : "";
+	const margin = width - 1 >= WIDE_GRAPHEME_CELLS ? " " : "";
 	const rightMargin = width > 8 ? UI_DIMENSIONS.contentRightMargin : 0;
 	const preview = renderStackedPreviewContent(
 		selectedOption,
@@ -324,7 +325,7 @@ function renderEditorWithIndent(args: {
 	renderEditorBlock({
 		lines,
 		// Wrap at the text width inside the background bar, or lines get "...".
-		editorLines: editor.render(getEditorTextWidth(availableWidth)),
+		editorLines: editor.render(getEditorRenderWidth(availableWidth)),
 		width,
 		theme,
 		indent: fitted,

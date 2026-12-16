@@ -12,6 +12,7 @@ import {
 import { NO_PREVIEW_TEXT } from "../constants/text.ts";
 import { UI_DIMENSIONS, UI_TEXT } from "../constants/ui.ts";
 import { clamp } from "../math.ts";
+import { WIDE_GRAPHEME_CELLS } from "../state/form-layout.ts";
 import { wrapText } from "../text.ts";
 
 type Theme = ExtensionContext["ui"]["theme"];
@@ -24,17 +25,23 @@ type ThemeColor =
 	| "warning"
 	| "syntaxString";
 
-const EDITOR_BORDER_PATTERN = /^[┌┐└┘─]+$/;
-const EDITOR_SCROLL_BORDER_PATTERN = /^─── [↑↓] \d+ more ─*$/;
-const ANSI_CONTROL_SEQUENCE = "\u001b[";
-const ANSI_TERMINATOR = "m";
+/** Zero-width APC string that the ask editor appends to its bottom border. */
+export const EDITOR_BOTTOM_BORDER_MARKER = "\u001b_pi-ask:editor-bottom\u0007";
 
 /**
  * An indent that leaves the text at least half the row; otherwise none, so
  * narrow rows keep their columns for text.
  */
 export function fitIndent(indent: string, width: number): string {
-	return width - visibleWidth(indent) >= Math.ceil(width / 2) ? indent : "";
+	return width - visibleWidth(indent) >= getMinTextRoom(width) ? indent : "";
+}
+
+/** Half the row, and never less than a two-cell grapheme where the row has two cells. */
+function getMinTextRoom(width: number): number {
+	return Math.max(
+		Math.ceil(width / 2),
+		Math.min(Math.max(1, width), WIDE_GRAPHEME_CELLS)
+	);
 }
 
 /**
@@ -49,13 +56,13 @@ function fitPrefixes(
 ): { continuationPrefix: string; prefix: string } {
 	const room = (first: string, rest: string) =>
 		width - Math.max(visibleWidth(first), visibleWidth(rest));
-	if (room(prefix, continuationPrefix) >= Math.ceil(width / 2)) {
+	if (room(prefix, continuationPrefix) >= getMinTextRoom(width)) {
 		return { continuationPrefix, prefix };
 	}
 	const first = prefix.replace(LEADING_SPACES, "").replace(TRAILING_SPACES, "");
 	const rest = continuationPrefix.trim() === "" ? "" : continuationPrefix;
 	const spaced = first ? `${first} ` : "";
-	if (room(spaced, rest) >= Math.ceil(width / 2)) {
+	if (room(spaced, rest) >= getMinTextRoom(width)) {
 		return { continuationPrefix: rest, prefix: spaced };
 	}
 	// A label wider than the row gets its own rows; the text follows unprefixed.
@@ -108,6 +115,16 @@ function getBarPadding(availableWidth: number): number {
 /** Text columns inside an editor or input bar of `availableWidth`. */
 export function getEditorTextWidth(availableWidth: number): number {
 	return Math.max(1, availableWidth - getBarPadding(availableWidth));
+}
+
+/**
+ * Width the editor renders its text at. pi's editor keeps one cell for its
+ * cursor, so it is never given fewer than a two-cell grapheme and that cell
+ * (narrower widths would make it loop on a wide grapheme); at such widths a
+ * row ending in the cursor cell loses that cell, never its text.
+ */
+export function getEditorRenderWidth(availableWidth: number): number {
+	return Math.max(getEditorTextWidth(availableWidth), WIDE_GRAPHEME_CELLS + 1);
 }
 
 export function renderInputLine(
@@ -229,54 +246,14 @@ function getEditorContentLines(editorLines: string[]): string[] {
 	}
 
 	// The editor renders its top border, every text line, its bottom border,
-	// then any autocomplete rows. The bottom border is found from the end, so a
-	// typed line of box-drawing characters is never taken for it.
+	// then any autocomplete rows. The ask editor marks its bottom border; an
+	// unmarked editor has no autocomplete rows, so its last row is the border.
 	const contentLines = editorLines.slice(1);
-	let trailingBorderIndex = contentLines.length - 1;
-	while (
-		trailingBorderIndex >= 0 &&
-		!isEditorBorderLine(contentLines[trailingBorderIndex] ?? "")
-	) {
-		trailingBorderIndex--;
-	}
-	if (trailingBorderIndex === -1) {
-		return contentLines;
-	}
-
-	return contentLines.filter((_, index) => index !== trailingBorderIndex);
-}
-
-function isEditorBorderLine(line: string): boolean {
-	const plainText = stripAnsiColorCodes(line).trim();
-	if (plainText.length === 0) {
-		return false;
-	}
-
-	return (
-		EDITOR_BORDER_PATTERN.test(plainText) ||
-		EDITOR_SCROLL_BORDER_PATTERN.test(plainText)
+	const marked = contentLines.findIndex((line) =>
+		line.includes(EDITOR_BOTTOM_BORDER_MARKER)
 	);
-}
-
-function stripAnsiColorCodes(text: string): string {
-	let result = text;
-	while (true) {
-		const start = result.indexOf(ANSI_CONTROL_SEQUENCE);
-		if (start === -1) {
-			return result;
-		}
-
-		const end = result.indexOf(
-			ANSI_TERMINATOR,
-			start + ANSI_CONTROL_SEQUENCE.length
-		);
-		if (end === -1) {
-			return result;
-		}
-
-		result =
-			result.slice(0, start) + result.slice(end + ANSI_TERMINATOR.length);
-	}
+	const borderIndex = marked >= 0 ? marked : contentLines.length - 1;
+	return contentLines.filter((_, index) => index !== borderIndex);
 }
 
 function renderEditorLine(
@@ -285,8 +262,9 @@ function renderEditorLine(
 	theme: Theme
 ): string {
 	const innerWidth = getEditorTextWidth(availableWidth);
-	// Safety guard only: the editor wraps its lines to this inner width.
-	const truncated = truncateToWidth(line, innerWidth);
+	// The editor wraps its text to this inner width; only its cursor cell can
+	// pass it (see getEditorRenderWidth), so the cut adds no ellipsis.
+	const truncated = truncateToWidth(line, innerWidth, "");
 	const padding = " ".repeat(Math.max(0, innerWidth - visibleWidth(truncated)));
 	return renderPersistentBackground(
 		`${truncated}${padding}`,
@@ -359,6 +337,8 @@ export const PREVIEW_CONTINUATION = "↪ ";
  * Wraps one preview line to the width, keeping its spaces so ASCII diagrams
  * stay intact. A break falls after the last space that fits, or inside a word
  * wider than the row; each continuation starts with `↪`. Nothing is cut.
+ * Escape sequences stay whole and take no cells; a style active at a break
+ * ends with a reset and starts again after the continuation mark.
  */
 export function wrapPreviewLine(line: string, width: number): string[] {
 	const rowWidth = Math.max(1, width);
@@ -368,29 +348,109 @@ export function wrapPreviewLine(line: string, width: number): string[] {
 	// Under 4 columns the continuation mark would leave too little text.
 	const mark = rowWidth >= 4 ? PREVIEW_CONTINUATION : "";
 	const continuationRoom = Math.max(1, rowWidth - visibleWidth(mark));
-	// One pass over the graphemes: each row scans only its own cells.
-	const segments = Array.from(GRAPHEMES.segment(line), (part) => part.segment);
-	const widths = segments.map((segment) => visibleWidth(segment));
+	// One pass over the tokens: each row scans only its own cells.
+	const tokens = tokenizePreviewLine(line);
+	const widths = tokens.map((token) =>
+		token.escape ? 0 : visibleWidth(token.text)
+	);
 	let remaining = widths.reduce((sum, cells) => sum + cells, 0);
-	const parts: string[] = [];
+	const rows: string[] = [];
+	let style: string[] = [];
 	let start = 0;
 	let room = rowWidth;
-	while (remaining > room) {
-		const cut = breakPreviewRow(segments, widths, start, room);
-		parts.push(segments.slice(start, cut).join(""));
+	const pushRow = (cut: number) => {
+		const lead = rows.length === 0 ? "" : `${mark}${style.join("")}`;
+		const part = tokens.slice(start, cut);
+		for (const token of part) {
+			style = applySgr(style, token);
+		}
 		for (let index = start; index < cut; index++) {
 			remaining -= widths[index] ?? 0;
 		}
+		const text = part.map((token) => token.text).join("");
+		rows.push(`${lead}${text}${style.length > 0 ? SGR_RESET : ""}`);
 		start = cut;
+	};
+	while (remaining > room) {
+		pushRow(breakPreviewRow(tokens, widths, start, room));
 		room = continuationRoom;
 	}
-	parts.push(segments.slice(start).join(""));
-	return parts.map((part, index) => (index === 0 ? part : `${mark}${part}`));
+	pushRow(tokens.length);
+	return rows;
+}
+
+const SGR_RESET = "\u001b[0m";
+interface PreviewToken {
+	escape: boolean;
+	text: string;
+}
+
+/** Graphemes and whole escape sequences, in order. */
+function tokenizePreviewLine(line: string): PreviewToken[] {
+	const tokens: PreviewToken[] = [];
+	let index = 0;
+	while (index < line.length) {
+		const escapeAt = line.indexOf("\u001b", index);
+		const textEnd = escapeAt === -1 ? line.length : escapeAt;
+		for (const { segment } of GRAPHEMES.segment(line.slice(index, textEnd))) {
+			tokens.push({ escape: false, text: segment });
+		}
+		if (escapeAt === -1) {
+			break;
+		}
+		index = escapeSequenceEnd(line, escapeAt);
+		tokens.push({ escape: true, text: line.slice(escapeAt, index) });
+	}
+	return tokens;
+}
+
+const STRING_ESCAPES = new Set(["]", "_", "P", "^", "X"]);
+
+/** End of the escape sequence at `start`: a CSI sequence, an OSC/APC/DCS string, or a two-byte escape. */
+function escapeSequenceEnd(line: string, start: number): number {
+	const kind = line[start + 1];
+	if (kind === undefined) {
+		return start + 1;
+	}
+	if (kind === "[") {
+		let index = start + 2;
+		// Parameter and intermediate bytes, then one final byte.
+		while (index < line.length && isCsiBody(line.charCodeAt(index))) {
+			index++;
+		}
+		return Math.min(line.length, index + 1);
+	}
+	if (!STRING_ESCAPES.has(kind)) {
+		return start + 2;
+	}
+	const bell = line.indexOf("\u0007", start + 2);
+	const terminator = line.indexOf("\u001b\\", start + 2);
+	const ends = [
+		bell === -1 ? line.length : bell + 1,
+		terminator === -1 ? line.length : terminator + 2,
+	];
+	return Math.min(...ends);
+}
+
+function isCsiBody(code: number): boolean {
+	return code >= 0x20 && code <= 0x3f;
+}
+
+/** The SGR sequences still in effect after `token`. */
+function applySgr(style: string[], token: PreviewToken): string[] {
+	const sequence = token.text;
+	if (
+		!(token.escape && sequence.startsWith("\u001b[") && sequence.endsWith("m"))
+	) {
+		return style;
+	}
+	const params = sequence.slice(2, -1);
+	return params === "" || params === "0" ? [] : [...style, sequence];
 }
 
 /** End of the row from `start`: after the last space that fits, else as many graphemes as fit (at least one). */
 function breakPreviewRow(
-	segments: string[],
+	tokens: PreviewToken[],
 	widths: number[],
 	start: number,
 	room: number
@@ -399,21 +459,20 @@ function breakPreviewRow(
 	let fit = start;
 	let afterSpace = 0;
 	let seenText = false;
-	for (let index = start; index < segments.length; index++) {
+	for (let index = start; index < tokens.length; index++) {
 		used += widths[index] ?? 0;
 		if (used > room) {
 			break;
 		}
 		fit = index + 1;
-		const segment = segments[index] ?? "";
-		if (segment === " " && seenText) {
+		const token = tokens[index];
+		const text = token?.escape ? "" : (token?.text ?? "");
+		if (text === " " && seenText) {
 			afterSpace = index + 1;
 		}
-		if (segment.trim()) {
-			seenText = true;
-		}
+		seenText ||= text.trim() !== "";
 	}
-	const cut = afterSpace > 0 && fit < segments.length ? afterSpace : fit;
+	const cut = afterSpace > 0 && fit < tokens.length ? afterSpace : fit;
 	return Math.max(start + 1, cut);
 }
 
