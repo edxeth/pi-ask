@@ -709,9 +709,7 @@ test("cancelled result hides unanswered questions", () => {
 	};
 
 	assert.equal(summarizeResult(result), "User cancelled the ask flow");
-	assert.deepEqual(renderedRows(result), [
-		"✗ Cancelled · /ask:replay reopens it",
-	]);
+	assert.deepEqual(renderedRows(result), ["✗ Cancelled"]);
 });
 
 /** A submitted result with one answered question per label, for the layout cases below. */
@@ -823,11 +821,9 @@ test("every ending without answers shows its own status row", () => {
 		cancelReason,
 	});
 
-	assert.deepEqual(renderedRows(ended("user")), [
-		"✗ Cancelled · /ask:replay reopens it",
-	]);
+	assert.deepEqual(renderedRows(ended("user")), ["✗ Cancelled"]);
 	assert.deepEqual(renderedRows(ended("aborted")), [
-		"✗ Stopped, the run was aborted · /ask:replay reopens it",
+		"✗ Stopped, the run was aborted",
 	]);
 	assert.deepEqual(renderedRows(ended("ui_unavailable")), [
 		"✗ Not asked, pi was not in interactive mode",
@@ -860,7 +856,7 @@ test("a wrapped status row keeps its later rows after the mark", () => {
 			cancelled: true,
 			cancelReason: "aborted",
 		},
-		44
+		20
 	);
 
 	assert.ok(lines.length > 1, lines.join("\n"));

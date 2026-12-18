@@ -11,7 +11,7 @@ const COLUMN_CELLS = 4;
 const COLUMNS_SHARE = 0.4;
 
 const STACKED_INDENT = 2;
-const REPLAY_HINT = " · /ask:replay reopens it";
+const WHITESPACE_RUN = /\s+/g;
 
 const PRESENTATION_NOTE =
 	"Some questions were shown as multi-select by your setting.";
@@ -29,11 +29,22 @@ export function hangingRows(
 ): string[] {
 	const room = width - indent;
 
-	// A row too narrow for the indent gets the prefix alone and the text at full width.
+	// A row too narrow for the indent gets the prefix alone and the text at full width. A prefix
+	// wider than the row wraps too, so a 1-cell row gets the mark without its gap. pi-tui cannot
+	// fit a 2-cell grapheme (CJK, emoji) into a 1-cell row; that is pi's limit for every component.
 	if (room < 2) {
 		const rows = wrapTextWithAnsi(text, Math.max(1, width));
 
-		return prefix.trim() ? [prefix, ...rows] : rows;
+		if (!prefix.trim()) {
+			return rows;
+		}
+
+		return [
+			...(visibleWidth(prefix) > width
+				? wrapTextWithAnsi(prefix, Math.max(1, width))
+				: [prefix]),
+			...rows,
+		];
 	}
 
 	return wrapTextWithAnsi(text, room).map(
@@ -54,10 +65,17 @@ interface LabelledRow {
  * 40% of the width.
  */
 function labelledRows(
-	rows: LabelledRow[],
+	labelled: LabelledRow[],
 	theme: ToolTheme,
 	width: number
 ): string[] {
+	// A label or issue path can hold line breaks (labels are only trimmed). pi writes each row as
+	// one terminal line, so every whitespace run shows as one space; nothing else is dropped.
+	const rows = labelled.map((row) => ({
+		...row,
+		label: row.label.replace(WHITESPACE_RUN, " "),
+	}));
+
 	const labelWidth = Math.max(0, ...rows.map((row) => visibleWidth(row.label)));
 	const column = COLUMN_CELLS + labelWidth;
 
@@ -104,10 +122,12 @@ function endedText(
 		return theme.fg("warning", "Not asked, pi was not in interactive mode");
 	}
 
-	const status =
-		reason === "aborted" ? "Stopped, the run was aborted" : "Cancelled";
-
-	return theme.fg("warning", status) + theme.fg("dim", REPLAY_HINT);
+	// No /ask:replay hint: replay reopens the newest saved ask on the branch, which need not be
+	// this one (owner, after review, 2026-12-18).
+	return theme.fg(
+		"warning",
+		reason === "aborted" ? "Stopped, the run was aborted" : "Cancelled"
+	);
 }
 
 /**

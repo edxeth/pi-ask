@@ -37,11 +37,15 @@ export function holdAskRow(toolCallId: string): void {
 	redraws.get(toolCallId)?.();
 }
 
-/** The call runs no longer and gets no result now (a closed recovered form); redraw its row. */
+/**
+ * The call runs no longer and gets no result now (a closed recovered form): redraw its row once,
+ * then forget the redraw, so the registry keeps no closed component.
+ */
 export function releaseAskRow(toolCallId: string): void {
 	streaming.delete(toolCallId);
 	running.delete(toolCallId);
 	redraws.get(toolCallId)?.();
+	redraws.delete(toolCallId);
 }
 
 /** The call's final result is in its row: nothing about it is live any more. */
@@ -55,9 +59,17 @@ export function settleAskRow(toolCallId: string | undefined): void {
 	redraws.delete(toolCallId);
 }
 
-/** Tracks `ask_user` calls whose arguments stream in this process. */
+/**
+ * Tracks `ask_user` calls whose arguments stream in this process. Only TUI mode draws rows and
+ * settles them through their final result, so other modes track nothing: an id kept there would
+ * never settle, and an HTML export would show the finished call as pending.
+ */
 export function registerAskRowStreaming(pi: Pick<ExtensionAPI, "on">): void {
-	pi.on("message_update", (event) => {
+	pi.on("message_update", (event, ctx) => {
+		if (ctx.mode !== "tui") {
+			return;
+		}
+
 		const update = event.assistantMessageEvent;
 
 		if (update.type !== "toolcall_start" && update.type !== "toolcall_delta") {
@@ -82,8 +94,11 @@ export function registerAskRowStreaming(pi: Pick<ExtensionAPI, "on">): void {
 		}
 
 		for (const block of message.content) {
-			if (block.type === "toolCall") {
-				streaming.delete(block.id);
+			// A row drawn while its call streamed redraws without the pending tint. The call never
+			// runs, so its redraw is not needed again.
+			if (block.type === "toolCall" && streaming.delete(block.id)) {
+				redraws.get(block.id)?.();
+				redraws.delete(block.id);
 			}
 		}
 	});
