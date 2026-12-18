@@ -99,7 +99,9 @@ export const DEFAULT_ASK_KEYMAPS: AskConfigKeymaps = {
 	global: {
 		dismiss: ["ctrl+c"],
 		settings: ["?"],
-		// The herdr app drops Shift and sends Alt+? as Alt+/ (\x1b[47;3u), so both are defaults.
+		// Terminals that drop Shift report Alt+? as Alt+/ (\x1b[47;3u), so both are defaults;
+		// Shift+Alt+? (kitty CSI 47:63;4u) matches alt+? too. The herdr phone app's
+		// key-bar Alt is lost on symbol keys, so there a tap on [-] minimizes.
 		minimize: ["alt+?", "alt+/"],
 		maximize: ["alt+m"],
 	},

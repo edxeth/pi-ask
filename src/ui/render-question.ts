@@ -18,7 +18,11 @@ import {
 	renderPreviewPaneContent,
 	renderStackedPreviewContent,
 } from "./render-helpers.ts";
-import type { QuestionRenderContext, Theme } from "./render-types.ts";
+import type {
+	QuestionRenderContext,
+	SideBySideBlock,
+	Theme,
+} from "./render-types.ts";
 import {
 	buildQuestionScreenModel,
 	type OptionDetailModel,
@@ -153,13 +157,20 @@ function renderPreviewQuestion(
 
 	const onOptionRow =
 		context.onOptionRow &&
-		((index: number, start: number, end: number) =>
-			context.onOptionRow?.(index, introRows + start, introRows + end));
+		((index: number, start: number, end: number, labelEnd?: number) =>
+			context.onOptionRow?.(
+				index,
+				introRows + start,
+				introRows + end,
+				labelEnd === undefined ? undefined : introRows + labelEnd
+			));
 
 	if (model.previewLayout === "custom") {
 		renderPreviewOptionList(model.rows, theme, width, onOptionRow).forEach(add);
 	} else if (model.previewLayout === "wide") {
-		renderWidePreviewLayout(
+		const start = lines.length;
+
+		const block = renderWidePreviewLayout(
 			add,
 			model.rows,
 			theme,
@@ -167,7 +178,10 @@ function renderPreviewQuestion(
 			model.selectedOption,
 			onOptionRow
 		);
+
+		context.onPreviewBlock?.({ layout: "wide", start, ...block });
 	} else {
+		context.onPreviewBlock?.({ layout: "stacked" });
 		renderStackedPreviewLayout(
 			add,
 			model.rows,
@@ -194,16 +208,28 @@ function renderWidePreviewLayout(
 	width: number,
 	selectedOption: ReturnType<typeof buildQuestionScreenModel>["selectedOption"],
 	onOptionRow?: QuestionRenderContext["onOptionRow"]
-) {
+): Omit<SideBySideBlock, "start"> {
 	const leftWidth = measurePreviewLeftWidth(rows, width);
 	const rightWidth = getPreviewRightWidth(leftWidth, width);
+	const optionStarts: number[] = [];
+	const focused = { start: 0, end: 0 };
 
 	// The box heading shows the focused description, so the list shows labels only.
 	const leftPane = renderPreviewOptionList(
 		rows,
 		theme,
 		leftWidth,
-		onOptionRow,
+		(index, start, end, labelEnd = end) => {
+			optionStarts.push(start);
+
+			// The column window must hold the label's rows only, not its `(recommended)` row.
+			if (rows.find((row) => row.index === index)?.selected) {
+				Object.assign(focused, { start, end: labelEnd });
+			}
+
+			// A tap acts on every row of the option.
+			onOptionRow?.(index, start, end);
+		},
 		false
 	);
 
@@ -212,6 +238,15 @@ function renderWidePreviewLayout(
 	for (const line of mergeColumns(leftPane, rightPane, leftWidth, width)) {
 		add(line);
 	}
+
+	return {
+		focused,
+		left: leftPane,
+		leftWidth,
+		optionStarts,
+		right: rightPane,
+		width,
+	};
 }
 
 function renderStackedPreviewLayout(
@@ -266,6 +301,7 @@ function renderPreviewOptionList(
 			row.pointer,
 			" ".repeat(visibleWidth(row.pointer))
 		);
+		const labelEnd = lines.length;
 		renderOptionSubtitle(
 			lines,
 			showDescriptions ? row.description : undefined,
@@ -273,7 +309,7 @@ function renderPreviewOptionList(
 			width,
 			theme
 		);
-		onOptionRow?.(row.index, start, lines.length);
+		onOptionRow?.(row.index, start, lines.length, labelEnd);
 	}
 
 	return lines;

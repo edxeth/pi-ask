@@ -34,8 +34,22 @@ export function moveTab(state: AskState, delta: number): AskState {
 	const normalizedDelta = delta < 0 ? -1 : 1;
 	const totalTabs = state.questions.length + 1;
 
-	const activeTabIndex =
-		(state.activeTabIndex + normalizedDelta + totalTabs) % totalTabs;
+	return openTab(
+		state,
+		(state.activeTabIndex + normalizedDelta + totalTabs) % totalTabs
+	);
+}
+
+/** Opens tab `activeTabIndex` (the review tab after the questions) as Tab and Shift+Tab do; another index keeps the state. */
+export function openTab(state: AskState, activeTabIndex: number): AskState {
+	if (
+		!Number.isInteger(activeTabIndex) ||
+		activeTabIndex < 0 ||
+		activeTabIndex > state.questions.length ||
+		activeTabIndex === state.activeTabIndex
+	) {
+		return state;
+	}
 
 	return {
 		...state,
@@ -45,6 +59,30 @@ export function moveTab(state: AskState, delta: number): AskState {
 		view:
 			activeTabIndex >= state.questions.length ? submitView() : navigateView(),
 	};
+}
+
+/** Moves focus to option (or review action) `index`, as the arrows would; the focused index or one out of range keeps the state. */
+export function focusOption(state: AskState, index: number): AskState {
+	const count = isSubmitTab(state)
+		? SUBMIT_ACTION_COUNT
+		: getRenderableOptions(getCurrentQuestion(state)).length;
+
+	const active = isSubmitTab(state)
+		? state.activeSubmitActionIndex
+		: state.activeOptionIndex;
+
+	if (
+		!Number.isInteger(index) ||
+		index < 0 ||
+		index >= count ||
+		index === active
+	) {
+		return state;
+	}
+
+	return isSubmitTab(state)
+		? { ...state, activeSubmitActionIndex: index }
+		: { ...state, activeOptionIndex: index };
 }
 
 export function moveOption(state: AskState, delta: number): AskState {

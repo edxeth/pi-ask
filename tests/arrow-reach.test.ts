@@ -80,12 +80,22 @@ const theme = {
 	bold: (text: string) => text,
 };
 
-/** Measured sizes (DESIGN.md) as [name, columns, available rows]: pi keeps its spacer and 3-row footer. */
+/**
+ * Measured sizes (DESIGN.md) as [name, columns, available rows]: pi keeps its
+ * spacer and 3-row footer. 109x28 shows the preview beside the options; the
+ * 46-column sizes stack it under a sticky label.
+ */
 const SIZES = [
+	["109x28", 109, 24],
 	["46x33", 46, 29],
 	["46x18", 46, 14],
 	["98x10", 98, 6],
 	["69x10", 69, 6],
+	// The owner's phone at the current font (preview scroll round 2): wrapped labels stick whole.
+	["39x30", 39, 26],
+	["39x15", 39, 11],
+	["85x9", 85, 5],
+	["95x11", 95, 7],
 ] as const;
 
 interface FlowComponent {

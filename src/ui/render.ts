@@ -3,6 +3,7 @@ import type { AskConfig } from "../config/schema.ts";
 import type { PreviewHintFlags } from "../constants/keymaps.ts";
 import {
 	getFormRowBudget,
+	getOptionColumnTop,
 	getScrollBodyWidth,
 	getScrollCount,
 	getScrollThumb,
@@ -10,6 +11,7 @@ import {
 	isPromptPinned,
 	type RowRange,
 	type ScrollWindow,
+	type StickyLabel,
 	windowScrollRegion,
 } from "../state/form-layout.ts";
 import {
@@ -29,10 +31,16 @@ import {
 	renderPinnedHeader,
 	wrapNotice,
 } from "./render-frame.ts";
-import type { PreviewPanState } from "./render-helpers.ts";
+import { mergeColumns, type PreviewPanState } from "./render-helpers.ts";
 import { renderQuestionScreen } from "./render-question.ts";
 import { renderSubmitScreen } from "./render-submit.ts";
-import type { QuestionRenderContext, Theme } from "./render-types.ts";
+import type {
+	PreviewBlock,
+	QuestionRenderContext,
+	SideBySideBlock,
+	TapTarget,
+	Theme,
+} from "./render-types.ts";
 
 export interface AskViewport {
 	/**
@@ -66,6 +74,12 @@ export interface AskViewport {
 	previewPan?: PreviewPanState & { key: string };
 	/** Rows of the scroll region. */
 	regionRows: number;
+	/** The option list stays in view beside a preview, so page keys keep focus. */
+	sideBySide?: boolean;
+	/** A stacked preview's option block, whose label rows stick while they scroll above the view. */
+	stickyLabel?: StickyLabel;
+	/** Cells of the last render that a tap acts on, in component rows: options, actions, tabs. */
+	taps?: TapTarget[];
 	/**
 	 * The confirmation notice the view last brought into sight, so it is
 	 * scrolled to only in the frame where it first appears.
@@ -78,12 +92,28 @@ export interface AskViewport {
 
 type RenderArgs = Parameters<typeof renderAskScreen>[0];
 
+/** Body rows of an option or a review action; `cells` when actions share a row. */
+interface BodyTap extends RowRange {
+	cells?: RowRange;
+	index: number;
+}
+
 interface RenderedBody {
 	focus: RowRange;
 	introRows: number;
+	/** Label rows of the focused option, without its description. */
+	labelRows: number;
 	lines: string[];
+	taps: BodyTap[];
 	/** Set while the focused preview's drawing lines pan. */
 	pan?: PreviewPanState;
+	/** The focused preview's layout; unset while an editor is open. */
+	previewBlock?: PreviewBlock;
+	/**
+	 * The side-by-side block as drawn, also while an editor is open: a tap
+	 * on a row beside it acts only on the option column's cells.
+	 */
+	sideBySideBlock?: SideBySideBlock;
 	starts: number[];
 }
 
@@ -209,6 +239,17 @@ function renderWholeForm(
 		previewPan: getPanRecord(args.state, body),
 		regionRows: body.lines.length,
 		scrollTop: 0,
+		sideBySide: false,
+		stickyLabel: undefined,
+		taps: [
+			...getTabTaps(header, header.tabs.y),
+			...getOptionTaps(body, {
+				bodyRows: body.lines.map((_, row) => row),
+				listTop: 0,
+				width: args.width,
+				y: header.lines.length,
+			}),
+		],
 	});
 
 	return lines;
@@ -339,14 +380,19 @@ function layoutScrollingForm(
 		? getMovedNoticeRange(args, plan, plan.lead.length + split.content.length)
 		: undefined;
 
+	const previewScroll = getPreviewScroll(body, focus);
+
 	const view = windowContent(args.state, viewport, {
 		...split,
 		content,
 		focus,
 		notice,
 		regionRows,
+		stickyLabel: previewScroll.stickyLabel,
 		top: getRegionTop(viewport, offset),
 	});
+
+	const listTop = placeOptionColumn(content, view.rows, body, offset);
 
 	const scrollCount = getScrollCount(view.above, view.below);
 
@@ -369,6 +415,7 @@ function layoutScrollingForm(
 
 	const footer = footerFor(scrollCount);
 	const lines = [...plan.headerRows, ...split.pinned, ...region, ...footer];
+	const rowsAbove = plan.headerRows.length + split.pinned.length;
 
 	const patch: ScrollingFormLayout["patch"] = {
 		bodyTop: view.top + offset,
@@ -376,16 +423,20 @@ function layoutScrollingForm(
 		focus,
 		formRows: lines.length,
 		maxTop: view.maxTop,
-		minimizeButton: getMinimizeButton(
-			header,
-			plan,
-			view,
-			plan.headerRows.length + split.pinned.length
-		),
+		minimizeButton: getMinimizeButton(header, plan, view, rowsAbove),
 		mouseForm: { end: lines.length },
 		optionStarts: body.starts.map((start) => start - offset),
 		regionRows: shownRows,
 		scrollTop: view.top,
+		...previewScroll,
+		taps: getScrollingTaps(args.width, body, {
+			header,
+			listTop,
+			offset,
+			plan,
+			view,
+			y: rowsAbove,
+		}),
 	};
 
 	if (notice) {
@@ -670,10 +721,194 @@ function getMovedNoticeRange(
 	return rows.length > 0 ? { start, end: start + rows.length } : undefined;
 }
 
+/** How the region scrolls a preview: a sticky label below the options, a fixed list beside them. */
+function getPreviewScroll(
+	body: RenderedBody,
+	focus: RowRange
+): Pick<AskViewport, "sideBySide" | "stickyLabel"> {
+	const block = body.previewBlock;
+	const { labelRows } = body;
+
+	return {
+		sideBySide: block?.layout === "wide",
+		stickyLabel:
+			block?.layout === "stacked" ? { ...focus, labelRows } : undefined,
+	};
+}
+
+/** The form row of a header row: pinned, or scrolled into the region while it shows; undefined when out of view. */
+function getHeaderRowY(
+	line: string | undefined,
+	plan: ReturnType<typeof planPinnedRows>,
+	view: ScrollWindow,
+	rowsAbove: number
+): number | undefined {
+	if (line === undefined) {
+		return;
+	}
+
+	const pinned = plan.headerRows.indexOf(line);
+
+	if (pinned >= 0) {
+		return pinned;
+	}
+
+	const lead = plan.lead.indexOf(line);
+	const shown = lead < 0 ? -1 : view.rows.indexOf(lead);
+
+	return shown < 0 ? undefined : rowsAbove + shown;
+}
+
+/** Tap targets of a scrolling form: the tab row where it shows, then the rows in the region. */
+function getScrollingTaps(
+	width: number,
+	body: RenderedBody,
+	at: {
+		header: ReturnType<typeof renderPinnedHeader>;
+		listTop: number;
+		/** Body row = region content row + `offset`. */
+		offset: number;
+		plan: ReturnType<typeof planPinnedRows>;
+		view: ScrollWindow;
+		/** Form row of the region's first row. */
+		y: number;
+	}
+): TapTarget[] {
+	const { header, plan, view, y } = at;
+	const tabLine = header.lines[header.tabs.y];
+
+	return [
+		...getTabTaps(header, getHeaderRowY(tabLine, plan, view, y)),
+		...getOptionTaps(body, {
+			bodyRows: view.rows.map((row) => row + at.offset),
+			listTop: at.listTop,
+			width,
+			y,
+		}),
+	];
+}
+
+function getTabTaps(
+	header: ReturnType<typeof renderPinnedHeader>,
+	y: number | undefined
+): TapTarget[] {
+	return y === undefined
+		? []
+		: header.tabs.targets.map((target) => ({ ...target, y }));
+}
+
+/**
+ * Tap targets of the option and action rows as drawn: `bodyRows` holds the
+ * body row shown on each form row from `y` on (sticky label rows included).
+ * Beside a preview, only the option column's cells act, and the list is
+ * drawn from block row `listTop`.
+ */
+interface OptionRowsShown {
+	/** The body row drawn on each form row from `y` on. */
+	bodyRows: number[];
+	/** Block row where a side-by-side option list starts. */
+	listTop: number;
+	width: number;
+	y: number;
+}
+
+function getOptionTaps(
+	body: RenderedBody,
+	shown: OptionRowsShown
+): TapTarget[] {
+	const block = body.sideBySideBlock;
+	const blockRows = block ? Math.max(block.left.length, block.right.length) : 0;
+	const targets: TapTarget[] = [];
+
+	for (const [index, bodyRow] of shown.bodyRows.entries()) {
+		const inBlock =
+			!!block && bodyRow >= block.start && bodyRow < block.start + blockRows;
+
+		// Beside a preview, the list row drawn here is `listTop` rows up.
+		const row = inBlock ? bodyRow - shown.listTop : bodyRow;
+
+		for (const tap of body.taps) {
+			if (row < tap.start || row >= tap.end) {
+				continue;
+			}
+
+			const cells = tap.cells ?? {
+				start: 0,
+				end: inBlock && block ? block.leftWidth : shown.width,
+			};
+
+			targets.push({
+				action: `option:${tap.index}`,
+				...cells,
+				y: shown.y + index,
+			});
+		}
+	}
+
+	return targets;
+}
+
+/**
+ * Redraws the side-by-side block's rows in view with the option list at the
+ * top of the block's visible rows, so only the preview moves as the region
+ * scrolls. Content row = body row - `offset`.
+ */
+function placeOptionColumn(
+	content: string[],
+	rows: number[],
+	body: RenderedBody,
+	offset: number
+): number {
+	const preview = body.previewBlock;
+
+	if (preview?.layout !== "wide") {
+		return 0;
+	}
+
+	const block: SideBySideBlock = preview;
+	const start = block.start - offset;
+	const blockRows = Math.max(block.left.length, block.right.length);
+	const shown = rows.filter((row) => row >= start && row < start + blockRows);
+
+	if (shown.length === 0) {
+		return 0;
+	}
+
+	const visible = {
+		start: Math.min(...shown) - start,
+		end: Math.max(...shown) + 1 - start,
+	};
+
+	const listTop = getOptionColumnTop({
+		blockRows,
+		focused: block.focused,
+		listRows: block.left.length,
+		optionStarts: block.optionStarts,
+		visible,
+	});
+
+	for (let index = visible.start; index < visible.end; index++) {
+		const [line = ""] = mergeColumns(
+			[block.left[index - listTop] ?? ""],
+			[block.right[index] ?? ""],
+			block.leftWidth,
+			block.width
+		);
+
+		content[start + index] = line;
+	}
+
+	return listTop;
+}
+
 function windowContent(
 	state: AskState,
 	viewport: AskViewport,
-	split: SplitBody & { notice?: RowRange; top: number }
+	split: SplitBody & {
+		notice?: RowRange;
+		stickyLabel?: RowRange;
+		top: number;
+	}
 ): ScrollWindow {
 	const { top } = split;
 
@@ -694,7 +929,7 @@ function windowContent(
 		focus: editing?.focus ?? split.focus,
 		followFocus: viewport.followFocus !== false,
 		regionRows: split.regionRows,
-		sticky: editing?.sticky,
+		sticky: editing ? editing.sticky : split.stickyLabel,
 		top,
 	});
 }
@@ -769,23 +1004,12 @@ function getEditingFocus(
 function renderBody(args: RenderArgs, width: number): RenderedBody {
 	const { state } = args;
 	const lines: string[] = [];
-	const starts: number[] = [];
 	const focus = { start: 0, end: 1 };
 	const stored = args.viewport?.previewPan;
+	const rows = trackRows(state, focus);
 	let pan: PreviewPanState | undefined;
-
-	const trackRow = (index: number, start: number, end: number) => {
-		starts[index] = start;
-
-		const active = isSubmitTab(state)
-			? state.activeSubmitActionIndex
-			: state.activeOptionIndex;
-
-		if (index === active) {
-			focus.start = start;
-			focus.end = end;
-		}
-	};
+	let previewBlock: PreviewBlock | undefined;
+	let sideBySideBlock: SideBySideBlock | undefined;
 
 	if (isSubmitTab(state)) {
 		renderSubmitScreen(
@@ -794,10 +1018,10 @@ function renderBody(args: RenderArgs, width: number): RenderedBody {
 			args.theme,
 			width,
 			args.reviewShortcutHint,
-			trackRow
+			rows.onRow
 		);
 
-		return { focus, introRows: 0, lines, starts };
+		return { focus, introRows: 0, lines, ...rows.tracked };
 	}
 
 	const question = getCurrentQuestion(state);
@@ -811,9 +1035,13 @@ function renderBody(args: RenderArgs, width: number): RenderedBody {
 			theme: args.theme,
 			width,
 			editor: args.editor,
-			onOptionRow: trackRow,
+			onOptionRow: rows.onOptionRow,
 			onPreviewPan: (reported) => {
 				pan = reported;
+			},
+			onPreviewBlock: (block) => {
+				previewBlock = trackPreviewBlock(state, block, focus);
+				sideBySideBlock = block.layout === "wide" ? block : undefined;
 			},
 			onPreviewEnd: (end) => {
 				// The focused block runs from the option label to the end of its
@@ -825,7 +1053,83 @@ function renderBody(args: RenderArgs, width: number): RenderedBody {
 		});
 	}
 
-	return { focus, introRows: starts[0] ?? 0, lines, pan, starts };
+	return {
+		focus,
+		introRows: rows.tracked.starts[0] ?? 0,
+		lines,
+		pan,
+		previewBlock,
+		sideBySideBlock,
+		...rows.tracked,
+	};
+}
+
+/**
+ * Records the rows of each option or review action: its start, its tap rows,
+ * and for the focused one the focused block and its label rows.
+ */
+function trackRows(state: AskState, focus: RowRange) {
+	const active = getActiveIndex(state);
+	const starts: number[] = [];
+	const taps: BodyTap[] = [];
+	const tracked = { labelRows: 1, starts, taps };
+
+	const onRow = (
+		index: number,
+		start: number,
+		end: number,
+		cells?: RowRange
+	) => {
+		starts[index] = start;
+		taps.push({ cells, end, index, start });
+
+		if (index === active) {
+			Object.assign(focus, { start, end });
+		}
+	};
+
+	const onOptionRow: QuestionRenderContext["onOptionRow"] = (
+		index,
+		start,
+		end,
+		labelEnd
+	) => {
+		onRow(index, start, end);
+
+		if (index === active && labelEnd !== undefined) {
+			tracked.labelRows = labelEnd - start;
+		}
+	};
+
+	return { onOptionRow, onRow, tracked };
+}
+
+/** The focused option, or the focused action on the review tab. */
+function getActiveIndex(state: AskState): number {
+	return isSubmitTab(state)
+		? state.activeSubmitActionIndex
+		: state.activeOptionIndex;
+}
+
+/**
+ * The preview layout the scroll region acts on. Beside the options the
+ * focused block starts at the preview box's top row. An open editor keeps the
+ * view on its cursor, so its block keeps the merged rows.
+ */
+function trackPreviewBlock(
+	state: AskState,
+	block: PreviewBlock,
+	focus: RowRange
+): PreviewBlock | undefined {
+	if (isEditingView(state)) {
+		return;
+	}
+
+	if (block.layout === "wide") {
+		focus.start = block.start;
+	}
+
+	return block;
 }
 
 function findCursorRow(lines: string[]): number {
