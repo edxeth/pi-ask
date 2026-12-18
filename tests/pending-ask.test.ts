@@ -33,7 +33,7 @@ import {
 	RecordingEventBus,
 	SkillRequestSchema,
 	StartedFlowSchema,
-} from "./tool-slice-host-fakes.ts";
+} from "./pi-host-fakes.ts";
 
 const CANVAS_RE = /Canvas/;
 

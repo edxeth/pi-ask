@@ -36,7 +36,7 @@ import {
 	plainTheme as plainUiTheme,
 	SkillRequestSchema,
 	StartedFlowSchema,
-} from "./tool-slice-host-fakes.ts";
+} from "./pi-host-fakes.ts";
 
 const NON_INTERACTIVE_MESSAGE_RE =
 	/Needs user input: ask_user requires interactive TUI mode\./;
@@ -70,7 +70,7 @@ const BLANK_CONTEXT_ISSUE = {
 };
 
 // Strips SGR escape codes, so rendered rows compare as plain text.
-// biome-ignore lint/suspicious/noControlCharactersInRegex: ANSI escapes start with ESC.
+// oxlint-disable-next-line no-control-regex -- ANSI escapes start with ESC.
 const ANSI_RE = /\x1b\[[0-9;]*m/g;
 const BG_TAG_RE = /<tool\w+Bg>/g;
 

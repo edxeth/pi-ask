@@ -13,7 +13,7 @@ import {
 	RecordingEventBus,
 	SkillRequestSchema,
 	StartedFlowSchema,
-} from "./tool-slice-host-fakes.ts";
+} from "./pi-host-fakes.ts";
 
 function registerCommands() {
 	const commands = new Map<

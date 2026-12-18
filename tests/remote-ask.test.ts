@@ -26,7 +26,7 @@ import {
 	plainTheme,
 	RecordingEventBus,
 	StartedFlowSchema,
-} from "./tool-slice-host-fakes.ts";
+} from "./pi-host-fakes.ts";
 
 type AskFlowRemote = Parameters<typeof runAskFlow>[2]["remote"];
 
