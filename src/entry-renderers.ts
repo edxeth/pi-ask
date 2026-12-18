@@ -7,10 +7,11 @@ import { hangingRows } from "./transcript-layout.ts";
 const MARKER_INDENT = 1;
 
 // Neutral wording: pi-ask writes the entry after a recovered ask is dismissed and after it is
-// answered, and the entry does not record which (owner, 2026-12-18).
+// answered, and the entry does not record which (owner, 2026-12-18). No /ask:replay hint: replay
+// reopens the newest saved ask on the branch, which need not be this one (owner, after review,
+// 2026-12-18).
 function closedMarker(theme: Theme) {
-	const text =
-		theme.fg("muted", "Closed") + theme.fg("dim", " · /ask:replay reopens it");
+	const text = theme.fg("muted", "Closed");
 
 	return {
 		// Shown in full: the marker wraps at the transcript width.

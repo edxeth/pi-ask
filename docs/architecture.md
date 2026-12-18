@@ -63,7 +63,7 @@ The codebase is split so the implementation reads through file boundaries and na
 - `src/result-format.ts` — model-facing summary line formatting
 - `src/result.ts` — the transcript rows of a result, before layout and colour
 - `src/transcript-layout.ts` — transcript row layout: answer columns, the stacked fallback, wrapping
-- `src/ask-row-liveness.ts` — which `ask_user` calls stream, run or have an open form in this process, for the row's pending background
+- `src/ask-row-liveness.ts` — which `ask_user` calls stream, run or have an open form in this TUI process, for the row's pending background
 - `src/text.ts` / `src/constants.ts` — shared display strings
 
 ### Tests

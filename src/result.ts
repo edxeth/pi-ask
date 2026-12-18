@@ -63,17 +63,18 @@ export function transcriptRows(result: AskResult): TranscriptRows {
 		return { kind: "elaborate", items: elaborationRows(result) };
 	}
 
-	let presentationNote = false;
+	// Every question's metadata counts, answered or not (DESIGN.md Transcript rows, Answer rows).
+	const presentationNote = result.questions.some(
+		(question) =>
+			question.presentedType !== undefined &&
+			question.presentedType !== question.type
+	);
 
 	const questions = result.questions.map((question): TranscriptAnswer => {
 		const answer = result.answers[question.id];
 
 		if (!answer) {
 			return { label: question.label, typed: false, notes: [] };
-		}
-
-		if (question.presentedType && question.presentedType !== question.type) {
-			presentationNote = true;
 		}
 
 		const notes: TranscriptNote[] = answer.note ? [{ text: answer.note }] : [];

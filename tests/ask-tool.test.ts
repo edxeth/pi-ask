@@ -21,6 +21,7 @@ import { registerAskTool } from "../src/ask-tool.ts";
 import {
 	holdAskRow,
 	isAskRowLive,
+	noteAskRowRedraw,
 	registerAskRowStreaming,
 	releaseAskRow,
 	settleAskRow,
@@ -1052,7 +1053,7 @@ test("a finished call puts its header and result in a box with the result's back
 	]);
 	assert.deepEqual(
 		rows(tool.renderResult(cancelledResult, undefined, plainTheme, succeeded)),
-		["<toolSuccessBg> ✗ Cancelled · /ask:replay reopens it", "<toolSuccessBg>"]
+		["<toolSuccessBg> ✗ Cancelled", "<toolSuccessBg>"]
 	);
 	assert.deepEqual(
 		rows(
@@ -1256,14 +1257,21 @@ test("a finished ask_user call draws the box of pi's default tool shell below it
 	);
 });
 
-/** Emits pi's message events to the handlers that `registerAskRowStreaming` adds. */
-function streamingEvents() {
-	const handlers = new Map<string, (event: any) => void>();
+/**
+ * Emits pi's message events to the handlers that `registerAskRowStreaming` adds, with a handler
+ * context in the given run mode (pi passes `ctx.mode` to event handlers from 0.99 on).
+ */
+function streamingEvents(mode = "tui") {
+	const handlers = new Map<
+		string,
+		(event: any, ctx: { mode: string }) => void
+	>();
 
 	// SAFETY: registerAskRowStreaming subscribes only to message_update and message_end, whose
-	// handlers this fake stores by name and calls with the events built below.
+	// handlers this fake stores by name and calls with the events built below and a context
+	// that holds only mode, the one member those handlers read.
 	const pi: Pick<ExtensionAPI, "on"> = {
-		on(event: string, handler: (event: any) => void) {
+		on(event: string, handler: (event: any, ctx: { mode: string }) => void) {
 			handlers.set(event, handler);
 		},
 	} as Pick<ExtensionAPI, "on">;
@@ -1278,22 +1286,28 @@ function streamingEvents() {
 
 	return {
 		delta(id: string) {
-			handlers.get("message_update")?.({
-				type: "message_update",
-				message: message(id),
-				assistantMessageEvent: {
-					type: "toolcall_delta",
-					contentIndex: 0,
-					delta: "{",
-					partial: message(id),
+			handlers.get("message_update")?.(
+				{
+					type: "message_update",
+					message: message(id),
+					assistantMessageEvent: {
+						type: "toolcall_delta",
+						contentIndex: 0,
+						delta: "{",
+						partial: message(id),
+					},
 				},
-			});
+				{ mode }
+			);
 		},
 		end(id: string, stopReason: string) {
-			handlers.get("message_end")?.({
-				type: "message_end",
-				message: message(id, stopReason),
-			});
+			handlers.get("message_end")?.(
+				{
+					type: "message_end",
+					message: message(id, stopReason),
+				},
+				{ mode }
+			);
 		},
 	};
 }
@@ -1381,6 +1395,47 @@ test("a call rebuilt from the session or aborted while streaming has no pending 
 	);
 	events.end("call-aborted", "aborted");
 	assert.deepEqual(backgrounds(aborted.render(60)), []);
+});
+
+// F7: RPC and print modes draw no rows and never settle a streamed call there, so streaming
+// outside the TUI must not mark the row live (an HTML export would show it as pending).
+test("an ask_user call streaming outside the TUI does not make its row live", () => {
+	initTheme("dark");
+	const { definition } = registerMockTool();
+	const row = toolRow(definition, "call-rpc", { questions: twoQuestions });
+
+	streamingEvents("rpc").delta("call-rpc");
+	assert.equal(isAskRowLive("call-rpc"), false);
+	assert.deepEqual(backgrounds(row.render(60)), []);
+});
+
+// F7: a call dropped at message_end (aborted or error) gets a redraw, so a row drawn while it
+// streamed loses the pending tint without waiting for another render.
+test("a streaming call dropped at message_end redraws its row", () => {
+	const events = streamingEvents();
+	let redraws = 0;
+	events.delta("call-dropped");
+	noteAskRowRedraw("call-dropped", () => {
+		redraws++;
+	});
+	events.end("call-dropped", "error");
+	assert.equal(isAskRowLive("call-dropped"), false);
+	assert.equal(redraws, 1);
+});
+
+// F7: a released row (a closed recovered form) keeps no redraw, so the registry does not grow
+// and a closed component is not redrawn again.
+test("releasing a row redraws it once and forgets its redraw", () => {
+	let redraws = 0;
+	noteAskRowRedraw("call-released", () => {
+		redraws++;
+	});
+	holdAskRow("call-released");
+	releaseAskRow("call-released");
+	assert.equal(redraws, 2);
+	holdAskRow("call-released");
+	releaseAskRow("call-released");
+	assert.equal(redraws, 2);
 });
 
 // DESIGN.md Transcript rows, Box: a recovered form's row is pending while the form is open and

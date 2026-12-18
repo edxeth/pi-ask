@@ -129,30 +129,29 @@ test("stored asks render no transcript row", () => {
 });
 
 // DESIGN.md Transcript rows, `pending ask dismissed` marker: neutral `Closed` in muted (the entry is
-// also written after a recovered ask is answered) and the replay hint in dim, indented 1 cell.
-test("closed pending asks render the neutral closed marker with the replay hint", () => {
+// also written after a recovered ask is answered), indented 1 cell, with no replay hint: replay
+// reopens the newest saved ask, not necessarily this one (owner, after review, 2026-12-18).
+test("closed pending asks render the neutral closed marker without a replay hint", () => {
 	const renderer = renderers().get("ask:pending-dismissed");
 	assert.ok(renderer);
 	assert.deepEqual(renderedLine(renderer, { toolCallId: "ask-1" }), [
-		" <muted>Closed</muted><dim> · /ask:replay reopens it</dim>",
+		" <muted>Closed</muted>",
 	]);
 });
 
 // DESIGN.md Overview: everything shown in full. The marker wraps at a narrow width, indented.
-test("the closed marker wraps within a narrow width without cutting words", () => {
+test("the closed marker wraps within a narrow width and keeps its whole text", () => {
 	const renderer = renderers().get("ask:pending-dismissed");
 	assert.ok(renderer);
 	// SAFETY: the marker colours through fg() only.
 	const plain = { fg: (_color: string, text: string) => text } as Theme;
-	const lines = renderedLine(renderer, { toolCallId: "ask-1" }, 16, plain);
+	const lines = renderedLine(renderer, { toolCallId: "ask-1" }, 4, plain);
 
-	assert.equal(
-		lines.join(" ").replace(/\s+/g, " ").trim(),
-		"Closed · /ask:replay reopens it"
-	);
+	assert.ok(lines.length > 1, lines.join("|"));
+	assert.equal(lines.map((line) => line.trim()).join(""), "Closed");
 
 	for (const line of lines) {
-		assert(visibleWidth(line) <= 16, line);
+		assert(visibleWidth(line) <= 4, line);
 		assert(line.startsWith(" "), line);
 	}
 });
