@@ -10,7 +10,6 @@
 	"usedClassMembers": [
 		"invalidate",
 		"subscribe",
-		{ "implements": "TUI", "members": ["*"] },
-		{ "implements": "Terminal", "members": ["*"] }
+		{ "implements": "TUI", "members": ["*"] }
 	]
 }
