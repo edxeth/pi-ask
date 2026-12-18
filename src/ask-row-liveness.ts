@@ -62,9 +62,10 @@ export function settleAskRow(toolCallId: string | undefined): void {
 /**
  * Tracks `ask_user` calls whose arguments stream in this process. Only TUI mode draws rows and
  * settles them through their final result, so other modes track nothing: an id kept there would
- * never settle, and an HTML export would show the finished call as pending.
+ * never settle, and an HTML export would show the finished call as pending. When the session
+ * ends, every row it tracked is forgotten.
  */
-export function registerAskRowStreaming(pi: Pick<ExtensionAPI, "on">): void {
+export function registerAskRowLiveness(pi: Pick<ExtensionAPI, "on">): void {
 	pi.on("message_update", (event, ctx) => {
 		if (ctx.mode !== "tui") {
 			return;
@@ -101,5 +102,12 @@ export function registerAskRowStreaming(pi: Pick<ExtensionAPI, "on">): void {
 				redraws.delete(block.id);
 			}
 		}
+	});
+	// pi drops the session's rows and pi-ask closes its asks: rows rebuilt from the session file
+	// or drawn by an export that never got a result would otherwise stay in the registry.
+	pi.on("session_shutdown", () => {
+		streaming.clear();
+		running.clear();
+		redraws.clear();
 	});
 }

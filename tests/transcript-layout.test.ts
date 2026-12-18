@@ -373,8 +373,9 @@ function closedMarkerRows(width: number): readonly string[] {
 // DESIGN.md Transcript rows: everything in full, nothing cut. pi writes each row as one terminal
 // line and its main screen throws on a row wider than the terminal, so at every width from 1 to
 // 120 every row of every kind holds no line break, fits the width, and the rows together show
-// every source field.
-test("every transcript row has no line break, fits every width from 1 to 120 and keeps every field", () => {
+// every source field. A 2-cell character cannot fit a 1-cell row (pi-tui's limit, accepted by the
+// owner on 2026-12-18), so the CJK fixture starts at width 2.
+test("every transcript row has no line break, fits every width from 1 to 120 (2-cell characters from 2) and keeps every field", () => {
 	for (let width = 1; width <= 120; width++) {
 		for (const part of renderedParts(width)) {
 			for (const row of part.rows) {
