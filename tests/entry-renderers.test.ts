@@ -8,9 +8,6 @@ import type {
 import { visibleWidth } from "@earendil-works/pi-tui";
 import askExtension from "../src/index.ts";
 
-const TAG_RE = /<\/?muted>/g;
-const MUTED_LINE_RE = /^<muted>.*<\/muted>$/;
-
 function renderers() {
 	const registered = new Map<string, EntryRenderer>();
 
@@ -78,7 +75,12 @@ const collapsedRenderOptions = {
 	keyHint: (_keybinding: string, description: string) => description,
 };
 
-function renderedLine<T>(renderer: EntryRenderer<T>, data: T, width = 80) {
+function renderedLine<T>(
+	renderer: EntryRenderer<T>,
+	data: T,
+	width = 80,
+	theme = taggingTheme()
+) {
 	const component = renderer(
 		{
 			type: "custom",
@@ -89,7 +91,7 @@ function renderedLine<T>(renderer: EntryRenderer<T>, data: T, width = 80) {
 			timestamp: "2026-01-01T00:00:00.000Z",
 		},
 		collapsedRenderOptions,
-		taggingTheme()
+		theme
 	);
 
 	assert.ok(component);
@@ -97,66 +99,60 @@ function renderedLine<T>(renderer: EntryRenderer<T>, data: T, width = 80) {
 	return component.render(width);
 }
 
-test("stored asks render a themed marker with their title or question count", () => {
-	const renderer = renderers().get("ask:payload");
-	assert.ok(renderer);
-	assert.deepEqual(
-		renderedLine(renderer, {
-			params: { title: "Project setup", questions: [{}, {}] },
-		}),
-		["<muted>ask saved: Project setup</muted>"]
-	);
-	assert.deepEqual(
-		renderedLine(renderer, { params: { questions: [{}, {}] } }),
-		["<muted>ask saved: 2 questions</muted>"]
-	);
-	assert.deepEqual(renderedLine(renderer, { params: { questions: [{}] } }), [
-		"<muted>ask saved: 1 question</muted>",
-	]);
-	assert.deepEqual(
-		renderedLine(renderer, { params: { title: "Project\nsetup" } }),
-		["<muted>ask saved: Project setup</muted>"]
-	);
-});
-
-// DESIGN.md Overview: everything shown in full. A long marker wraps at the width instead of being cut.
-test("a stored ask's marker shows its whole title, wrapped within the width", () => {
+// DESIGN.md Transcript rows, `ask saved` marker: the renderer returns nothing, so pi shows no
+// row and no blank row for the stored payload.
+test("stored asks render no transcript row", () => {
 	const renderer = renderers().get("ask:payload");
 	assert.ok(renderer);
 
-	const words = Array.from(
-		{ length: 12 },
-		(_, index) => `Rollbackstrategy${String.fromCharCode(65 + index)}`
-	);
-
-	const lines = renderedLine(
-		renderer,
-		{ params: { title: words.join(" ") } },
-		46
-	);
-
-	const plain = lines.map((line) => line.replace(TAG_RE, ""));
-	const text = plain.join(" ");
-
-	for (const word of words) {
-		assert(text.includes(word), word);
-	}
-
-	for (const line of plain) {
-		assert(visibleWidth(line) <= 46, line);
-	}
-
-	assert(lines.length > 1, "the marker wraps to several lines");
-
-	for (const line of lines) {
-		assert.match(line, MUTED_LINE_RE, "every line keeps the muted color");
+	for (const data of [
+		{ params: { title: "Project setup", questions: [{}, {}] } },
+		{ params: { questions: [{}] } },
+		{},
+	]) {
+		assert.equal(
+			renderer(
+				{
+					type: "custom",
+					customType: "ask:payload",
+					data,
+					id: "entry-1",
+					parentId: null,
+					timestamp: "2026-01-01T00:00:00.000Z",
+				},
+				collapsedRenderOptions,
+				taggingTheme()
+			),
+			undefined
+		);
 	}
 });
 
-test("dismissed pending asks render a themed one-line marker", () => {
+// DESIGN.md Transcript rows, `pending ask dismissed` marker: neutral `Closed` in muted (the entry is
+// also written after a recovered ask is answered) and the replay hint in dim, indented 1 cell.
+test("closed pending asks render the neutral closed marker with the replay hint", () => {
 	const renderer = renderers().get("ask:pending-dismissed");
 	assert.ok(renderer);
 	assert.deepEqual(renderedLine(renderer, { toolCallId: "ask-1" }), [
-		"<muted>pending ask dismissed</muted>",
+		" <muted>Closed</muted><dim> · /ask:replay reopens it</dim>",
 	]);
+});
+
+// DESIGN.md Overview: everything shown in full. The marker wraps at a narrow width, indented.
+test("the closed marker wraps within a narrow width without cutting words", () => {
+	const renderer = renderers().get("ask:pending-dismissed");
+	assert.ok(renderer);
+	// SAFETY: the marker colours through fg() only.
+	const plain = { fg: (_color: string, text: string) => text } as Theme;
+	const lines = renderedLine(renderer, { toolCallId: "ask-1" }, 16, plain);
+
+	assert.equal(
+		lines.join(" ").replace(/\s+/g, " ").trim(),
+		"Closed · /ask:replay reopens it"
+	);
+
+	for (const line of lines) {
+		assert(visibleWidth(line) <= 16, line);
+		assert(line.startsWith(" "), line);
+	}
 });

@@ -4,6 +4,7 @@ import type {
 	ExtensionContext,
 } from "@earendil-works/pi-coding-agent";
 import { appendAskPayload } from "./ask-payload-store.ts";
+import { holdAskRow, settleAskRow } from "./ask-row-liveness.ts";
 import {
 	abortedResponse,
 	invalidPayloadResponse,
@@ -78,6 +79,14 @@ async function executeAskTool(
 	remoteAsk?: RemoteAskRuntime,
 	shutdownSignal?: AbortSignal
 ) {
+	// The transcript row stays live until its final result renders (settleAskRow), so it never
+	// flashes the look of a closed form before that result arrives. Other modes draw no rows.
+	if (ctx.mode === "tui") {
+		holdAskRow(toolCallId);
+	} else {
+		settleAskRow(toolCallId);
+	}
+
 	if (signal?.aborted || shutdownSignal?.aborted) {
 		return abortedResponse(params);
 	}
@@ -124,6 +133,16 @@ async function executeAskTool(
 			details: result,
 		});
 	};
+
+	// DESIGN.md Transcript rows, Form open: the box lists every question as `waiting` from the
+	// start. RPC clients receive tool updates, so only the TUI gets this first report.
+	if (ctx.mode === "tui" && onUpdate) {
+		const result = toAskResult(validation.state);
+		onUpdate({
+			content: [{ type: "text", text: summarizeResult(result) }],
+			details: result,
+		});
+	}
 
 	try {
 		const result =

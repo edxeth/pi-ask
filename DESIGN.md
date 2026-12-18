@@ -1,6 +1,6 @@
 ---
 name: pi-ask ask form
-description: Terminal (pi-tui) form that pi mounts in place of its editor while an ask_user call waits for the user.
+description: Terminal (pi-tui) form that pi mounts in place of its editor while an ask_user call waits for the user, and the ask_user rows in pi's chat transcript.
 ---
 
 # pi-ask ask form
@@ -64,12 +64,40 @@ Terms: **available rows** = terminal rows minus the rows of pi's other dock chil
 - **Opening position**: a new ask and a newly opened tab start at the top of the scroll region, so a scrolling prompt is read first; focus-follow resumes with the first key. (Builder's call, confirmed by the owner in round 4.)
 - **Long typed answer** (verdict A): the custom-answer and note editors show every line inline under their option, without a height cap. While an editor has focus and its block is taller than the scroll region, the option label row sticks at the top of the scroll region and the view keeps the cursor line visible. When the region has a single row, it shows the cursor line instead of the label. Every row of the editor's completion list stays visible.
 
+## Transcript rows
+
+What an `ask_user` call leaves in pi's chat transcript (round 1, 2026-12-18). It follows pi's other tool rows and pi-subagents' `▸ Launch <name>` rows. It uses only pi theme roles and shows everything in full: nothing is cut, long text wraps.
+
+- **Context**: the call's `context` stays as it is today: Markdown with the padding of an assistant message, above the box and outside it.
+- **Box**: the rows sit in a box like pi's default tool shell. The box has `outputPad` columns on each side and one tinted blank row above the header and one below the last row. The background is `toolPendingBg` while the call streams or its form is open in this pi process, `toolSuccessBg` once it has a result, and `toolErrorBg` for an error result. A call with no result and no open form (pi's HTML export of the call, or an unresolved call after a restart) has no background, so an export never marks a finished call as running.
+- **Header** (the call slot; it does not depend on the result): `▸ `, then `Ask` in bold `toolTitle`. With a title, the title follows in bold `accent`, then `· 3 questions` in `dim`. Without a title, `3 questions` follows in `muted`. Use `1 question` for one. While the call streams with no questions yet, the header is `▸ Ask` alone. The header shows no question labels. A long title wraps, and its later rows are indented 2 cells.
+- **Answer rows** (round 1, Columns): one row per question, in order.
+  - `●` in `success` marks an answered question, `○` in `dim` an unanswered one. The label is in `muted`, padded to the widest label, followed by 2 spaces. The answer is in `text` and starts in one shared answer column. When an answer wraps, its later rows start in that column.
+  - Multi-select answers are joined with `, `. An answer the user typed alone starts with `(typed) ` in `dim`.
+  - An unanswered question shows `waiting` in `dim` while the form is open, and `no answer` in `dim` after it closes.
+  - A question note sits on its own row in the answer column: `note ` in `dim`, then the note in `muted`. An option note is `<option> note ` in `dim`, then the note in `muted`, under its answer. Notes also show under an unanswered question.
+  - The presentation note, when some questions were shown as multi-select by the user's setting, is the last row: `Some questions were shown as multi-select by your setting.` in `dim`, starting at the box edge.
+- **Stacked fallback**: when `4 + widest label` is more than 40% of the box's inner width, every question takes two rows: `●`/`○` and the label, then the answer indented 2 cells. Notes are indented 2 cells too. At phone width (46 columns) this applies to labels over about 13 cells.
+- **Form open**: when the form opens, pi-ask reports the empty answers once, so the box lists every question as `waiting` from the start. Each answer change updates the rows, as it does today.
+- **Other endings**: these are one status row under the header, with no answer rows. When a status row wraps, its later rows start after the `✗ ` mark.
+  - User cancel: `✗ Cancelled` in `warning`, then ` · /ask:replay reopens it` in `dim`.
+  - Aborted run: `✗ Stopped, the run was aborted` in `warning`, then the same `dim` hint.
+  - No interactive UI: `✗ Not asked, pi was not in interactive mode` in `warning`.
+- **Invalid payload** (`toolErrorBg`): `✗ Invalid ask` in `error`, then one row per issue: the path in `muted`, then the message in `text`, in the same columns as the answer rows.
+- **Elaborate**: `More detail requested` in bold `accent`, then one row per item: `?` in `accent`, the question label in `muted` in the label column, then the option label (when the item names one) in `text` and ` · ` in `dim`, then the note in `text`. With no items, the rows show the questions that have answers, as `after <answer>`. With nothing at all, the status row stands alone.
+- **No details**: when the result has no ask details (pi's schema check failed), the first text content shows in `muted`, as today.
+- **Collapsed and expanded** (Ctrl+O) look the same, because nothing is ever collapsed.
+- **`ask saved` marker** (round 1, Hide it): the `ask:payload` entry's renderer returns nothing, so pi shows no row and no blank row (pi 0.99 and 1.10 behave the same). The entry, its `/tree` label, `/ask:replay` and restart recovery are unchanged.
+- **`pending ask dismissed` marker** (build review, 2026-12-18): pi-ask writes this entry after a recovered ask is dismissed and also after it is answered, and the entry does not record which. So it reads the neutral `Closed` in `muted`, then ` · /ask:replay reopens it` in `dim`, indented 1 cell like a tool row's padding.
+- **Model-facing text**: the summary text, stored entries, `/tree` labels and remote events do not change. Only the transcript rendering changes.
+
 ## Do's and Don'ts
 
 - Do keep every line of the ask reachable by scrolling at every size; never truncate, clip, collapse or drop a prompt, label, description, preview, answer, key hint or settings description.
 - Do give every mouse action a key path: regular mode has no mouse.
 - Don't let the form take more than its height budget, so the chat stays readable.
-- Don't add colours or glyph sets beyond pi's theme roles and its scrollbar glyphs.
+- Don't add colours or glyph sets beyond pi's theme roles and its scrollbar glyphs. The transcript rows use the form's `●` `○` marks, pi-subagents' `▸`, and `✗` and `?`, the same as other pi tool rows.
+- Do give every state in the transcript rows a mark or a word, so no state depends on colour alone.
 
 ## Build decisions
 
@@ -97,6 +125,10 @@ Terms: **available rows** = terminal rows minus the rows of pi's other dock chil
 - component / header buttons -> `[-]`/`[+]` first in the header row in place of the leading icon (the bar's `●` is removed); `[^]`/`[v]` alone at the right end; the header title is cut from the end so both stay whole (owner, 2026-12-18)
 - component / preview lines wider than the screen -> C: drawings pan sideways with < >, prose wraps; stacked previews lose their border (round 5, 2026-12-15)
 - component / opening position -> top of the scroll region (round 4, 2026-12-15)
+- component group / transcript rows -> Columns: answers in one shared column, stacked when labels are too wide; header `▸ Ask <title> · N questions`; tinted box in every state like other tool rows; `waiting` while the form is open (round 1, 2026-12-18)
+- component / `ask saved` marker -> Hide it: no visible row, the entry stays (round 1, 2026-12-18)
+- component / `pending ask dismissed` marker -> neutral `Closed · /ask:replay reopens it`, because the entry is also written after an answered recovered ask (build review, 2026-12-18)
+- approval / transcript rows build accepted by the owner (build review, 2026-12-18)
 - facts / phone sizes -> measured 46x33, 46x18, 98x10, 69x10 replace the guesses; desktop 109x28 (round 3, 2026-12-15)
 
 ### Layout

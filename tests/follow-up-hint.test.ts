@@ -25,7 +25,7 @@ getAskConfigStore().setConfig({ ...DEFAULT_ASK_CONFIG, notifications: { ...DEFAU
 let tool;
 registerAskTool({ registerTool(value) { tool = value; }, appendEntry() {}, getCommands() { return []; } });
 const params = { context: "Speed matters most for this release.", questions: [{ id: "goal", label: "Goal", prompt: "Choose a goal", options: [{ value: "speed", label: "Speed" }] }] };
-const theme = { fg(_color, text) { return text; }, bg(_color, text) { return text; } };
+const theme = { bold(text) { return text; }, fg(_color, text) { return text; }, bg(_color, text) { return text; } };
 async function interactive(keys) {
   let component;
   const pending = tool.execute("call", params, undefined, () => {}, {

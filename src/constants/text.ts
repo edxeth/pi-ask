@@ -9,6 +9,3 @@ export const ELABORATION_INSTRUCTION =
 export const CANCELLED_SUMMARY = "User cancelled the ask flow";
 export const SUBMITTED_SUMMARY = "User submitted the ask flow";
 export const ELABORATED_SUMMARY = "User asked for elaboration based on notes";
-export const CANCELLED_RESULT_TEXT = "Cancelled";
-export const SUBMITTED_RESULT_TEXT = "Submitted";
-export const ELABORATED_RESULT_TEXT = "Elaboration requested";

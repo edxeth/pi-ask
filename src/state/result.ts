@@ -76,12 +76,12 @@ export function summarizeResult(result: AskResult): string {
 	}
 
 	if (result.mode === "elaborate") {
-		const lines = formatElaborationLines(result, { mode: "summary" });
+		const lines = formatElaborationLines(result);
 
 		return lines.join("\n") || ELABORATED_SUMMARY;
 	}
 
-	const lines = formatResultLines(result, { mode: "summary" });
+	const lines = formatResultLines(result);
 
 	return lines.join("\n") || SUBMITTED_SUMMARY;
 }

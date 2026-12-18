@@ -19,8 +19,15 @@ import { type TSchema, Type } from "typebox";
 import { Value } from "typebox/value";
 import { registerAskTool } from "../src/ask-tool.ts";
 import {
+	holdAskRow,
+	isAskRowLive,
+	registerAskRowStreaming,
+	releaseAskRow,
+	settleAskRow,
+} from "../src/ask-row-liveness.ts";
+import {
 	askToolCallText,
-	askToolResultText,
+	askToolResultRows,
 	type renderAskToolCall,
 } from "../src/ask-tool-helpers.ts";
 import type { AskToolParamsSchema } from "../src/prompt-text.ts";
@@ -375,15 +382,16 @@ test("abort closes an open ask and emits remote completion", async () => {
 	assert.equal(opened, true);
 	assert(component);
 	component.handleInput("1");
+	// The first update is the empty report at form open (DESIGN.md Transcript rows, Form open).
 	assert.deepEqual(
 		updates.map((update) => update.content[0].text),
-		["Goal: Speed"]
+		["Goal: (no answer)", "Goal: Speed"]
 	);
-	assert.deepEqual(updates[0].details.answers.goal.values, ["speed"]);
+	assert.deepEqual(updates[1].details.answers.goal.values, ["speed"]);
 	abort.abort();
 	const result = await pending;
 	component.handleInput("2");
-	assert.equal(updates.length, 1);
+	assert.equal(updates.length, 2);
 	assert.equal(result.details.cancelReason, "aborted");
 	assert.deepEqual(result.details.answers, {});
 	assert.equal(
@@ -969,6 +977,24 @@ const cancelledResult: ResultFixture = {
 	details: { cancelled: true, mode: "submit", questions: [], answers: {} },
 };
 
+/** A result reported while the form is open: Goal answered, Tone not yet. */
+const partialResult: ResultFixture = {
+	content: [{ type: "text", text: "ignored" }],
+	details: {
+		cancelled: false,
+		mode: "submit",
+		questions: twoQuestions.map(({ id, label, prompt }) => ({
+			id,
+			label,
+			prompt,
+			type: "single" as const,
+		})),
+		answers: {
+			goal: { values: ["speed"], labels: ["Speed"], indices: [1] },
+		},
+	},
+};
+
 test("ask_user draws its own rows: the context as a message above the tool header", () => {
 	// Markdown rows use pi's active theme, as assistant messages do.
 	initTheme("dark");
@@ -985,62 +1011,77 @@ test("ask_user draws its own rows: the context as a message above the tool heade
 				pending
 			)
 		),
-		[
-			" The ADR names deepseek-v4.1-flash.",
-			"",
-			" ask_user 2 question(s) (Goal, Tone)",
-		]
+		[" The ADR names deepseek-v4.1-flash.", "", " ▸ Ask 2 questions"]
 	);
 });
 
-test("a call without context shows only the tool header", () => {
+// DESIGN.md Transcript rows, Header: `▸ Ask`, the bold title, `· N questions`; no labels; `▸ Ask`
+// alone while no question has streamed.
+test("the header shows the title and question count, or Ask alone before any question", () => {
 	const { tool } = registerMockTool();
+
+	const header = (args: AskToolCallArgs) =>
+		rows(tool.renderCall(args, plainTheme, pending));
 
 	for (const context of [undefined, " \n "]) {
 		assert.deepEqual(
-			rows(
-				tool.renderCall(
-					{ context, questions: twoQuestions },
-					plainTheme,
-					pending
-				)
-			),
-			[" ask_user 2 question(s) (Goal, Tone)"],
+			header({ context, questions: twoQuestions }),
+			[" ▸ Ask 2 questions"],
 			String(context)
 		);
 	}
+
+	assert.deepEqual(
+		header({ title: "Release plan", questions: twoQuestions.slice(0, 1) }),
+		[" ▸ Ask Release plan · 1 question"]
+	);
+	assert.deepEqual(header({ title: "Release plan" }), [" ▸ Ask"]);
+	assert.deepEqual(header({ context: "Streaming" }).at(-1), " ▸ Ask");
 });
 
 test("a finished call puts its header and result in a box with the result's background", () => {
 	initTheme("dark");
 	const { tool } = registerMockTool();
 	const call = { context: "Read this.", questions: twoQuestions };
-	assert.deepEqual(rows(tool.renderCall(call, plainTheme, succeeded)), [
+	const finished = { ...succeeded, state: { hasResult: true } };
+	assert.deepEqual(rows(tool.renderCall(call, plainTheme, finished)), [
 		" Read this.",
 		"",
 		"<toolSuccessBg>",
-		"<toolSuccessBg> ask_user 2 question(s) (Goal, Tone)",
+		"<toolSuccessBg> ▸ Ask 2 questions",
 	]);
 	assert.deepEqual(
 		rows(tool.renderResult(cancelledResult, undefined, plainTheme, succeeded)),
-		["<toolSuccessBg> Cancelled", "<toolSuccessBg>"]
+		["<toolSuccessBg> ✗ Cancelled · /ask:replay reopens it", "<toolSuccessBg>"]
 	);
-	assert.deepEqual(rows(tool.renderCall(call, plainTheme, failed)).slice(2), [
-		"<toolErrorBg>",
-		"<toolErrorBg> ask_user 2 question(s) (Goal, Tone)",
-	]);
+	assert.deepEqual(
+		rows(
+			tool.renderCall(call, plainTheme, {
+				...failed,
+				state: { hasResult: true },
+			})
+		).slice(2),
+		["<toolErrorBg>", "<toolErrorBg> ▸ Ask 2 questions"]
+	);
 
 	const invalid: ResultFixture = {
 		content: [{ type: "text", text: "ignored" }],
 		details: {
 			...cancelledResult.details,
-			error: { kind: "invalid_input", issues: [] },
+			error: {
+				kind: "invalid_input",
+				issues: [{ path: "context", message: "Context is required" }],
+			},
 		},
 	};
 
 	assert.deepEqual(
 		rows(tool.renderResult(invalid, undefined, plainTheme, failed)),
-		["<toolErrorBg> Invalid tool payload", "<toolErrorBg>"]
+		[
+			"<toolErrorBg> ✗ Invalid ask",
+			"<toolErrorBg>   context  Context is required",
+			"<toolErrorBg>",
+		]
 	);
 
 	const schemaError: ResultFixture = {
@@ -1062,32 +1103,33 @@ test("a finished call puts its header and result in a box with the result's back
 	);
 });
 
-// DESIGN.md Overview: everything shown in full. The header keeps every question label and wraps at the width.
-test("the ask_user header shows every label in full and wraps within the width", () => {
+// DESIGN.md Overview and Transcript rows, Header: a long title wraps, its later rows indented 2
+// cells, and nothing is cut.
+test("a long title wraps within the width with its later rows indented", () => {
 	const words = Array.from(
 		{ length: 12 },
 		(_, index) => `Rollbackstrategy${String.fromCharCode(65 + index)}`
 	);
 
-	const questions = words.map((label, index) => ({
-		label,
-		options: [],
-		prompt: "Q?",
-		id: `q${index}`,
-	}));
-
 	const { tool } = registerMockTool();
 
 	for (const state of [pending, succeeded, { ...pending, outputPad: 3 }]) {
+		const pad = "outputPad" in state ? state.outputPad : 1;
 		// The plain theme marks a background with a <token> tag, which takes no columns.
+
 		const lines = tool
-			.renderCall({ questions }, plainTheme, state)
+			.renderCall(
+				{ title: words.join(" "), questions: twoQuestions },
+				plainTheme,
+				state
+			)
 			.render(46)
-			.map((line) => line.replace(ANSI_RE, "").replace(BG_TAG_RE, ""));
+			.map((line) => line.replace(ANSI_RE, "").replace(BG_TAG_RE, ""))
+			.filter((line) => line.trim());
 
-		const text = lines.join(" ");
+		const text = lines.join(" ").replace(/\s+/g, " ");
 
-		for (const word of words) {
+		for (const word of [...words, "· 2 questions"]) {
 			assert(text.includes(word), `${word} in ${JSON.stringify(state)}`);
 		}
 
@@ -1096,15 +1138,38 @@ test("the ask_user header shows every label in full and wraps within the width",
 		}
 
 		assert(lines.length > 2, "the header wraps to several lines");
+
+		for (const line of lines.slice(1)) {
+			assert(line.startsWith(" ".repeat(pad + 2)), line);
+		}
 	}
 });
 
-test("answers reported while the form is open show without a box", () => {
+// DESIGN.md Transcript rows, Box: `toolPendingBg` only while the call streams or its form is
+// open in this pi process; with no result and no open form there is no background.
+test("a partial result has the pending background only while its form is open", () => {
 	const { tool } = registerMockTool();
+	const open = { ...pending, toolCallId: "call-open-form" };
+
 	assert.deepEqual(
-		rows(tool.renderResult(cancelledResult, undefined, plainTheme, pending)),
-		[" Cancelled"]
+		rows(tool.renderResult(partialResult, undefined, plainTheme, open)),
+		[" ● Goal  Speed", " ○ Tone  no answer"]
 	);
+
+	holdAskRow("call-open-form");
+
+	try {
+		assert.deepEqual(
+			rows(tool.renderResult(partialResult, undefined, plainTheme, open)),
+			[
+				"<toolPendingBg> ● Goal  Speed",
+				"<toolPendingBg> ○ Tone  waiting",
+				"<toolPendingBg>",
+			]
+		);
+	} finally {
+		settleAskRow("call-open-form");
+	}
 });
 
 test("ask_user rows follow pi's tool padding setting", () => {
@@ -1113,35 +1178,47 @@ test("ask_user rows follow pi's tool padding setting", () => {
 	const call = { context: "Read this.", questions: [] };
 	assert.deepEqual(
 		rows(tool.renderCall(call, plainTheme, { ...pending, outputPad: 3 })),
-		["   Read this.", "", "   ask_user 0 question(s)"]
+		["   Read this.", "", "   ▸ Ask"]
 	);
 	assert.deepEqual(
 		rows(
-			tool.renderCall(call, plainTheme, { ...succeeded, outputPad: 3 })
+			tool.renderCall(call, plainTheme, {
+				...succeeded,
+				outputPad: 3,
+				state: { hasResult: true },
+			})
 		).slice(2),
-		["<toolSuccessBg>", "<toolSuccessBg>   ask_user 0 question(s)"]
+		["<toolSuccessBg>", "<toolSuccessBg>   ▸ Ask"]
 	);
 });
 
-test("a finished ask_user call draws the box of pi's default tool shell below its context", () => {
-	initTheme("dark");
-	const { definition } = registerMockTool();
-
+/** A tool row as pi's TUI builds it for the ask_user definition of `registerMockTool`. */
+function toolRow(
+	definition: AskToolDefinition,
+	toolCallId: string,
+	args: AskToolCallArgs
+) {
 	// SAFETY: ToolExecutionComponent calls only requestRender() on its TUI.
 	const ui = { requestRender: noop } as TUI;
-	const args = { context: "Read this first.", questions: twoQuestions };
 
-	const ours = new ToolExecutionComponent(
+	return new ToolExecutionComponent(
 		"ask_user",
-		"call-ours",
+		toolCallId,
 		args,
 		{},
 		definition,
 		ui,
 		process.cwd()
 	);
+}
 
-	// The default shell around the plain text rows that ask_user drew before it had context.
+test("a finished ask_user call draws the box of pi's default tool shell below its context", () => {
+	initTheme("dark");
+	const { definition } = registerMockTool();
+	const args = { context: "Read this first.", questions: twoQuestions };
+	const ours = toolRow(definition, "call-ours", args);
+
+	// The default shell around the same header and result rows, without the context.
 	// pi 1.0 exports this Pick as ToolRenderers; pi 0.99 does not.
 	const referenceRenderers: Pick<
 		ToolDefinition<TSchema, AskResult>,
@@ -1153,17 +1230,14 @@ test("a finished ask_user call draws the box of pi's default tool shell below it
 			// are ask_user call arguments.
 			new Text(askToolCallText(callArgs as AskToolCallArgs, theme), 0, 0),
 		renderResult: (result, _options, theme) =>
-			new Text(askToolResultText(result, theme), 0, 0),
+			new Text(askToolResultRows(result, theme, 58, false).join("\n"), 0, 0),
 	};
 
-	const reference = new ToolExecutionComponent(
-		"ask_user",
+	// SAFETY: as in toolRow; the reference definition draws through the same theme.
+	const reference = toolRow(
+		referenceRenderers as AskToolDefinition,
 		"call-reference",
-		args,
-		{},
-		referenceRenderers,
-		ui,
-		process.cwd()
+		args
 	);
 
 	for (const component of [ours, reference]) {
@@ -1180,6 +1254,150 @@ test("a finished ask_user call draws the box of pi's default tool shell below it
 		ourRows.slice(0, -4).map((line) => line.replace(ANSI_RE, "").trimEnd()),
 		["", " Read this first.", ""]
 	);
+});
+
+/** Emits pi's message events to the handlers that `registerAskRowStreaming` adds. */
+function streamingEvents() {
+	const handlers = new Map<string, (event: any) => void>();
+
+	// SAFETY: registerAskRowStreaming subscribes only to message_update and message_end, whose
+	// handlers this fake stores by name and calls with the events built below.
+	const pi: Pick<ExtensionAPI, "on"> = {
+		on(event: string, handler: (event: any) => void) {
+			handlers.set(event, handler);
+		},
+	} as Pick<ExtensionAPI, "on">;
+
+	registerAskRowStreaming(pi);
+
+	const message = (id: string, stopReason = "toolUse") => ({
+		role: "assistant",
+		stopReason,
+		content: [{ type: "toolCall", id, name: "ask_user", arguments: {} }],
+	});
+
+	return {
+		delta(id: string) {
+			handlers.get("message_update")?.({
+				type: "message_update",
+				message: message(id),
+				assistantMessageEvent: {
+					type: "toolcall_delta",
+					contentIndex: 0,
+					delta: "{",
+					partial: message(id),
+				},
+			});
+		},
+		end(id: string, stopReason: string) {
+			handlers.get("message_end")?.({
+				type: "message_end",
+				message: message(id, stopReason),
+			});
+		},
+	};
+}
+
+// pi exports no handle on its active theme; ToolExecutionComponent draws with this module's.
+const piThemeModule = await import(
+	new URL(
+		"modes/interactive/theme/theme.js",
+		import.meta.resolve("@earendil-works/pi-coding-agent")
+	).href
+);
+
+const ROW_BGS = ["toolPendingBg", "toolSuccessBg", "toolErrorBg"] as const;
+
+/** The background token of each rendered row that has one. */
+function backgrounds(lines: readonly string[]): string[] {
+	return lines.flatMap((line) =>
+		[...ROW_BGS].filter((token) =>
+			line.includes(piThemeModule.theme.getBgAnsi(token))
+		)
+	);
+}
+
+// DESIGN.md Transcript rows, Box: pending while the call streams or runs in this pi process, the
+// result's background once it has one; one tinted blank row above the header and one below the
+// last row, also before the first result arrives.
+test("a live call has the pending box from streaming to its final result", () => {
+	initTheme("dark");
+	const { definition } = registerMockTool();
+	const events = streamingEvents();
+	const row = toolRow(definition, "call-live", { questions: twoQuestions });
+
+	events.delta("call-live");
+	row.updateArgs({ questions: twoQuestions });
+	const streamed = row.render(60);
+	assert.deepEqual(backgrounds(streamed), Array(3).fill("toolPendingBg"));
+	assert.deepEqual(
+		streamed.map((line) => line.replace(ANSI_RE, "").trim()),
+		["", "", "▸ Ask 2 questions", ""]
+	);
+
+	row.setArgsComplete();
+	row.markExecutionStarted();
+	holdAskRow("call-live");
+	row.updateResult({ ...partialResult, isError: false }, true);
+	const open = row.render(60);
+	assert.deepEqual(backgrounds(open), Array(5).fill("toolPendingBg"));
+	assert.deepEqual(
+		open.map((line) => line.replace(ANSI_RE, "").trim()),
+		["", "", "▸ Ask 2 questions", "● Goal  Speed", "○ Tone  waiting", ""]
+	);
+
+	row.updateResult({ ...partialResult, isError: false });
+	const done = row.render(60);
+	assert.deepEqual(backgrounds(done), Array(5).fill("toolSuccessBg"));
+	assert.equal(
+		done.map((line) => line.replace(ANSI_RE, "").trim())[4],
+		"○ Tone  no answer"
+	);
+	assert.equal(isAskRowLive("call-live"), false);
+});
+
+// DESIGN.md Transcript rows, Box: a call with no result and no open form has no background. pi
+// rebuilds rows from a session file without marking their arguments complete.
+test("a call rebuilt from the session or aborted while streaming has no pending background", () => {
+	initTheme("dark");
+	const { definition } = registerMockTool();
+	const events = streamingEvents();
+
+	const restored = toolRow(definition, "call-restored", {
+		questions: twoQuestions,
+	});
+
+	assert.deepEqual(backgrounds(restored.render(60)), []);
+	assert.deepEqual(
+		restored.render(60).map((line) => line.replace(ANSI_RE, "").trimEnd()),
+		["", " ▸ Ask 2 questions"]
+	);
+
+	const aborted = toolRow(definition, "call-aborted", { questions: [] });
+	events.delta("call-aborted");
+	assert.deepEqual(
+		backgrounds(aborted.render(60)),
+		Array(3).fill("toolPendingBg")
+	);
+	events.end("call-aborted", "aborted");
+	assert.deepEqual(backgrounds(aborted.render(60)), []);
+});
+
+// DESIGN.md Transcript rows, Box: a recovered form's row is pending while the form is open and
+// loses the background when it closes without a result; the row is redrawn then.
+test("a recovered ask's row is pending while its form is open and plain after", () => {
+	initTheme("dark");
+	const { definition } = registerMockTool();
+
+	const row = toolRow(definition, "call-recovered", {
+		questions: twoQuestions,
+	});
+
+	row.render(60);
+	holdAskRow("call-recovered");
+	assert.deepEqual(backgrounds(row.render(60)), Array(3).fill("toolPendingBg"));
+	releaseAskRow("call-recovered");
+	assert.deepEqual(backgrounds(row.render(60)), []);
 });
 
 test("pi's HTML export draws a finished call without a pending background", async () => {
@@ -1214,13 +1432,13 @@ test("pi's HTML export draws a finished call without a pending background", asyn
 		cwd: process.cwd(),
 	});
 
-	const call = html.renderCall("call-1", "ask_user", {
+	const call = html.renderCall("call-export", "ask_user", {
 		context: "Read this first.",
 		questions: twoQuestions,
 	});
 
 	assert.ok(call.includes("Read this first."));
-	assert.ok(call.includes("ask_user 2 question(s)"));
+	assert.ok(call.includes("▸ Ask 2 questions"));
 	assert.equal(call.includes("background-color"), false);
 	const content = cancelledResult.content;
 
@@ -1229,7 +1447,7 @@ test("pi's HTML export draws a finished call without a pending background", asyn
 		[true, "toolErrorBg"],
 	] as const) {
 		const result = html.renderResult(
-			"call-1",
+			"call-export",
 			"ask_user",
 			content,
 			cancelledResult.details,
@@ -1242,6 +1460,50 @@ test("pi's HTML export draws a finished call without a pending background", asyn
 		);
 		assert.equal(result.expanded.includes("rgb(1,1,1)"), false);
 	}
+});
+
+// DESIGN.md Transcript rows, Form open: the TUI reports the empty answers once when the form
+// opens, so the box lists every question as `waiting`. RPC clients get no such update
+// (tests/rpc-ask.test.ts asserts their update lists).
+test("a TUI ask reports its empty answers once when the form opens", async () => {
+	const { tool } = registerMockTool();
+	let component: FormInput | undefined;
+	const updates: ResultFixture[] = [];
+
+	const resultPromise = tool.execute(
+		"call-first-report",
+		sampleParams(),
+		undefined,
+		(update: ResultFixture) => updates.push(update),
+		{
+			cwd: process.cwd(),
+			mode: "tui",
+			ui: {
+				setWorkingVisible() {
+					// Visibility does not affect this update test.
+				},
+				custom(factory: CustomFactory) {
+					return new Promise((resolve) => {
+						component = formInput(
+							factory(inputOnlyTui(), plainUiTheme(), noKeybindings(), resolve)
+						);
+					});
+				},
+			},
+		}
+	);
+
+	await new Promise((resolve) => setImmediate(resolve));
+	assert(component);
+	assert.equal(updates.length, 1);
+	assert.deepEqual(updates[0]?.details.answers, {});
+	assert.deepEqual(
+		updates[0]?.details.questions?.map((question) => question.id),
+		["goal"]
+	);
+	component.handleInput("\x1b");
+	await resultPromise;
+	assert.equal(updates.length, 1);
 });
 
 test("ask_user asks the skill provider to deliver after a submitted tool result", async () => {

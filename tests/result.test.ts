@@ -1,8 +1,11 @@
 import assert from "node:assert/strict";
 import test from "node:test";
-import { renderResultText } from "../src/result.ts";
+import type { Theme } from "@earendil-works/pi-coding-agent";
+import { transcriptRows } from "../src/result.ts";
 import { createInitialState } from "../src/state/create.ts";
 import { summarizeResult, toAskResult } from "../src/state/result.ts";
+import { transcriptLines } from "../src/transcript-layout.ts";
+import type { AskResult } from "../src/types.ts";
 import {
 	applyNumberShortcut,
 	confirmCurrentSelection,
@@ -14,6 +17,19 @@ import {
 	submitCustomAnswer,
 	toggleCurrentMultiOption,
 } from "../src/state/transitions.ts";
+
+// SAFETY: the transcript layout colours through fg() and bold() only.
+const plainTheme = {
+	bold: (text: string) => text,
+	fg: (_token: string, text: string) => text,
+} as Theme;
+
+/** The transcript rows of a result (DESIGN.md Transcript rows), after its form closed. */
+function renderedRows(result: AskResult, width = 80): string[] {
+	return transcriptLines(transcriptRows(result), plainTheme, width, false).map(
+		(line) => line.trimEnd()
+	);
+}
 
 test("summarizeResult formats selected answers", () => {
 	let state = createInitialState({
@@ -34,7 +50,7 @@ test("summarizeResult formats selected answers", () => {
 	const result = toAskResult(state);
 
 	assert.equal(summarizeResult(result), "Style: Rich");
-	assert.equal(renderResultText(result), "✓ Style: Rich");
+	assert.deepEqual(renderedRows(result), ["● Style  Rich"]);
 });
 
 test("submitted results surface unanswered questions without serializing answers", () => {
@@ -66,10 +82,10 @@ test("submitted results surface unanswered questions without serializing answers
 		summarizeResult(result),
 		"Architecture: Encrypted\nSecret sources: (no answer)"
 	);
-	assert.equal(
-		renderResultText(result),
-		"✓ Architecture: Encrypted\n? Secret sources: (no answer)"
-	);
+	assert.deepEqual(renderedRows(result), [
+		"● Architecture    Encrypted",
+		"○ Secret sources  no answer",
+	]);
 });
 
 test("submitted results surface every question when all are unanswered", () => {
@@ -97,10 +113,10 @@ test("submitted results surface every question when all are unanswered", () => {
 		summarizeResult(result),
 		"Scope: (no answer)\nTests: (no answer)"
 	);
-	assert.equal(
-		renderResultText(result),
-		"? Scope: (no answer)\n? Tests: (no answer)"
-	);
+	assert.deepEqual(renderedRows(result), [
+		"○ Scope  no answer",
+		"○ Tests  no answer",
+	]);
 });
 
 test("single questions presented as multi preserve requested type in results", () => {
@@ -139,10 +155,10 @@ test("single questions presented as multi preserve requested type in results", (
 		summarizeResult(result),
 		"Scope: Docs, Tests\nNote: Some questions were presented as multi-select by user preference."
 	);
-	assert.equal(
-		renderResultText(result),
-		"✓ Scope: Docs, Tests\n  Note: Some questions were presented as multi-select by user preference."
-	);
+	assert.deepEqual(renderedRows(result), [
+		"● Scope  Docs, Tests",
+		"Some questions were shown as multi-select by your setting.",
+	]);
 });
 
 test("presentation override summary uses one compact note", () => {
@@ -218,10 +234,9 @@ test("summaries include custom text answers", () => {
 	const result = toAskResult(state);
 
 	assert.equal(summarizeResult(result), "Notes: Please include examples");
-	assert.equal(
-		renderResultText(result),
-		"✓ Notes: (wrote) Please include examples"
-	);
+	assert.deepEqual(renderedRows(result), [
+		"● Notes  (typed) Please include examples",
+	]);
 });
 
 test("multi-select summaries include selected options and custom text", () => {
@@ -254,7 +269,7 @@ test("multi-select summaries include selected options and custom text", () => {
 		optionNotes: undefined,
 	});
 	assert.equal(summarizeResult(result), "Frameworks: React, SolidStart");
-	assert.equal(renderResultText(result), "✓ Frameworks: React, SolidStart");
+	assert.deepEqual(renderedRows(result), ["● Frameworks  React, SolidStart"]);
 });
 
 test("summaries and result text include question and selected option notes", () => {
@@ -287,14 +302,11 @@ test("summaries and result text include question and selected option notes", () 
 			"Framework / Vue note: Team has prior experience",
 		].join("\n")
 	);
-	assert.equal(
-		renderResultText(result),
-		[
-			"✓ Framework: Vue",
-			"  note: Need SSR support",
-			"  Vue note: Team has prior experience",
-		].join("\n")
-	);
+	assert.deepEqual(renderedRows(result), [
+		"● Framework  Vue",
+		"             note Need SSR support",
+		"             Vue note Team has prior experience",
+	]);
 });
 
 test("unselected option notes are omitted from the submitted result", () => {
@@ -318,7 +330,7 @@ test("unselected option notes are omitted from the submitted result", () => {
 	const result = toAskResult(state);
 
 	assert.equal(result.answers.framework.optionNotes, undefined);
-	assert.equal(renderResultText(result), "✓ Framework: Vue");
+	assert.deepEqual(renderedRows(result), ["● Framework  Vue"]);
 });
 
 test("question-note-only results still render note content", () => {
@@ -344,10 +356,10 @@ test("question-note-only results still render note content", () => {
 		},
 	};
 
-	assert.equal(
-		renderResultText(result),
-		"? Scope: (no answer)\n  note: Prefer incremental changes"
-	);
+	assert.deepEqual(renderedRows(result), [
+		"○ Scope  no answer",
+		"         note Prefer incremental changes",
+	]);
 	assert.equal(
 		summarizeResult(result),
 		"Scope: (no answer)\nScope note: Prefer incremental changes"
@@ -437,13 +449,11 @@ test("elaborate results include unselected notes in summary and render output", 
 			'User asked to elaborate on question "Pick a framework" option "React" with note "Legacy codebase"',
 		].join("\n")
 	);
-	assert.equal(
-		renderResultText(result),
-		[
-			'User asked to elaborate on question "Pick a framework" with note "Need SSR support"',
-			'User asked to elaborate on question "Pick a framework" option "React" with note "Legacy codebase"',
-		].join("\n")
-	);
+	assert.deepEqual(renderedRows(result), [
+		"More detail requested",
+		"? Framework  Need SSR support",
+		"? Framework  React · Legacy codebase",
+	]);
 });
 
 test("elaborate results keep committed answers alongside elaboration context", () => {
@@ -512,10 +522,10 @@ test("elaborate results keep committed answers alongside elaboration context", (
 		summarizeResult(result),
 		'User asked to elaborate on question "Pick a framework" after current answer "Vue" with note "Compare tradeoffs"'
 	);
-	assert.equal(
-		renderResultText(result),
-		'User asked to elaborate on question "Pick a framework" after current answer "Vue" with note "Compare tradeoffs"'
-	);
+	assert.deepEqual(renderedRows(result), [
+		"More detail requested",
+		"? Framework  Compare tradeoffs",
+	]);
 });
 
 test("elaboration summary includes custom answers in note context", () => {
@@ -544,10 +554,10 @@ test("elaboration summary includes custom answers in note context", () => {
 		summarizeResult(result),
 		'User asked to elaborate on question "Pick a framework" after current answer "SolidStart" with note "Compare tradeoffs"'
 	);
-	assert.equal(
-		renderResultText(result),
-		'User asked to elaborate on question "Pick a framework" after current answer "SolidStart" with note "Compare tradeoffs"'
-	);
+	assert.deepEqual(renderedRows(result), [
+		"More detail requested",
+		"? Framework  Compare tradeoffs",
+	]);
 	assert.deepEqual(result.elaboration?.items[0]?.answer, {
 		values: ["SolidStart"],
 		labels: ["SolidStart"],
@@ -582,10 +592,10 @@ test("elaboration summary includes answered custom text even without notes", () 
 		summarizeResult(result),
 		'User asked to elaborate on question "What kind of ask_user showcase would you like?" after current answer "teeeel meee whyyyyy"'
 	);
-	assert.equal(
-		renderResultText(result),
-		'User asked to elaborate on question "What kind of ask_user showcase would you like?" after current answer "teeeel meee whyyyyy"'
-	);
+	assert.deepEqual(renderedRows(result), [
+		"More detail requested",
+		"? Goal  after teeeel meee whyyyyy",
+	]);
 	assert.deepEqual(result.elaboration?.items, []);
 });
 
@@ -679,7 +689,7 @@ test("invalid tool payload result is attributed to the tool call", () => {
 		},
 	};
 
-	assert.equal(renderResultText(result), "Invalid tool payload");
+	assert.deepEqual(renderedRows(result), ["✗ Invalid ask"]);
 });
 
 test("cancelled result hides unanswered questions", () => {
@@ -699,5 +709,175 @@ test("cancelled result hides unanswered questions", () => {
 	};
 
 	assert.equal(summarizeResult(result), "User cancelled the ask flow");
-	assert.equal(renderResultText(result), "Cancelled");
+	assert.deepEqual(renderedRows(result), [
+		"✗ Cancelled · /ask:replay reopens it",
+	]);
+});
+
+/** A submitted result with one answered question per label, for the layout cases below. */
+function answeredResult(
+	questions: Array<{ label: string; answer?: string; note?: string }>
+): AskResult {
+	return {
+		cancelled: false,
+		mode: "submit",
+		questions: questions.map(({ label }, index) => ({
+			id: `q${index}`,
+			label,
+			prompt: "Q?",
+			type: "single",
+		})),
+		answers: Object.fromEntries(
+			questions.flatMap(({ answer, note }, index) =>
+				answer === undefined && note === undefined
+					? []
+					: [
+							[
+								`q${index}`,
+								{
+									values: answer ? [answer] : [],
+									labels: answer ? [answer] : [],
+									indices: answer ? [1] : [],
+									note,
+								},
+							],
+						]
+			)
+		),
+	};
+}
+
+// DESIGN.md Transcript rows, Stacked fallback: columns while 4 + the widest label is at most 40%
+// of the inner width; past that, label and answer take a row each, the answer indented 2 cells.
+test("answer rows use one answer column until the labels pass 40% of the width, then stack", () => {
+	const fits = answeredResult([
+		{ label: "Rollout strategy", answer: "Canary first", note: "Watch errors" },
+	]);
+
+	// 4 + 16 = 20 cells is 40% of 50.
+	assert.deepEqual(
+		transcriptLines(transcriptRows(fits), plainTheme, 50, false),
+		[
+			"● Rollout strategy  Canary first",
+			"                    note Watch errors",
+		]
+	);
+
+	const wide = answeredResult([
+		{
+			label: "Rollout strategyX",
+			answer: "Canary first",
+			note: "Watch errors",
+		},
+		{ label: "Push" },
+	]);
+
+	assert.deepEqual(
+		transcriptLines(transcriptRows(wide), plainTheme, 50, false),
+		[
+			"● Rollout strategyX",
+			"  Canary first",
+			"  note Watch errors",
+			"○ Push",
+			"  no answer",
+		]
+	);
+});
+
+// DESIGN.md Transcript rows, Answer rows: a wrapped answer continues in the answer column.
+test("a long answer wraps with its later rows in the answer column", () => {
+	const result = answeredResult([
+		{ label: "Push", answer: "Mention the new Forgejo source first" },
+		{ label: "Tag" },
+	]);
+
+	const lines = transcriptLines(transcriptRows(result), plainTheme, 24, false);
+	assert.deepEqual(
+		lines.map((line) => line.trimEnd()),
+		[
+			"● Push  Mention the new",
+			"        Forgejo source",
+			"        first",
+			"○ Tag   no answer",
+		]
+	);
+});
+
+// DESIGN.md Transcript rows, Answer rows: `waiting` while the form is open, `no answer` after.
+test("an unanswered question reads waiting while the form is open and no answer after", () => {
+	const result = answeredResult([{ label: "Scope" }]);
+	const rows = transcriptRows(result);
+	assert.deepEqual(transcriptLines(rows, plainTheme, 80, true), [
+		"○ Scope  waiting",
+	]);
+	assert.deepEqual(transcriptLines(rows, plainTheme, 80, false), [
+		"○ Scope  no answer",
+	]);
+});
+
+// DESIGN.md Transcript rows, Other endings and Invalid payload: one status row, no answer rows.
+test("every ending without answers shows its own status row", () => {
+	const ended = (cancelReason?: AskResult["cancelReason"]): AskResult => ({
+		...answeredResult([{ label: "Scope", answer: "Docs" }]),
+		cancelled: true,
+		cancelReason,
+	});
+
+	assert.deepEqual(renderedRows(ended("user")), [
+		"✗ Cancelled · /ask:replay reopens it",
+	]);
+	assert.deepEqual(renderedRows(ended("aborted")), [
+		"✗ Stopped, the run was aborted · /ask:replay reopens it",
+	]);
+	assert.deepEqual(renderedRows(ended("ui_unavailable")), [
+		"✗ Not asked, pi was not in interactive mode",
+	]);
+	assert.deepEqual(
+		renderedRows({
+			...ended("invalid_input"),
+			error: {
+				kind: "invalid_input",
+				issues: [
+					{ path: "context", message: "Context is required" },
+					{ path: "questions/0/id", message: "Expected string" },
+				],
+			},
+		}),
+		[
+			"✗ Invalid ask",
+			"  context         Context is required",
+			"  questions/0/id  Expected string",
+		]
+	);
+});
+
+// DESIGN.md Transcript rows, Other endings: a status row that wraps keeps its later rows after the
+// `✗ ` mark (owner review, 2026-12-18: the aborted row wrapped to the box edge at phone width).
+test("a wrapped status row keeps its later rows after the mark", () => {
+	const lines = renderedRows(
+		{
+			...answeredResult([{ label: "Scope" }]),
+			cancelled: true,
+			cancelReason: "aborted",
+		},
+		44
+	);
+
+	assert.ok(lines.length > 1, lines.join("\n"));
+
+	for (const line of lines.slice(1)) {
+		assert.match(line, /^ {2}\S/, line);
+	}
+});
+
+// DESIGN.md Transcript rows, Elaborate: with nothing to show, the status row stands alone.
+test("an elaborate result with no items and no answers shows only its status row", () => {
+	assert.deepEqual(
+		renderedRows({
+			...answeredResult([{ label: "Scope" }]),
+			mode: "elaborate",
+			elaboration: { instruction: "", items: [], nextAction: "clarify" },
+		}),
+		["More detail requested"]
+	);
 });

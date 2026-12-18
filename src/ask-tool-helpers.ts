@@ -7,14 +7,25 @@ import {
 	stripFrontmatter,
 	type ToolRenderResultOptions,
 } from "@earendil-works/pi-coding-agent";
-import { Box, Container, Markdown, Spacer, Text } from "@earendil-works/pi-tui";
+import {
+	type Component,
+	Container,
+	Markdown,
+	Spacer,
+	visibleWidth,
+} from "@earendil-works/pi-tui";
 import { type Static, Type } from "typebox";
 import { Value } from "typebox/value";
 import {
 	ASK_ELABORATION_INSTRUCTION,
 	type AskToolParamsSchema,
 } from "./prompt-text.ts";
-import { renderResultText } from "./result.ts";
+import {
+	isAskRowLive,
+	noteAskRowRedraw,
+	settleAskRow,
+} from "./ask-row-liveness.ts";
+import { transcriptRows } from "./result.ts";
 import {
 	type ResolvedSkill,
 	resolveSkillReferences,
@@ -23,6 +34,7 @@ import {
 import { createInitialState } from "./state/create.ts";
 import { collectValidationIssues } from "./state/normalize.ts";
 import { summarizeResult, toAskResult } from "./state/result.ts";
+import { hangingRows, transcriptLines } from "./transcript-layout.ts";
 import type { AskParams, AskResult, AskValidationIssue } from "./types.ts";
 
 interface ValidateParamsOptions {
@@ -246,12 +258,27 @@ const DeliveredOutcomeSchema = Type.Object({
 
 type ToolTheme = ExtensionContext["ui"]["theme"];
 
-/** What pi's tool render context says about the row. */
+/** The background tokens of pi's tool rows. */
+type ToolRowBg = "toolPendingBg" | "toolSuccessBg" | "toolErrorBg";
+
+/** What pi's tool render context says about the row; tests pass only what a case needs. */
 interface ToolRowState {
+	/** False while pi still streams the call's arguments; pi 0.99 and later pass it. */
+	argsComplete?: boolean;
+	/** Redraws this tool row. */
+	invalidate?: () => void;
 	isError: boolean;
 	isPartial: boolean;
 	/** pi's outputPad setting; hosts from before that setting pass none. */
 	outputPad?: number;
+	/** State pi shares between the call and the result renders of one row. */
+	state?: AskRowState;
+	toolCallId?: string;
+}
+
+/** What the result render tells the call render of the same row. */
+interface AskRowState {
+	hasResult?: boolean;
 }
 
 // pi pads tool rows by its outputPad setting. Hosts from before that setting pad by one
@@ -263,32 +290,82 @@ function outputPad(state: ToolRowState): number {
 }
 
 /**
- * A finished call's rows in the box that pi's default tool shell draws: the background of the
- * result's state, one blank row above the header and one below the result. A pending call has
- * no box. pi's HTML exporter renders every call as pending and puts it in its own status box,
- * so a pending background there would mark finished calls as running.
+ * The background of the row's box: the result's state once the result is final, pending while
+ * the call is live in this pi process, and none otherwise. pi's HTML exporter and the rows it
+ * rebuilds from a session report a partial call the same way, so an export never shows a
+ * finished call as running.
  */
-function finishedRows(
-	theme: ToolTheme,
-	state: ToolRowState,
-	...children: Array<Text | Spacer>
-): Box {
-	const token = state.isError ? "toolErrorBg" : "toolSuccessBg";
-
-	const box = new Box(outputPad(state), 0, (text: string) =>
-		theme.bg(token, text)
-	);
-
-	for (const child of children) {
-		box.addChild(child);
+function rowBackground(state: ToolRowState): ToolRowBg | undefined {
+	if (!state.isPartial) {
+		return state.isError ? "toolErrorBg" : "toolSuccessBg";
 	}
 
-	return box;
+	return isAskRowLive(state.toolCallId) ? "toolPendingBg" : undefined;
+}
+
+/** Which tinted blank rows a part of the box draws: the call's top, the last part's bottom. */
+interface BoxEdges {
+	bottom: boolean;
+	top: boolean;
+}
+
+/**
+ * Part of the box that pi's default tool shell draws: `outputPad` columns on each side and the
+ * row background, decided when the part renders, so the open form's state is current. A part
+ * with no background has no box: no blank rows, only the left padding.
+ */
+class AskBoxPart implements Component {
+	private readonly lines: (width: number) => string[];
+	private readonly look: () => { bg: ToolRowBg | undefined; edges: BoxEdges };
+	private readonly pad: number;
+	private readonly theme: ToolTheme;
+
+	constructor(
+		theme: ToolTheme,
+		pad: number,
+		look: () => { bg: ToolRowBg | undefined; edges: BoxEdges },
+		lines: (width: number) => string[]
+	) {
+		this.theme = theme;
+		this.pad = pad;
+		this.look = look;
+		this.lines = lines;
+	}
+
+	render(width: number): string[] {
+		const { bg, edges } = this.look();
+		const pad = Math.max(0, Math.min(this.pad, Math.floor((width - 1) / 2)));
+		const inner = Math.max(1, width - pad * 2);
+		const margin = " ".repeat(pad);
+		const content = this.lines(inner).map((line) => margin + line);
+
+		if (!bg) {
+			return content;
+		}
+
+		const rows = [
+			...(edges.top ? [""] : []),
+			...content,
+			...(edges.bottom ? [""] : []),
+		];
+
+		return rows.map((row) =>
+			this.theme.bg(
+				bg,
+				row + " ".repeat(Math.max(0, width - visibleWidth(row)))
+			)
+		);
+	}
+
+	invalidate(): void {
+		// Every render reads the row state again; nothing is cached.
+	}
 }
 
 /**
  * ask_user draws its own rows (`renderShell: "self"`): the call's `context` renders as a
- * message, then the header row.
+ * message, then the box with the header row. The box ends below the header until a result
+ * continues it.
  */
 export function renderAskToolCall(
 	params: AskToolCallArgs,
@@ -296,11 +373,17 @@ export function renderAskToolCall(
 	state: ToolRowState
 ) {
 	const pad = outputPad(state);
-	const header = askToolCallText(params, theme);
+	noteAskRowRedraw(state.toolCallId, state.invalidate);
 
-	const headerRows = state.isPartial
-		? new Text(header, pad, 0)
-		: finishedRows(theme, state, new Spacer(1), new Text(header, 0, 0));
+	const header = new AskBoxPart(
+		theme,
+		pad,
+		() => ({
+			bg: rowBackground(state),
+			edges: { top: true, bottom: !state.state?.hasResult },
+		}),
+		(width) => hangingRows(askToolCallText(params, theme), width, 2, "")
+	);
 
 	// pi renders streamed arguments before it validates them.
 	const context = Value.Check(StringSchema, params.context)
@@ -308,13 +391,13 @@ export function renderAskToolCall(
 		: "";
 
 	if (!context) {
-		return headerRows;
+		return header;
 	}
 
 	const rows = new Container();
 	rows.addChild(new Markdown(context, pad, 0, getMarkdownTheme()));
 	rows.addChild(new Spacer(1));
-	rows.addChild(headerRows);
+	rows.addChild(header);
 
 	return rows;
 }
@@ -324,25 +407,30 @@ type AskToolCallArgs = Static<typeof AskToolParamsSchema>;
 
 const StringSchema = Type.String();
 
-/** The header text of an `ask_user` call: the question count and labels. */
+/**
+ * The header of an `ask_user` call: `▸ Ask`, the title and the question count. It does not
+ * depend on the result; while no question has streamed yet it is `▸ Ask` alone.
+ */
 export function askToolCallText(
 	params: AskToolCallArgs,
 	theme: ToolTheme
 ): string {
-	const labels = Array.isArray(params.questions)
-		? params.questions
-				.map((question, index) => question.label?.trim() || `Q${index + 1}`)
-				.join(", ")
-		: "";
+	const header = theme.fg("toolTitle", `▸ ${theme.bold("Ask")}`);
+	const count = Array.isArray(params.questions) ? params.questions.length : 0;
 
-	let text = theme.fg("toolTitle", theme.bold("ask_user "));
-	text += theme.fg("muted", `${params.questions?.length ?? 0} question(s)`);
-
-	if (labels) {
-		text += theme.fg("dim", ` (${labels})`);
+	if (count === 0) {
+		return header;
 	}
 
-	return text;
+	const questions = `${count} question${count === 1 ? "" : "s"}`;
+
+	const title = Value.Check(StringSchema, params.title)
+		? params.title.replace(/\s+/g, " ").trim()
+		: "";
+
+	return title
+		? `${header} ${theme.fg("accent", theme.bold(title))}${theme.fg("dim", ` · ${questions}`)}`
+		: `${header} ${theme.fg("muted", questions)}`;
 }
 
 interface AskToolResultView {
@@ -350,36 +438,61 @@ interface AskToolResultView {
 	details?: AskResult;
 }
 
-/** The result rows continue the header rows: in the same box once the call has finished. */
+/** The result rows continue the header's box and close it with its bottom blank row. */
 export function renderAskToolResult(
 	result: AskToolResultView,
 	_options: ToolRenderResultOptions,
 	theme: ToolTheme,
 	state: ToolRowState
 ) {
-	const text = askToolResultText(result, theme);
+	if (state.state) {
+		state.state.hasResult = true;
+	}
 
-	return state.isPartial
-		? new Text(text, outputPad(state), 0)
-		: finishedRows(theme, state, new Text(text, 0, 0), new Spacer(1));
+	if (!state.isPartial) {
+		settleAskRow(state.toolCallId);
+	}
+
+	return new AskBoxPart(
+		theme,
+		outputPad(state),
+		() => ({
+			bg: rowBackground(state),
+			edges: { top: false, bottom: true },
+		}),
+		(width) =>
+			askToolResultRows(
+				result,
+				theme,
+				width,
+				state.isPartial && isAskRowLive(state.toolCallId)
+			)
+	);
 }
 
-/** The transcript text of an `ask_user` result; pi's raw text when schema validation failed. */
-export function askToolResultText(
+/**
+ * The transcript rows of an `ask_user` result within `width`; pi's raw text when schema
+ * validation failed. `formOpen`: unanswered questions still wait for the user.
+ */
+export function askToolResultRows(
 	result: AskToolResultView,
-	theme: ToolTheme
-): string {
+	theme: ToolTheme,
+	width: number,
+	formOpen: boolean
+): string[] {
 	const details = result.details;
 
 	if (!(details && Array.isArray(details.questions))) {
 		const text = result.content[0];
 
-		return text?.type === "text" ? (text.text ?? "") : "";
+		return hangingRows(
+			theme.fg("muted", text?.type === "text" ? (text.text ?? "") : ""),
+			width,
+			0
+		);
 	}
 
-	const text = renderResultText(details);
-
-	return details.error || details.cancelled ? theme.fg("warning", text) : text;
+	return transcriptLines(transcriptRows(details), theme, width, formOpen);
 }
 
 function errorResultDetails(

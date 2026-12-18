@@ -1,11 +1,8 @@
 import { ELABORATED_SUMMARY } from "./constants/text.ts";
-import { isCustomOnlyAnswer } from "./state/answers.ts";
 import type { AskResult } from "./types.ts";
 
-export function formatResultLines(
-	result: AskResult,
-	options: { mode: "summary" | "render" }
-): string[] {
+/** The answer lines of the model-facing summary. */
+export function formatResultLines(result: AskResult): string[] {
 	const lines: string[] = [];
 
 	let hasPresentationOverride = false;
@@ -14,52 +11,40 @@ export function formatResultLines(
 		const answer = result.answers[question.id];
 
 		if (!answer) {
-			lines.push(formatUnansweredLine(question.label, options.mode));
+			lines.push(formatUnansweredLine(question.label));
 			continue;
 		}
 
-		const answerLine = formatAnswerLine(question.label, answer, options.mode);
-		lines.push(
-			answerLine ?? formatUnansweredLine(question.label, options.mode)
-		);
+		const answerLine = formatAnswerLine(question.label, answer);
+		lines.push(answerLine ?? formatUnansweredLine(question.label));
 
 		if (hasPresentedTypeOverride(question.type, question.presentedType)) {
 			hasPresentationOverride = true;
 		}
 
-		const questionNoteLine = formatQuestionNoteLine(
-			question.label,
-			answer.note,
-			options.mode
-		);
-
-		if (questionNoteLine) {
-			lines.push(questionNoteLine);
+		if (answer.note) {
+			lines.push(`${question.label} note: ${answer.note}`);
 		}
 
-		lines.push(...formatOptionNoteLines(question.label, answer, options.mode));
+		lines.push(...formatOptionNoteLines(question.label, answer));
 	}
 
 	if (hasPresentationOverride) {
-		lines.push(formatPresentationNoteLine(options.mode));
+		lines.push(
+			"Note: Some questions were presented as multi-select by user preference."
+		);
 	}
 
 	return lines;
 }
 
-function formatUnansweredLine(
-	questionLabel: string,
-	mode: "summary" | "render"
-): string {
-	return mode === "summary"
-		? `${questionLabel}: (no answer)`
-		: `? ${questionLabel}: (no answer)`;
+function formatUnansweredLine(questionLabel: string): string {
+	return `${questionLabel}: (no answer)`;
 }
 
 function formatAnswerLine(
 	questionLabel: string,
-	answer: AskResult["answers"][string],
-	mode: "summary" | "render"
+	answer: AskResult["answers"][string]
 ): string | undefined {
 	const answerText = answer.labels.join(", ");
 
@@ -67,15 +52,7 @@ function formatAnswerLine(
 		return;
 	}
 
-	if (mode === "summary") {
-		return `${questionLabel}: ${answerText}`;
-	}
-
-	if (isCustomOnlyAnswer(answer)) {
-		return `✓ ${questionLabel}: (wrote) ${answerText}`;
-	}
-
-	return `✓ ${questionLabel}: ${answerText}`;
+	return `${questionLabel}: ${answerText}`;
 }
 
 function hasPresentedTypeOverride(
@@ -85,31 +62,8 @@ function hasPresentedTypeOverride(
 	return !!presentedType && presentedType !== type;
 }
 
-function formatPresentationNoteLine(mode: "summary" | "render"): string {
-	const text =
-		"Note: Some questions were presented as multi-select by user preference.";
-
-	return mode === "summary" ? text : `  ${text}`;
-}
-
-function formatQuestionNoteLine(
-	questionLabel: string,
-	note: string | undefined,
-	mode: "summary" | "render"
-): string | undefined {
-	if (!note) {
-		return;
-	}
-
-	return mode === "summary"
-		? `${questionLabel} note: ${note}`
-		: `  note: ${note}`;
-}
-
-export function formatElaborationLines(
-	result: AskResult,
-	_options: { mode: "summary" | "render" }
-): string[] {
+/** The elaboration lines of the model-facing summary. */
+export function formatElaborationLines(result: AskResult): string[] {
 	const items = result.elaboration?.items ?? [];
 
 	const lines = items.map((item) => {
@@ -161,8 +115,7 @@ function quote(value: string): string {
 
 function formatOptionNoteLines(
 	questionLabel: string,
-	answer: AskResult["answers"][string],
-	mode: "summary" | "render"
+	answer: AskResult["answers"][string]
 ): string[] {
 	const lines: string[] = [];
 
@@ -171,15 +124,9 @@ function formatOptionNoteLines(
 		const label = answer.labels[index] ?? value;
 		const note = answer.optionNotes?.[value];
 
-		if (!note) {
-			continue;
+		if (note) {
+			lines.push(`${questionLabel} / ${label} note: ${note}`);
 		}
-
-		lines.push(
-			mode === "summary"
-				? `${questionLabel} / ${label} note: ${note}`
-				: `  ${label} note: ${note}`
-		);
 	}
 
 	return lines;

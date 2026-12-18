@@ -1,5 +1,14 @@
 # Changelog
 
+# Unreleased
+
+### Features
+
+* The `ask_user` row in the transcript reads `▸ Ask <title> · N questions`, then one row per question with `●`/`○`, the label and the answer in one shared column. Long labels stack the answer under the label, and long text wraps instead of being cut. Unanswered questions read `waiting` while the form is open and `no answer` after. Cancel, abort, non-interactive and invalid asks show one status row; elaborate results show `More detail requested` with one row per item.
+* The row sits in a tinted box like pi's other tool rows in every state: pending while the call streams or its form is open, then the result's background. pi's HTML export and unresolved calls after a restart show no pending background.
+* In the TUI the row lists every question as `waiting` as soon as the form opens.
+* The `ask saved` marker is hidden; the entry, its `/tree` label, `/ask:replay` and restart recovery are unchanged. A closed recovered ask, answered or dismissed, shows `Closed · /ask:replay reopens it`.
+
 # 1.2.0 (2026-10-31)
 
 Each model request includes about 250 more tokens of `ask_user` tool text.

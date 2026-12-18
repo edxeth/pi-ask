@@ -14,7 +14,7 @@ const ASK_PAYLOAD_ENTRY_VERSION = 1;
 
 export type AskPayloadSource = "answer-extraction" | "tool";
 
-export interface AskPayloadEntryData {
+interface AskPayloadEntryData {
 	params: AskParams;
 	source: AskPayloadSource;
 	sourceEntryId?: string;
