@@ -311,10 +311,11 @@ const OptionalAnswerValuesSchema = Type.Union([
 	Type.Undefined(),
 ]);
 
-const OptionalOptionNotesSchema = Type.Union([
-	Type.Record(Type.String(), Type.String()),
-	Type.Undefined(),
-]);
+/**
+ * Any object. TypeBox's record check skips keys its key pattern cannot match,
+ * such as keys with a line break, so each note is checked on its own.
+ */
+const ReceivedOptionNotesSchema = Type.Record(Type.String(), Type.Unknown());
 
 const AnswerModeSchema = Type.Union([
 	Type.Literal("submit"),
@@ -476,10 +477,29 @@ function parseRemoteAnswerParts(
 		);
 	}
 
-	if (!Value.Check(OptionalOptionNotesSchema, answer.optionNotes)) {
-		return invalidAnswer(
-			`Option notes for question "${question.id}" must be string values.`
-		);
+	const optionNotesError = invalidAnswer(
+		`Option notes for question "${question.id}" must be string values.`
+	);
+
+	let optionNotes: Record<string, string> | undefined;
+
+	if (answer.optionNotes !== undefined) {
+		if (!Value.Check(ReceivedOptionNotesSchema, answer.optionNotes)) {
+			return optionNotesError;
+		}
+
+		const checkedNotes: [string, string][] = [];
+
+		for (const [value, note] of Object.entries(answer.optionNotes)) {
+			if (!Value.Check(StringSchema, note)) {
+				return optionNotesError;
+			}
+
+			checkedNotes.push([value, note]);
+		}
+
+		// fromEntries defines each key, so a "__proto__" key stays a key.
+		optionNotes = Object.fromEntries(checkedNotes);
 	}
 
 	return {
@@ -487,7 +507,7 @@ function parseRemoteAnswerParts(
 		values,
 		customText: answer.customText,
 		note: answer.note,
-		optionNotes: answer.optionNotes,
+		optionNotes,
 	};
 }
 

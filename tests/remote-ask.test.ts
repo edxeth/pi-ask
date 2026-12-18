@@ -149,6 +149,33 @@ test("remote answer response rejects guessed or unknown option values", () => {
 	assert.equal(result.state.completed, false);
 });
 
+// Contract: a malformed answer is rejected with invalid_answer, never thrown.
+test("remote answer response rejects a non-string option note under any key", () => {
+	const state = createInitialState({
+		questions: [
+			{
+				id: "decision",
+				prompt: "Proceed?",
+				options: [{ value: "yes", label: "Yes" }],
+			},
+		],
+	});
+
+	for (const key of ["yes", "line\nbreak", "carriage\rreturn", "\u2028"]) {
+		const result = applyRemoteAskResponse(state, {
+			kind: "answer",
+			answers: { decision: { optionNotes: { [key]: 123 } } },
+		});
+
+		assert.equal(result.ok, false, `key ${JSON.stringify(key)}`);
+		assert.equal(result.error, "invalid_answer");
+		assert.equal(
+			result.message,
+			'Option notes for question "decision" must be string values.'
+		);
+	}
+});
+
 test("remote cancel completes the flow as cancelled", () => {
 	const state = createInitialState({
 		questions: [
