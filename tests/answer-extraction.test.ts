@@ -1,5 +1,6 @@
 import assert from "node:assert/strict";
 import test from "node:test";
+import type { Api, AssistantMessage, Model } from "@earendil-works/pi-ai";
 import {
 	collectExtractionBusinessIssues,
 	createExtractionContext,
@@ -10,8 +11,31 @@ import {
 	selectExtractionModel,
 } from "../src/answer-extraction.ts";
 
-function model(provider: string, id: string) {
-	return { provider, id } as never;
+type ExtractionHost = Parameters<typeof selectExtractionModel>[0];
+
+/** The parts of a model registry that model selection uses; a test leaves out what it never reaches. */
+type RegistryLookup = Partial<
+	Pick<ExtractionHost["modelRegistry"], "find" | "getApiKeyAndHeaders">
+>;
+
+interface ExtractionHostStub {
+	model: Model<Api>;
+	modelRegistry: RegistryLookup;
+	scopedModels: ExtractionHost["scopedModels"];
+}
+
+function extractionHost(host: ExtractionHostStub): ExtractionHost {
+	// SAFETY: selectExtractionModel calls only find() and getApiKeyAndHeaders() on the registry,
+	// and each test leaves one out only where the selection never reaches it.
+	const modelRegistry = host.modelRegistry as ExtractionHost["modelRegistry"];
+
+	return { ...host, modelRegistry };
+}
+
+function model(provider: string, id: string): Model<Api> {
+	// SAFETY: the extraction code compares models with modelsAreEqual, which reads provider, id
+	// and the model type (absent on every fake alike), and otherwise hands models to fakes.
+	return { provider, id } as Model<Api>;
 }
 
 const validExtraction = {
@@ -27,8 +51,23 @@ const validExtraction = {
 	],
 };
 
-function extractionResponse(stopReason: "deferred" | "toolUse") {
+function extractionResponse(
+	stopReason: "deferred" | "toolUse"
+): AssistantMessage {
 	return {
+		role: "assistant",
+		api: "openai-completions",
+		provider: "fake",
+		model: "extractor",
+		usage: {
+			input: 0,
+			output: 0,
+			cacheRead: 0,
+			cacheWrite: 0,
+			totalTokens: 0,
+			cost: { input: 0, output: 0, cacheRead: 0, cacheWrite: 0, total: 0 },
+		},
+		timestamp: 1,
 		stopReason,
 		content: [
 			{
@@ -38,17 +77,19 @@ function extractionResponse(stopReason: "deferred" | "toolUse") {
 				arguments: validExtraction,
 			},
 		],
-	} as never;
+	};
 }
 
 test("deferred extraction is retried before accepting a valid tool call", async () => {
 	let calls = 0;
 	const retries: number[] = [];
+
 	const params = await extractAskParams({
 		assistantText: "Which direction: A or B?",
 		model: model("fake", "extractor"),
 		complete: () => {
 			calls++;
+
 			return Promise.resolve(
 				extractionResponse(calls === 1 ? "deferred" : "toolUse")
 			);
@@ -72,6 +113,7 @@ test("repeated deferred extraction reaches the existing failure path", async () 
 			model: model("fake", "extractor"),
 			complete: () => {
 				calls++;
+
 				return Promise.resolve(extractionResponse("deferred"));
 			},
 			retries: 2,
@@ -90,8 +132,9 @@ test("repeated deferred extraction reaches the existing failure path", async () 
 test("selectExtractionModel uses first configured model with auth", async () => {
 	const first = model("missing", "a");
 	const second = model("ok", "b");
+
 	const result = await selectExtractionModel(
-		{
+		extractionHost({
 			model: model("fallback", "c"),
 			scopedModels: [],
 			modelRegistry: {
@@ -99,6 +142,7 @@ test("selectExtractionModel uses first configured model with auth", async () => 
 					if (provider === "missing") {
 						return first;
 					}
+
 					if (provider === "ok") {
 						return second;
 					}
@@ -107,10 +151,11 @@ test("selectExtractionModel uses first configured model with auth", async () => 
 					if (candidate.provider === "ok") {
 						return Promise.resolve({ ok: true, apiKey: "key" });
 					}
+
 					return Promise.resolve({ ok: false, error: "no" });
 				},
 			},
-		} as never,
+		}),
 		[
 			{ provider: "missing", id: "a" },
 			{ provider: "ok", id: "b" },
@@ -126,8 +171,9 @@ test("selectExtractionModel uses first configured model with auth", async () => 
 test("selectExtractionModel respects the current session model scope", async () => {
 	const configured = model("configured", "a");
 	const fallback = model("fallback", "b");
+
 	const result = await selectExtractionModel(
-		{
+		extractionHost({
 			model: fallback,
 			scopedModels: [{ model: fallback }],
 			modelRegistry: {
@@ -138,7 +184,7 @@ test("selectExtractionModel respects the current session model scope", async () 
 					return Promise.resolve({ ok: true, apiKey: "key" });
 				},
 			},
-		} as never,
+		}),
 		[{ provider: "configured", id: "a" }]
 	);
 
@@ -150,8 +196,9 @@ test("selectExtractionModel respects the current session model scope", async () 
 
 test("selectExtractionModel rejects a fallback outside the current session scope", async () => {
 	const fallback = model("fallback", "a");
+
 	const result = await selectExtractionModel(
-		{
+		extractionHost({
 			model: fallback,
 			scopedModels: [{ model: model("allowed", "b") }],
 			modelRegistry: {
@@ -159,7 +206,7 @@ test("selectExtractionModel rejects a fallback outside the current session scope
 					return;
 				},
 			},
-		} as never,
+		}),
 		[]
 	);
 
@@ -227,8 +274,9 @@ test("repairExtractionParams drops generic conversational prompts", () => {
 
 test("selectExtractionModel validates fallback model auth", async () => {
 	const fallback = model("fallback", "c");
+
 	const result = await selectExtractionModel(
-		{
+		extractionHost({
 			model: fallback,
 			scopedModels: [],
 			modelRegistry: {
@@ -239,7 +287,7 @@ test("selectExtractionModel validates fallback model auth", async () => {
 					return Promise.resolve({ ok: false, error: "no auth" });
 				},
 			},
-		} as never,
+		}),
 		[]
 	);
 
@@ -286,10 +334,12 @@ test("tool-call arguments become the extraction candidate", () => {
 				],
 			},
 		},
-	] as never);
+	]);
+
 	const result = parseExtractionCandidate(candidate);
 
 	assert.equal(result.ok, true);
+
 	if (result.ok) {
 		assert.equal(result.params.title, "Direction");
 	}
@@ -304,7 +354,7 @@ test("tool-call arguments take precedence over text", () => {
 			name: "ask_user",
 			arguments: { questions: [] },
 		},
-	] as never);
+	]);
 
 	assert.equal(parseExtractionCandidate(candidate).ok, true);
 });
@@ -323,7 +373,7 @@ test("multiple tool calls are rejected", () => {
 			name: "ask_user",
 			arguments: { questions: [] },
 		},
-	] as never);
+	]);
 
 	assert.equal(parseExtractionCandidate(candidate).ok, false);
 });
@@ -352,6 +402,7 @@ test("semantic validation issues are returned for retry feedback", () => {
 	);
 
 	assert.equal(result.ok, true);
+
 	if (result.ok) {
 		assert.equal(
 			result.issues.some((issue) => issue.includes("duplicate")),

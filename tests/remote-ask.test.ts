@@ -1,5 +1,7 @@
 import assert from "node:assert/strict";
 import test from "node:test";
+import type { ExtensionContext } from "@earendil-works/pi-coding-agent";
+import { Value } from "typebox/value";
 import { DEFAULT_ASK_CONFIG } from "../src/config/defaults.ts";
 import { getAskConfigStore } from "../src/config/store.ts";
 import {
@@ -9,15 +11,51 @@ import {
 	PI_ASK_STARTED_EVENT,
 	PI_ASK_SUBMIT_EVENT,
 	PI_ASK_SUBMIT_RESULT_EVENT,
-	type RemoteAskCompletedEvent,
 	type RemoteAskStartedEvent,
-	type RemoteAskSubmitResultEvent,
 } from "../src/remote-ask.ts";
 import { createInitialState } from "../src/state/create.ts";
 import type { AskParams } from "../src/types.ts";
 import { runAskFlow } from "../src/ui/controller.ts";
+import {
+	type CustomFactory,
+	type FormInput,
+	firstRemoteAskEvent,
+	formInput,
+	inputOnlyTui,
+	noKeybindings,
+	plainTheme,
+	RecordingEventBus,
+	StartedFlowSchema,
+} from "./tool-slice-host-fakes.ts";
 
 type AskFlowRemote = Parameters<typeof runAskFlow>[2]["remote"];
+
+/** A TUI context whose ui.custom opens the ask form with fakes and hands it to onOpen. */
+function formContext(
+	onOpen: (form: FormInput) => void = () => {
+		// The caller does not drive the form.
+	}
+): ExtensionContext {
+	const ctx = {
+		cwd: process.cwd(),
+		mode: "tui" as const,
+		ui: {
+			custom(factory: CustomFactory) {
+				return new Promise((resolve) => {
+					onOpen(
+						formInput(
+							factory(inputOnlyTui(), plainTheme(), noKeybindings(), resolve)
+						)
+					);
+				});
+			},
+		},
+	};
+
+	// SAFETY: runAskFlow reads only mode, cwd and ui.custom from the context, and
+	// ui.setStatus only when it is present.
+	return ctx as ExtensionContext;
+}
 
 test("remote bridge uses fork-scoped channels", () => {
 	assert.equal(PI_ASK_STARTED_EVENT, "pi-ask:started");
@@ -27,32 +65,6 @@ test("remote bridge uses fork-scoped channels", () => {
 });
 
 const UNKNOWN_APPROVE_VALUE_RE = /Unknown option value "approve"/;
-
-class TestEventBus {
-	readonly events: Array<{ channel: string; data: unknown }> = [];
-	private readonly handlers = new Map<string, Array<(data: unknown) => void>>();
-
-	emit(channel: string, data: unknown): void {
-		this.events.push({ channel, data });
-		for (const handler of this.handlers.get(channel) ?? []) {
-			handler(data);
-		}
-	}
-
-	on(channel: string, handler: (data: unknown) => void): () => void {
-		const handlers = this.handlers.get(channel) ?? [];
-		handlers.push(handler);
-		this.handlers.set(channel, handlers);
-		return () => {
-			this.handlers.set(
-				channel,
-				(this.handlers.get(channel) ?? []).filter(
-					(candidate) => candidate !== handler
-				)
-			);
-		};
-	}
-}
 
 test("remote answer response validates and serializes explicit option values", () => {
 	const state = createInitialState({
@@ -101,6 +113,7 @@ test("remote answer response replaces stale UI answers", () => {
 			},
 		],
 	});
+
 	state.answers.stale = {
 		selected: [{ value: "old", label: "Old", index: 1 }],
 	};
@@ -155,8 +168,9 @@ test("remote cancel completes the flow as cancelled", () => {
 });
 
 test("started event questions are cloned", async () => {
-	const bus = new TestEventBus();
-	const remoteAsk = createRemoteAskRuntime(bus as never);
+	const bus = new RecordingEventBus();
+	const remoteAsk = createRemoteAskRuntime(bus);
+
 	const questions = createInitialState({
 		questions: [
 			{
@@ -174,9 +188,9 @@ test("started event questions are cloned", async () => {
 	});
 	await new Promise((resolve) => setImmediate(resolve));
 
-	const started = bus.events.find(
-		(event) => event.channel === PI_ASK_STARTED_EVENT
-	)?.data as RemoteAskStartedEvent;
+	const started = firstRemoteAskEvent(bus, PI_ASK_STARTED_EVENT);
+	assert(started);
+
 	assert.equal(started.questions[0].options[0].recommended, true);
 	started.questions[0].options[0].label = "Mutated";
 	started.questions[0].options[0].recommended = false;
@@ -186,9 +200,10 @@ test("started event questions are cloned", async () => {
 });
 
 test("remote runtime disposes active flows and submit listener", () => {
-	const bus = new TestEventBus();
-	const remoteAsk = createRemoteAskRuntime(bus as never);
+	const bus = new RecordingEventBus();
+	const remoteAsk = createRemoteAskRuntime(bus);
 	let submitCalls = 0;
+
 	const flow = remoteAsk.startFlow({
 		source: "tool",
 		questions: createInitialState({
@@ -202,9 +217,11 @@ test("remote runtime disposes active flows and submit listener", () => {
 		}).questions,
 		onSubmit: () => {
 			submitCalls += 1;
+
 			return { ok: true };
 		},
 	});
+
 	remoteAsk.disposeAll();
 
 	bus.emit(PI_ASK_SUBMIT_EVENT, {
@@ -224,79 +241,67 @@ test("remote runtime disposes active flows and submit listener", () => {
 	);
 });
 
-test("disposing remote flows closes an open command flow", {
-	timeout: 2000,
-}, async () => {
-	const bus = new TestEventBus();
-	const remoteAsk = createRemoteAskRuntime(bus as never);
-	let opened: () => void = () => {
-		/* wait for the custom UI */
-	};
-	const opening = new Promise<void>((resolve) => {
-		opened = resolve;
-	});
-	const resultPromise = runAskFlow(
-		{
-			cwd: process.cwd(),
-			mode: "tui",
-			ui: {
-				custom(callback: (...args: unknown[]) => unknown) {
-					return new Promise((resolve) => {
-						callback(
-							{
-								requestRender() {
-									/* no render needed */
-								},
-							},
-							plainTheme(),
-							{},
-							resolve
-						);
-						opened();
-					});
-				},
+test(
+	"disposing remote flows closes an open command flow",
+	{
+		timeout: 2000,
+	},
+	async () => {
+		const bus = new RecordingEventBus();
+		const remoteAsk = createRemoteAskRuntime(bus);
+
+		let opened: () => void = () => {
+			/* wait for the custom UI */
+		};
+
+		const opening = new Promise<void>((resolve) => {
+			opened = resolve;
+		});
+
+		const resultPromise = runAskFlow(
+			formContext(() => opened()),
+			{
+				questions: [
+					{
+						id: "decision",
+						prompt: "Proceed?",
+						options: [{ value: "yes", label: "Yes" }],
+					},
+				],
 			},
-		} as never,
-		{
-			questions: [
-				{
-					id: "decision",
-					prompt: "Proceed?",
-					options: [{ value: "yes", label: "Yes" }],
-				},
-			],
-		},
-		{
-			exec: async () => ({ stdout: "", stderr: "", code: 0, killed: false }),
-			remote: { runtime: remoteAsk, source: "answer" },
-		}
-	);
-	await opening;
-	remoteAsk.disposeAll();
-	const result = await resultPromise;
-	assert.equal(result.cancelReason, "aborted");
-	assert.equal(
-		bus.events.filter((event) => event.channel === PI_ASK_COMPLETED_EVENT)
-			.length,
-		1
-	);
-});
+			{
+				exec: async () => ({ stdout: "", stderr: "", code: 0, killed: false }),
+				remote: { runtime: remoteAsk, source: "answer" },
+			}
+		);
+
+		await opening;
+		remoteAsk.disposeAll();
+		const result = await resultPromise;
+		assert.equal(result.cancelReason, "aborted");
+		assert.equal(
+			bus.events.filter((event) => event.channel === PI_ASK_COMPLETED_EVENT)
+				.length,
+			1
+		);
+	}
+);
 
 test("remote submit resolves an active ask flow and emits lifecycle events", async () => {
 	getAskConfigStore().setConfig({
 		...DEFAULT_ASK_CONFIG,
 		notifications: { ...DEFAULT_ASK_CONFIG.notifications, enabled: false },
 	});
-	const bus = new TestEventBus();
-	const remoteAsk = createRemoteAskRuntime(bus as never);
-	let component: { handleInput(data: string): void } | undefined;
+	const bus = new RecordingEventBus();
+	const remoteAsk = createRemoteAskRuntime(bus);
+	let component: FormInput | undefined;
 
 	bus.on(PI_ASK_STARTED_EVENT, (data) => {
-		const event = data as RemoteAskStartedEvent;
+		assert(Value.Check(StartedFlowSchema, data));
 		bus.emit(PI_ASK_SUBMIT_EVENT, {
 			version: 1,
 			requestId: "request-1",
-			flowId: event.flowId,
+			flowId: data.flowId,
 			response: {
 				kind: "answer",
 				answers: { decision: { values: ["yes"] } },
@@ -305,26 +310,9 @@ test("remote submit resolves an active ask flow and emits lifecycle events", asy
 	});
 
 	const result = await runAskFlow(
-		{
-			cwd: process.cwd(),
-			mode: "tui",
-			ui: {
-				custom(callback: (...args: unknown[]) => unknown) {
-					return new Promise((resolve) => {
-						component = callback(
-							{
-								requestRender() {
-									// Rendering is not needed for this controller input test.
-								},
-							},
-							plainTheme(),
-							{},
-							resolve
-						) as typeof component;
-					});
-				},
-			},
-		} as never,
+		formContext((form) => {
+			component = form;
+		}),
 		{
 			questions: [
 				{
@@ -353,21 +341,21 @@ test("remote submit resolves an active ask flow and emits lifecycle events", asy
 		optionNotes: undefined,
 	});
 
-	const started = bus.events.find(
-		(event) => event.channel === PI_ASK_STARTED_EVENT
-	)?.data as RemoteAskStartedEvent;
+	const started = firstRemoteAskEvent(bus, PI_ASK_STARTED_EVENT);
+	assert(started);
+
 	assert.equal(started.flowId, "tool:call-1");
 	assert.equal(started.source, "tool");
 	assert.equal(started.questions[0]?.id, "decision");
 
-	const submitResult = bus.events.find(
-		(event) => event.channel === PI_ASK_SUBMIT_RESULT_EVENT
-	)?.data as RemoteAskSubmitResultEvent;
+	const submitResult = firstRemoteAskEvent(bus, PI_ASK_SUBMIT_RESULT_EVENT);
+	assert(submitResult);
+
 	assert.equal(submitResult.ok, true);
 
-	const completed = bus.events.find(
-		(event) => event.channel === PI_ASK_COMPLETED_EVENT
-	)?.data as RemoteAskCompletedEvent;
+	const completed = firstRemoteAskEvent(bus, PI_ASK_COMPLETED_EVENT);
+	assert(completed);
+
 	assert.equal(completed.flowId, "tool:call-1");
 	assert.equal(completed.result.cancelled, false);
 
@@ -378,47 +366,26 @@ async function startedEventFor(
 	params: AskParams,
 	remote: Omit<NonNullable<AskFlowRemote>, "runtime">
 ): Promise<RemoteAskStartedEvent> {
-	const bus = new TestEventBus();
-	const remoteAsk = createRemoteAskRuntime(bus as never);
+	const bus = new RecordingEventBus();
+	const remoteAsk = createRemoteAskRuntime(bus);
 	bus.on(PI_ASK_STARTED_EVENT, (data) => {
+		assert(Value.Check(StartedFlowSchema, data));
 		bus.emit(PI_ASK_SUBMIT_EVENT, {
 			version: 1,
 			requestId: "request-1",
-			flowId: (data as RemoteAskStartedEvent).flowId,
+			flowId: data.flowId,
 			response: { kind: "cancel" },
 		});
 	});
-	await runAskFlow(
-		{
-			cwd: process.cwd(),
-			mode: "tui",
-			ui: {
-				custom(callback: (...args: unknown[]) => unknown) {
-					return new Promise((resolve) => {
-						callback(
-							{
-								requestRender() {
-									// Rendering is not needed for this lifecycle test.
-								},
-							},
-							plainTheme(),
-							{},
-							resolve
-						);
-					});
-				},
-			},
-		} as never,
-		params,
-		{
-			exec: async () => ({ stdout: "", stderr: "", code: 0, killed: false }),
-			remote: { runtime: remoteAsk, ...remote },
-		}
-	);
-	const started = bus.events.find(
-		(event) => event.channel === PI_ASK_STARTED_EVENT
-	)?.data as RemoteAskStartedEvent | undefined;
+	await runAskFlow(formContext(), params, {
+		exec: async () => ({ stdout: "", stderr: "", code: 0, killed: false }),
+		remote: { runtime: remoteAsk, ...remote },
+	});
+
+	const started = firstRemoteAskEvent(bus, PI_ASK_STARTED_EVENT);
+
 	assert(started, "expected a started event");
+
 	return started;
 }
 
@@ -447,6 +414,7 @@ test("started event omits context when the ask has none", async () => {
 		{ questions: decisionQuestions },
 		{ source: "ask:replay" }
 	);
+
 	const blank = await startedEventFor(
 		{ context: "   ", questions: decisionQuestions },
 		{ source: "tool", toolCallId: "call-2" }
@@ -455,14 +423,3 @@ test("started event omits context when the ask has none", async () => {
 	assert.equal("context" in replayed, false);
 	assert.equal("context" in blank, false);
 });
-
-function plainTheme() {
-	return {
-		bg(_color: string, text: string) {
-			return text;
-		},
-		fg(_color: string, text: string) {
-			return text;
-		},
-	};
-}

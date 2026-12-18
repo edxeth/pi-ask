@@ -1,6 +1,10 @@
 import assert from "node:assert/strict";
 import test from "node:test";
-import { SessionManager } from "@earendil-works/pi-coding-agent";
+import {
+	type ExtensionAPI,
+	type ExtensionContext,
+	SessionManager,
+} from "@earendil-works/pi-coding-agent";
 import {
 	appendAskPayload,
 	askTreeLabel,
@@ -18,12 +22,26 @@ const params: AskParams = {
 	],
 };
 
-function custom(data: unknown) {
+/** The fields of a session entry that the payload store reads. */
+interface BranchEntry {
+	customType?: string;
+	data?: unknown;
+	id?: string;
+	type: string;
+}
+
+function custom<T>(data: T): BranchEntry {
 	return { type: "custom", customType: "ask:payload", data };
 }
 
-function ctx(branch: unknown[]) {
-	return { sessionManager: { getBranch: () => branch } } as never;
+function ctx(branch: BranchEntry[]): Pick<ExtensionContext, "sessionManager"> {
+	const sessionManager = { getBranch: () => branch };
+
+	// SAFETY: the payload store reads only getBranch() from the session manager, and only the
+	// type, customType, data and id of each entry.
+	return {
+		sessionManager: sessionManager as ExtensionContext["sessionManager"],
+	};
 }
 
 test("branch payload lookup returns the latest valid matching source", () => {
@@ -33,6 +51,7 @@ test("branch payload lookup returns the latest valid matching source", () => {
 		params,
 		timestamp: 1,
 	};
+
 	const newer = {
 		version: 1,
 		source: "tool",
@@ -66,6 +85,7 @@ test("branch payload lookup allows freeform only for answer extraction payloads"
 		params: freeformParams,
 		timestamp: 1,
 	};
+
 	const toolPayload = {
 		version: 1,
 		source: "tool",
@@ -101,22 +121,20 @@ test("branch payload lookup ignores invalid stored payloads", () => {
 });
 
 test("stored asks label their own tree entry, not the adjacent assistant entry", () => {
-	const branch: Array<{
-		id: string;
-		type: string;
-		customType?: string;
-		data?: unknown;
-	}> = [{ id: "assistant", type: "message" }];
+	const branch: BranchEntry[] = [{ id: "assistant", type: "message" }];
+
 	const labels: [string, string][] = [];
-	const pi = {
-		appendEntry(customType: string, data: unknown) {
+
+	const pi: Pick<ExtensionAPI, "appendEntry" | "setLabel"> = {
+		appendEntry(customType, data) {
 			branch.push({ id: "payload", type: "custom", customType, data });
 		},
 		setLabel(id: string, label: string) {
 			labels.push([id, label]);
 		},
 	};
-	appendAskPayload(pi as never, ctx(branch), {
+
+	appendAskPayload(pi, ctx(branch), {
 		source: "tool",
 		sourceEntryId: "call-1",
 		params: { ...params, title: "  Project\n  setup  " },
@@ -125,22 +143,20 @@ test("stored asks label their own tree entry, not the adjacent assistant entry",
 });
 
 test("ask labels use the first question and count, and keep outcomes within 60 characters", () => {
-	const branch: Array<{
-		id: string;
-		type: string;
-		customType?: string;
-		data?: unknown;
-	}> = [];
+	const branch: BranchEntry[] = [];
+
 	const labels: string[] = [];
-	const pi = {
-		appendEntry(customType: string, data: unknown) {
+
+	const pi: Pick<ExtensionAPI, "appendEntry" | "setLabel"> = {
+		appendEntry(customType, data) {
 			branch.push({ id: "payload", type: "custom", customType, data });
 		},
 		setLabel(_id: string, label: string) {
 			labels.push(label);
 		},
 	};
-	appendAskPayload(pi as never, ctx(branch), {
+
+	appendAskPayload(pi, ctx(branch), {
 		source: "tool",
 		params: {
 			questions: [
@@ -150,7 +166,7 @@ test("ask labels use the first question and count, and keep outcomes within 60 c
 		},
 	});
 	assert.equal(labels[0], "ask: Goal (2 questions)");
-	appendAskPayload(pi as never, ctx(branch), {
+	appendAskPayload(pi, ctx(branch), {
 		source: "tool",
 		params: { ...params, title: "A".repeat(100) },
 	});
@@ -159,29 +175,38 @@ test("ask labels use the first question and count, and keep outcomes within 60 c
 
 test("tree label reserves space for a recovered outcome and uses a question prompt when no label exists", () => {
 	assert.equal(askTreeLabel(params), "ask: Goal? (1 question)");
+
 	const label = askTreeLabel(
 		{ ...params, title: "B".repeat(100) },
 		"dismissed"
 	);
+
 	assert.equal(label, `ask: ${"B".repeat(42)}… (dismissed)`);
 	assert.equal(Array.from(label).length, 60);
 });
 
 test("Pi session labels point to the stored payload without adding model context", () => {
 	const sessionManager = SessionManager.inMemory();
-	const pi = {
-		appendEntry: (type: string, data: unknown) =>
-			sessionManager.appendCustomEntry(type, data),
+
+	const pi: Pick<ExtensionAPI, "appendEntry" | "setLabel"> = {
+		appendEntry: (type, data) => sessionManager.appendCustomEntry(type, data),
 		setLabel: (id: string, label: string) =>
 			sessionManager.appendLabelChange(id, label),
 	};
-	appendAskPayload(pi as never, { sessionManager } as never, {
-		params,
-		source: "tool",
-	});
+
+	appendAskPayload(
+		pi,
+		{ sessionManager },
+		{
+			params,
+			source: "tool",
+		}
+	);
+
 	const payload = sessionManager
 		.getBranch()
 		.find((entry) => entry.type === "custom");
+
 	assert.ok(payload);
 	assert.equal(sessionManager.getLabel(payload.id), "ask: Goal? (1 question)");
 	assert.deepEqual(sessionManager.buildSessionContext().messages, []);

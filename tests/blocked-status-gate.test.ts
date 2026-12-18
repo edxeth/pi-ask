@@ -1,5 +1,10 @@
 import assert from "node:assert/strict";
 import test from "node:test";
+import type {
+	ExtensionUIContext,
+	Theme,
+} from "@earendil-works/pi-coding-agent";
+import type { TUI } from "@earendil-works/pi-tui";
 import {
 	installBlockedStatusGate,
 	installBlockedStatusGateFromContext,
@@ -15,6 +20,7 @@ interface Status {
 /** A stand-in for pi-tui's terminal that records the OSC 7501 reports it writes. */
 function fakeTerminal() {
 	const written: Status[] = [];
+
 	return {
 		written,
 		setProgramStatus(status: Status) {
@@ -23,13 +29,40 @@ function fakeTerminal() {
 	};
 }
 
+/** The part of pi's TUI that the gate's widget reads. */
+interface StatusTui {
+	terminal: object;
+}
+
+/**
+ * A TUI around the fake terminal. The pinned pi-tui's Terminal type does not declare
+ * setProgramStatus yet, so the TUI holds the fake terminal only as an object.
+ */
+function widgetTui(terminal: ReturnType<typeof fakeTerminal>): TUI {
+	const tui: StatusTui = { terminal };
+
+	// SAFETY: the gate's widget reads only tui.terminal, and the gate itself checks the
+	// terminal for setProgramStatus before it wraps it.
+	return tui as TUI;
+}
+
+function unusedTheme(): Theme {
+	// SAFETY: the gate's widget renders nothing and never reads its theme.
+	return {} as Theme;
+}
+
+/** What pi's setWidget accepts: static lines, a component factory, or undefined to remove. */
+type WidgetContent = string[] | Parameters<ExtensionUIContext["setWidget"]>[1];
+
 const working = { state: "working", message: "fix login" };
 const idle = { state: "idle" };
+
 const selectDialog = {
 	state: "blocked",
 	kind: "question",
 	message: "Pick one",
 };
+
 const askForm = {
 	state: "blocked",
 	kind: "question",
@@ -93,17 +126,24 @@ test("installing twice wraps the terminal once", () => {
 
 test("session start installs the gate on pi's terminal through a widget it removes", () => {
 	const terminal = fakeTerminal();
-	const widgets: [string, unknown][] = [];
-	const ui = {
-		setWidget(key: string, content: unknown) {
+	const widgets: [string, WidgetContent][] = [];
+
+	const ui: Pick<ExtensionUIContext, "setWidget"> = {
+		setWidget(key: string, content: WidgetContent) {
 			widgets.push([key, content]);
-			if (typeof content === "function") {
-				const component = content({ terminal }, {});
+
+			if (content !== undefined && !Array.isArray(content)) {
+				const component = content(widgetTui(terminal), unusedTheme());
 				assert.deepEqual(component.render(80), []);
 			}
 		},
 	};
-	installBlockedStatusGateFromContext({ mode: "tui", ui } as never);
+
+	// SAFETY: the gate reads only mode and ui.setWidget from the context.
+	installBlockedStatusGateFromContext({
+		mode: "tui",
+		ui: ui as ExtensionUIContext,
+	});
 	terminal.setProgramStatus(selectDialog);
 	assert.deepEqual(terminal.written, []);
 	assert.equal(widgets.length, 2);
@@ -111,5 +151,7 @@ test("session start installs the gate on pi's terminal through a widget it remov
 });
 
 test("session start without a TUI installs nothing", () => {
-	installBlockedStatusGateFromContext({ mode: "rpc", ui: undefined } as never);
+	// SAFETY: outside TUI mode the gate returns before it reads ui; a missing ui makes any
+	// read throw.
+	installBlockedStatusGateFromContext({ mode: "rpc", ui: undefined as never });
 });

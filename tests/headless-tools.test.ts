@@ -1,6 +1,16 @@
 import assert from "node:assert/strict";
 import { spawnSync } from "node:child_process";
 import test from "node:test";
+import { Type } from "typebox";
+import { Value } from "typebox/value";
+
+const ProbeResultsSchema = Type.Array(
+	Type.Object({
+		mode: Type.String(),
+		initial: Type.Array(Type.String()),
+		active: Type.Array(Type.String()),
+	})
+);
 
 // Each process loads the extension once, as pi does.
 const probe = `
@@ -34,6 +44,7 @@ console.log(JSON.stringify(results));
 
 function activeTools() {
 	const env = { ...process.env };
+
 	const result = spawnSync(
 		process.execPath,
 		["--input-type=module", "--eval", probe],
@@ -43,12 +54,13 @@ function activeTools() {
 			encoding: "utf8",
 		}
 	);
+
 	assert.equal(result.status, 0, result.stderr);
-	return JSON.parse(result.stdout) as Array<{
-		mode: string;
-		initial: string[];
-		active: string[];
-	}>;
+
+	const results = JSON.parse(result.stdout);
+	assert(Value.Check(ProbeResultsSchema, results), result.stdout);
+
+	return results;
 }
 
 // Headless sessions keep ask_user so the model gets the "Needs user input" result (#54).
