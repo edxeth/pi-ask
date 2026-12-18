@@ -1,18 +1,21 @@
 import type { ExtensionAPI, Theme } from "@earendil-works/pi-coding-agent";
-import { wrapTextWithAnsi } from "@earendil-works/pi-tui";
-import {
-	ASK_PAYLOAD_ENTRY_TYPE,
-	type AskPayloadEntryData,
-} from "./ask-payload-store.ts";
+import { ASK_PAYLOAD_ENTRY_TYPE } from "./ask-payload-store.ts";
 import { ASK_PENDING_DISMISSED_ENTRY_TYPE } from "./pending-ask.ts";
+import { hangingRows } from "./transcript-layout.ts";
 
-function marker(label: string, theme: Theme) {
+/** A tool row's padding in pi's default setting; entry renderers get no outputPad. */
+const MARKER_INDENT = 1;
+
+// Neutral wording: pi-ask writes the entry after a recovered ask is dismissed and after it is
+// answered, and the entry does not record which (owner, 2026-12-18).
+function closedMarker(theme: Theme) {
+	const text =
+		theme.fg("muted", "Closed") + theme.fg("dim", " · /ask:replay reopens it");
+
 	return {
-		// Shown in full: a long label wraps at the transcript width.
+		// Shown in full: the marker wraps at the transcript width.
 		render: (width: number) =>
-			wrapTextWithAnsi(label, Math.max(1, width)).map((line) =>
-				theme.fg("muted", line)
-			),
+			hangingRows(text, width, MARKER_INDENT, " ".repeat(MARKER_INDENT)),
 		invalidate() {
 			// The marker has no cached state to invalidate.
 		},
@@ -20,24 +23,11 @@ function marker(label: string, theme: Theme) {
 }
 
 export function registerAskEntryRenderers(pi: ExtensionAPI): void {
-	pi.registerEntryRenderer<AskPayloadEntryData>(
-		ASK_PAYLOAD_ENTRY_TYPE,
-		(entry, _options, theme) => {
-			const params = entry.data?.params;
-			const title = params?.title?.replace(/\s+/g, " ").trim();
-			const count = params?.questions?.length;
-
-			const detail =
-				title ||
-				(count === undefined
-					? ""
-					: `${count} question${count === 1 ? "" : "s"}`);
-
-			return marker(detail ? `ask saved: ${detail}` : "ask saved", theme);
-		}
-	);
+	// DESIGN.md Transcript rows, `ask saved` marker: no row and no blank row. The entry, its
+	// /tree label, /ask:replay and restart recovery do not depend on a visible row.
+	pi.registerEntryRenderer(ASK_PAYLOAD_ENTRY_TYPE, () => undefined);
 	pi.registerEntryRenderer(
 		ASK_PENDING_DISMISSED_ENTRY_TYPE,
-		(_entry, _options, theme) => marker("pending ask dismissed", theme)
+		(_entry, _options, theme) => closedMarker(theme)
 	);
 }

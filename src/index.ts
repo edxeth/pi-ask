@@ -3,6 +3,7 @@ import {
 	registerAnswerCommands,
 	registerReplayShortcut,
 } from "./answer-commands.ts";
+import { registerAskRowStreaming } from "./ask-row-liveness.ts";
 import { registerAskSettingsCommand } from "./ask-settings-command.ts";
 import { registerAskTool } from "./ask-tool.ts";
 import { installBlockedStatusGateFromContext } from "./blocked-status-gate.ts";
@@ -47,6 +48,7 @@ export default async function askExtension(pi: ExtensionAPI) {
 	// Unresolved ask_user calls whose pi-ai placeholder result a request in this process
 	// already sent. Recovery records this on its dismissal marker.
 	const placeholderSentIds = new Set<string>();
+	registerAskRowStreaming(pi);
 	registerAskTool(pi, remoteAsk, shutdown.signal);
 	registerAskSettingsCommand(pi);
 	registerAnswerCommands(pi, remoteAsk);

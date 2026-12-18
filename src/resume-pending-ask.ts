@@ -4,6 +4,7 @@ import type {
 	SessionStartEvent,
 } from "@earendil-works/pi-coding-agent";
 import { askTreeLabel, findAskPayloadEntryId } from "./ask-payload-store.ts";
+import { holdAskRow, releaseAskRow } from "./ask-row-liveness.ts";
 import { successfulResponse } from "./ask-tool-helpers.ts";
 import {
 	appendPendingAskDismissal,
@@ -97,6 +98,7 @@ async function reopenPendingAsk(
 	ctx.ui.setWorkingVisible(false);
 
 	let result: Awaited<ReturnType<typeof runAskFlow>>;
+	holdAskRow(pendingAsk.toolCallId); // Live while the form is open; it gets no result.
 
 	try {
 		result = await runAskFlow(ctx, pendingAsk.params, {
@@ -110,6 +112,7 @@ async function reopenPendingAsk(
 			},
 		});
 	} finally {
+		releaseAskRow(pendingAsk.toolCallId);
 		ctx.ui.setWorkingVisible(true);
 	}
 
