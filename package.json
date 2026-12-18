@@ -40,7 +40,7 @@
 		"lint:fix": "oxlint --fix",
 		"deadcode": "fallow dead-code",
 		"check": "oxlint && oxfmt --check && fallow dead-code",
-		"landmines": "landmines scan && landmines rules --write AGENTS.md",
+		"landmines": "landmines scan && landmines rules --max 10 --write AGENTS.md",
 		"commit": "cz",
 		"commitlint": "commitlint"
 	},
