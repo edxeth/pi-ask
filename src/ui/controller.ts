@@ -35,7 +35,7 @@ import {
 	submitEditorDraft,
 	syncStateToSelection,
 } from "../state/editor.ts";
-import { getArrowScrollTop } from "../state/form-layout.ts";
+import { getArrowScrollTop, getPageTop } from "../state/form-layout.ts";
 import { cycleCurrentQuestionType } from "../state/question-type.ts";
 import { toAskResult } from "../state/result.ts";
 import {
@@ -50,8 +50,10 @@ import {
 	dismissFlow,
 	enterOptionNoteMode,
 	enterQuestionNoteMode,
+	focusOption,
 	moveOption,
 	moveTab,
+	openTab,
 	toggleCurrentMultiOption,
 } from "../state/transitions.ts";
 import { isEditingView } from "../state/view.ts";
@@ -74,6 +76,7 @@ import { getInputCommand, getMinimizedInputCommand } from "./input.ts";
 import { type AskViewport, renderAskScreen } from "./render.ts";
 import { PREVIEW_PAN_STEP } from "./render-helpers.ts";
 import { renderMinimizedBar } from "./render-minimized.ts";
+import type { TapAction } from "./render-types.ts";
 import {
 	getReviewShortcutHint,
 	resolveReviewShortcutDoublePress,
@@ -500,7 +503,7 @@ function handleClick(
 	return { handled: true };
 }
 
-type ClickTarget = "maximize" | "minimize" | "restore";
+type ClickTarget = "maximize" | "minimize" | "restore" | TapAction;
 
 function actOnClick(controller: AskFlowController, target: ClickTarget) {
 	if (target === "maximize") {
@@ -509,7 +512,59 @@ function actOnClick(controller: AskFlowController, target: ClickTarget) {
 		return;
 	}
 
-	toggleMinimized(controller);
+	if (target === "minimize" || target === "restore") {
+		toggleMinimized(controller);
+
+		return;
+	}
+
+	actOnTap(controller, target);
+}
+
+/**
+ * A tap does what its key does: an option tap moves focus as the arrows do
+ * (it never selects), a tab tap opens the tab as Tab does, and `←`/`→` step
+ * as Shift+Tab and Tab do. In an open editor a tap that moves focus or opens
+ * a tab leaves the editor as ↑/↓ and Tab leave it: the draft is saved as Esc
+ * saves it and nothing is selected.
+ */
+function actOnTap(controller: AskFlowController, action: TapAction) {
+	const next = getTappedState(controller.state, action);
+
+	// A tap on the focused option (an open editor's own rows) or the open tab
+	// (a sticky label row) keeps the view.
+	if (next === controller.state) {
+		return;
+	}
+
+	controller.viewport.anchorBodyTop = undefined;
+	controller.viewport.followFocus = true;
+	clearReviewShortcutPending(controller);
+	clearQuestionTypeChangePending(controller);
+
+	if (isEditingView(controller.state)) {
+		commitSavedEditorNavigation(controller, (state) =>
+			getTappedState(state, action)
+		);
+
+		return;
+	}
+
+	commitState(controller, next);
+}
+
+function getTappedState(state: AskState, action: TapAction): AskState {
+	const [kind, value = ""] = action.split(":");
+
+	if (kind === "option") {
+		return focusOption(state, Number(value));
+	}
+
+	if (value === "prev" || value === "next") {
+		return moveTab(state, value === "prev" ? -1 : 1);
+	}
+
+	return openTab(state, Number(value));
 }
 
 function getClickTarget(
@@ -523,7 +578,7 @@ function getClickTarget(
 	const button = controller.viewport.minimizeButton;
 
 	if (!button || event.y !== button.y) {
-		return;
+		return getTapTarget(controller, event);
 	}
 
 	if (isWithin(event.x, button)) {
@@ -534,7 +589,37 @@ function getClickTarget(
 		return "maximize";
 	}
 
-	return;
+	// An untitled form's tab row holds the buttons too.
+	return getTapTarget(controller, event);
+}
+
+/**
+ * Taps act only in the main view: not while a confirmation notice or the
+ * settings view is open. An informational notice does not block them.
+ */
+function getTapTarget(
+	controller: AskFlowController,
+	event: TuiMouseEvent
+): TapAction | undefined {
+	if (controller.settingsOpen || isAwaitingConfirmation(controller)) {
+		return;
+	}
+
+	return controller.viewport.taps?.find(
+		(tap) => tap.y === event.y && isWithin(event.x, tap)
+	)?.action;
+}
+
+/**
+ * A notice waits for a second key press: the dirty-dismiss warning, the review
+ * double-press prompt or the destructive type-change confirmation.
+ */
+function isAwaitingConfirmation(controller: AskFlowController): boolean {
+	return (
+		controller.dismissNotice === DIRTY_DISMISS_NOTICE ||
+		controller.pendingReviewShortcutActionIndex !== undefined ||
+		controller.pendingQuestionTypeChangeQuestionId !== undefined
+	);
 }
 
 function isWithin(x: number, range: { end: number; start: number }): boolean {
@@ -770,13 +855,17 @@ function handleEditingCommand(
 	}
 
 	if (command.kind === "editMoveTab") {
-		commitSavedEditorNavigation(controller, moveTab, command.delta);
+		commitSavedEditorNavigation(controller, (state) =>
+			moveTab(state, command.delta)
+		);
 
 		return;
 	}
 
 	if (command.kind === "editMoveOption") {
-		commitSavedEditorNavigation(controller, moveOption, command.delta);
+		commitSavedEditorNavigation(controller, (state) =>
+			moveOption(state, command.delta)
+		);
 
 		return;
 	}
@@ -972,7 +1061,7 @@ function scrollAtArrowEdge(
 	controller: AskFlowController,
 	delta: number
 ): boolean {
-	const { focus, maxTop, optionStarts, regionRows, scrollTop } =
+	const { focus, maxTop, optionStarts, regionRows, scrollTop, stickyLabel } =
 		controller.viewport;
 
 	const index = isSubmitTab(controller.state)
@@ -986,6 +1075,7 @@ function scrollAtArrowEdge(
 		isLast: index === optionStarts.length - 1,
 		maxTop,
 		regionRows,
+		sticky: stickyLabel,
 		top: scrollTop,
 	});
 
@@ -1078,16 +1168,21 @@ function handleNumberShortcut(controller: AskFlowController, digit: number) {
 function pageSelection(controller: AskFlowController, direction: 1 | -1) {
 	// Measure the same wrapped rows that are displayed.
 	renderController(controller, controller.tui.terminal?.columns ?? 80);
-	const { optionStarts, regionRows, maxTop, scrollTop } = controller.viewport;
+
+	const { optionStarts, regionRows, maxTop, scrollTop, stickyLabel } =
+		controller.viewport;
 
 	if (maxTop === 0) {
 		return;
 	}
 
-	const nextTop = Math.max(
-		0,
-		Math.min(maxTop, scrollTop + direction * regionRows)
-	);
+	const nextTop = getPageTop({
+		direction,
+		maxTop,
+		regionRows,
+		sticky: stickyLabel,
+		top: scrollTop,
+	});
 
 	controller.viewport.scrollTop = nextTop;
 
@@ -1097,7 +1192,12 @@ function pageSelection(controller: AskFlowController, direction: 1 | -1) {
 
 	const target = direction > 0 ? inPage[0] : inPage.at(-1);
 
-	if (isSubmitTab(controller.state) || !target) {
+	// Beside a preview the option list stays in view, so focus stays too.
+	if (
+		isSubmitTab(controller.state) ||
+		!target ||
+		controller.viewport.sideBySide
+	) {
 		controller.viewport.followFocus = false;
 		refresh(controller);
 
@@ -1250,12 +1350,12 @@ function reportTabChange(controller: AskFlowController, previousTab: number) {
 	});
 }
 
+/** Leaves the open editor with its draft saved, then navigates: the path of ↑/↓ and Tab in an empty editor, and of an option tap. */
 function commitSavedEditorNavigation(
 	controller: AskFlowController,
-	navigate: (state: AskState, delta: 1 | -1) => AskState,
-	delta: 1 | -1
+	navigate: (state: AskState) => AskState
 ) {
-	commitState(controller, navigate(saveEditorState(controller), delta));
+	commitState(controller, navigate(saveEditorState(controller)));
 }
 
 function closeEditor(controller: AskFlowController) {

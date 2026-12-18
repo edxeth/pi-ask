@@ -66,6 +66,8 @@ interface ArrowScrollInput {
 	isLast: boolean;
 	maxTop: number;
 	regionRows: number;
+	/** A stacked preview's option block: its label rows stick while they scroll above the view. */
+	sticky?: StickyLabel;
 	top: number;
 }
 
@@ -86,13 +88,16 @@ export function getArrowScrollTop(input: ArrowScrollInput): number | undefined {
 
 	const step = Math.max(1, Math.floor(regionRows / 2));
 
+	// Under a sticky label one content row fewer shows (see windowBelowStickyRow).
+	const shownEnd = (at: number) =>
+		at + regionRows - (showsStickyLabel(at, regionRows, input.sticky) ? 1 : 0);
+
 	if (input.direction > 0) {
-		if (focus.end > top + regionRows) {
-			return clamp(
-				Math.min(top + step, focus.end - regionRows),
-				top + 1,
-				maxTop
-			);
+		if (focus.end > shownEnd(top)) {
+			const fit = focus.end - regionRows;
+			const blockTop = shownEnd(fit) < focus.end ? fit + 1 : fit;
+
+			return clamp(Math.min(top + step, blockTop), top + 1, maxTop);
 		}
 
 		return input.isLast && top < maxTop
@@ -107,6 +112,83 @@ export function getArrowScrollTop(input: ArrowScrollInput): number | undefined {
 	return input.isFirst && top > 0 ? Math.max(0, top - step) : undefined;
 }
 
+interface OptionColumnInput {
+	/** Rows of the side-by-side block. */
+	blockRows: number;
+	/** The focused option's label rows, in list rows. */
+	focused: RowRange;
+	/** Rows of the option list. */
+	listRows: number;
+	/** First list row of each option. */
+	optionStarts: number[];
+	/** Block rows in view. */
+	visible: RowRange;
+}
+
+/**
+ * The block row where the option list's first row is drawn, so the list
+ * stays beside a preview that scrolls. The list sits at the top of the
+ * block's visible rows, never above the block's first row or below its last.
+ * When it is taller than those rows it shows from the first option start that
+ * keeps every row of the focused label in view; when even the focused label
+ * does not fit, the list scrolls with the region.
+ */
+export function getOptionColumnTop(input: OptionColumnInput): number {
+	const { focused, listRows, visible } = input;
+	const shown = visible.end - visible.start;
+
+	if (listRows <= shown) {
+		return clamp(visible.start, 0, Math.max(0, input.blockRows - listRows));
+	}
+
+	if (focused.end - focused.start > shown) {
+		return 0;
+	}
+
+	const first =
+		input.optionStarts.find(
+			(start) => start >= focused.end - shown && start <= focused.start
+		) ?? focused.start;
+
+	return visible.start - first;
+}
+
+/**
+ * The scroll top one page down or up. A page is the content rows in view, so
+ * under a sticky label it is shorter by the label's rows and no line is
+ * skipped behind them.
+ */
+export function getPageTop(input: {
+	direction: 1 | -1;
+	maxTop: number;
+	regionRows: number;
+	sticky?: StickyLabel;
+	top: number;
+}): number {
+	const { maxTop, regionRows, sticky, top } = input;
+	const sticks = (at: number) => showsStickyLabel(at, regionRows, sticky);
+	const labelRows = sticky ? getLabelRows(sticky) : 1;
+
+	if (input.direction > 0) {
+		// The next page's first content row is the first row below the view.
+		const below = top + regionRows - (sticks(top) ? 1 : 0);
+		const underLabel = below - labelRows + 1;
+
+		return clamp(
+			sticks(underLabel) || sticks(below) ? underLabel : below,
+			0,
+			maxTop
+		);
+	}
+
+	// The previous page ends at the first content row in view.
+	const first = sticks(top) ? top + labelRows - 1 : top;
+	const up = first - regionRows;
+
+	// A sticky view ends one row earlier, so it starts one row later.
+	return clamp(sticks(up) || sticks(up + 1) ? up + 1 : up, 0, maxTop);
+}
+
 /** The prompt stays pinned while it takes at most a third of the form. */
 export function isPromptPinned(promptRows: number, formRows: number): boolean {
 	return promptRows <= Math.floor(formRows / 3);
@@ -117,14 +199,30 @@ export interface RowRange {
 	start: number;
 }
 
+/**
+ * A stacked preview's option block (label, the options below it and the
+ * preview). `labelRows` is the number of rows of its label, without the
+ * description (1 when unset).
+ */
+export interface StickyLabel extends RowRange {
+	labelRows?: number;
+}
+
 interface ScrollWindowInput {
 	contentRows: number;
 	/** Focused block: the view follows it unless focus-follow is off. */
 	focus?: RowRange;
 	followFocus: boolean;
 	regionRows: number;
-	/** An open editor: its label row sticks while the block is taller than the region. */
-	sticky?: RowRange & { cursorRow: number };
+	/**
+	 * A focused block whose label sticks. With `cursorRow` (an open editor)
+	 * the label's first row sticks while the block is taller than the region
+	 * and the view keeps the cursor line in sight. Without it (a stacked
+	 * preview) every label row sticks while the block fills the region, its
+	 * first label row is above the view and the label takes at most a third of
+	 * the region.
+	 */
+	sticky?: StickyLabel & { cursorRow?: number };
 	top: number;
 }
 
@@ -142,27 +240,64 @@ export interface ScrollWindow {
 const clamp = (value: number, min: number, max: number) =>
 	Math.max(min, Math.min(max, value));
 
+/**
+ * Whether a stacked preview's label rows stick at the region's top when the
+ * view starts at content row `top`: the label's first row is above the view,
+ * the block fills the rows under the sticky rows, and the label takes at most
+ * a third of the region's rows (rounded down), so a sticky label is never cut.
+ * A one- or two-row region shows none.
+ */
+function showsStickyLabel(
+	top: number,
+	regionRows: number,
+	block: StickyLabel | undefined
+): boolean {
+	return (
+		!!block &&
+		getLabelRows(block) <= Math.floor(regionRows / 3) &&
+		top > block.start &&
+		block.end >= top + regionRows - 1
+	);
+}
+
+function getLabelRows(block: StickyLabel): number {
+	return Math.max(1, block.labelRows ?? 1);
+}
+
 export function windowScrollRegion(input: ScrollWindowInput): ScrollWindow {
 	const total = Math.max(0, input.contentRows);
 	const regionRows = Math.max(1, input.regionRows);
-	const maxTop = Math.max(0, total - regionRows);
 	const { sticky } = input;
+	const cursorRow = sticky?.cursorRow;
 
 	if (
 		input.followFocus &&
 		sticky &&
+		cursorRow !== undefined &&
 		sticky.end - sticky.start > regionRows &&
 		regionRows >= 2
 	) {
-		return windowStickyBlock(total, regionRows, input.top, sticky);
+		return windowStickyBlock(total, regionRows, input.top, {
+			...sticky,
+			cursorRow,
+		});
 	}
+
+	const label = cursorRow === undefined ? sticky : undefined;
+	const plainMaxTop = Math.max(0, total - regionRows);
+
+	// A label that sticks at the plain last top hides the last row under it, so
+	// the region scrolls one row further, also when the label stops sticking there.
+	const maxTop = showsStickyLabel(plainMaxTop, regionRows, label)
+		? plainMaxTop + 1
+		: plainMaxTop;
 
 	let top = clamp(input.top, 0, maxTop);
 
 	// One region row cannot hold a sticky label beside the cursor: the cursor wins.
 	const focus =
-		sticky && sticky.end - sticky.start > regionRows
-			? { start: sticky.cursorRow, end: sticky.cursorRow + 1 }
+		sticky && cursorRow !== undefined && sticky.end - sticky.start > regionRows
+			? { start: cursorRow, end: cursorRow + 1 }
 			: input.focus;
 
 	if (input.followFocus && focus) {
@@ -173,6 +308,13 @@ export function windowScrollRegion(input: ScrollWindowInput): ScrollWindow {
 		}
 
 		top = clamp(top, 0, maxTop);
+	}
+
+	if (label && showsStickyLabel(top, regionRows, label)) {
+		return windowBelowStickyRow(total, regionRows, top, maxTop, {
+			labelRows: getLabelRows(label),
+			start: label.start,
+		});
 	}
 
 	const end = Math.min(total, top + regionRows);
@@ -206,13 +348,43 @@ function windowStickyBlock(
 	}
 
 	top = clamp(top, minTop, maxInnerTop);
-	const end = Math.min(total, top + inner);
+
+	// An editor's sticky label keeps its first row only.
+	return windowBelowStickyRow(
+		total,
+		regionRows,
+		top,
+		Math.max(0, total - regionRows),
+		{ labelRows: 1, start: sticky.start }
+	);
+}
+
+/**
+ * The label rows at the region's top, then the content under them, which
+ * ends where one sticky row's would (`top + regionRows - 1`) and starts
+ * `labelRows - 1` rows later. At the first sticky top (one row past the
+ * label's first row) the rows under the label continue right after it, so no
+ * line hides behind the sticky rows, each scroll step moves one line, and
+ * `above` (`top - 1`) does not count the label.
+ */
+function windowBelowStickyRow(
+	total: number,
+	regionRows: number,
+	top: number,
+	maxTop: number,
+	label: { labelRows: number; start: number }
+): ScrollWindow {
+	const end = Math.min(total, top + regionRows - 1);
+	const labelEnd = label.start + label.labelRows;
 
 	return {
 		above: top - 1,
 		below: total - end,
-		maxTop: Math.max(0, total - regionRows),
-		rows: [sticky.start, ...range(top, end)],
+		maxTop,
+		rows: [
+			...range(label.start, labelEnd),
+			...range(Math.max(labelEnd, top + label.labelRows - 1), end),
+		],
 		top,
 	};
 }

@@ -11,6 +11,7 @@ import { createInitialState } from "../src/state/create.ts";
 import {
 	getArrowScrollTop,
 	getFormRowBudget,
+	getPageTop,
 } from "../src/state/form-layout.ts";
 import { enterInputMode, moveOption } from "../src/state/transitions.ts";
 import { wrapText } from "../src/text.ts";
@@ -97,10 +98,19 @@ function framesReached(
 		offset: pan,
 	};
 	const frames = [draw(state, width, viewport, ed)];
-	const { maxTop, regionRows } = viewport;
 
-	for (let top = regionRows; top < maxTop + regionRows; top += regionRows) {
-		viewport.scrollTop = Math.min(top, maxTop);
+	// Page down as the page keys do: under a sticky label a page is shorter by the label's rows.
+	while (viewport.scrollTop < viewport.maxTop) {
+		const next = getPageTop({
+			direction: 1,
+			maxTop: viewport.maxTop,
+			regionRows: viewport.regionRows,
+			sticky: viewport.stickyLabel,
+			top: viewport.scrollTop,
+		});
+
+		assert.ok(next > viewport.scrollTop, "a page down moves the view");
+		viewport.scrollTop = next;
 		frames.push(draw(state, width, viewport, ed));
 	}
 

@@ -16,7 +16,7 @@ import {
 } from "../state/selectors.ts";
 import { wrapText } from "../text.ts";
 import type { AskState } from "../types.ts";
-import type { Theme } from "./render-types.ts";
+import type { TapAction, Theme } from "./render-types.ts";
 
 export function renderFrameHeader(args: {
 	lines: string[];
@@ -110,6 +110,8 @@ function getButtonRegion(
 interface PinnedHeader {
 	button: MinimizeButtonRegion;
 	lines: string[];
+	/** Tap targets of the first tab row, which is `lines[tabs.y]`. */
+	tabs: { targets: TabCells[]; y: number };
 	/** Tab rows after the first: they may scroll. */
 	movable: string[];
 	/** The rule, the row with the minimize button and the first tab row. */
@@ -174,12 +176,9 @@ export function renderPinnedHeader(args: {
 		);
 	}
 
-	const [firstTab = "", ...restTabs] = renderTabRow(
-		state,
-		theme,
-		width,
-		tabButtons
-	);
+	const tabRow = renderTabRow(state, theme, width, tabButtons);
+	const [firstTab = "", ...restTabs] = tabRow.lines;
+	const tabs = { targets: tabRow.targets, y: lines.length };
 
 	lines.push(firstTab, ...restTabs);
 	pinned.push(firstTab);
@@ -188,7 +187,7 @@ export function renderPinnedHeader(args: {
 		lines.push("");
 	}
 
-	return { button, lines, movable: restTabs, pinned };
+	return { button, lines, movable: restTabs, pinned, tabs };
 }
 
 /** Under this width the header buttons leave an untitled form's tab row for a row of their own. */
@@ -248,13 +247,19 @@ function wrapMargined(text: string, width: number): string[] {
 	);
 }
 
+interface TabRowLines {
+	lines: string[];
+	/** Tap targets of the first row. */
+	targets: TabCells[];
+}
+
 /** `[-]` first when there is no title, then tabs, then `n/N` when not every tab fits, then the full-height toggle. */
 function renderTabRow(
 	state: AskState,
 	theme: Theme,
 	width: number,
 	buttons: HeaderButtons | undefined
-): string[] {
+): TabRowLines {
 	const lead = buttons ? buttons.minimize : "";
 	const leadWidth = visibleWidth(lead);
 	const paintedLead = lead ? theme.fg("dim", lead) : "";
@@ -295,7 +300,7 @@ function renderTabRow(
 	const indent = " ".repeat(leadWidth);
 	const [first = "", ...rest] = tabs.lines;
 
-	return [
+	const lines = [
 		fitLine(
 			`${padTo(`${paintedLead}${first}`, Math.max(0, width - visibleWidth(tail)))}${tail}`,
 			width
@@ -303,6 +308,18 @@ function renderTabRow(
 		...rest.map((line) => fitLine(`${indent}${line}`, width)),
 		...below,
 	];
+
+	const room = Math.max(0, width - visibleWidth(tail));
+
+	const targets = tabs.targets
+		.map((target) => ({
+			...target,
+			start: target.start + leadWidth,
+			end: Math.min(room, target.end + leadWidth),
+		}))
+		.filter((target) => target.start < target.end);
+
+	return { lines, targets };
 }
 
 /** The active tab alone; rows after the first may scroll, so they wrap to the scroll region's width. */
@@ -514,10 +531,51 @@ const TAB_PREFIX = " ← ";
 const TAB_SUFFIX = " →";
 const TAB_SEPARATOR_WIDTH = visibleWidth(" ");
 
+/** Cells of the first tab row that open a tab or step to the previous or next one. */
+interface TabCells {
+	action: TapAction;
+	end: number;
+	start: number;
+}
+
 interface TabRows {
 	/** Every tab shows. */
 	complete: boolean;
 	lines: string[];
+	/** Cells of the first row, from the row's start. */
+	targets: TabCells[];
+}
+
+/** Cells of the visible tabs `start` to `end`, between the arrows. */
+function getTabTargets(
+	tabs: Array<{ width: number }>,
+	start: number,
+	end: number
+): TabCells[] {
+	const targets: TabCells[] = [];
+	let cell = visibleWidth(TAB_PREFIX);
+
+	for (let index = start; index <= end; index++) {
+		const tabWidth = tabs[index]?.width ?? 0;
+		targets.push({ action: `tab:${index}`, start: cell, end: cell + tabWidth });
+		cell += tabWidth + TAB_SEPARATOR_WIDTH;
+	}
+
+	return [...targets, ...getArrowTargets(cell - TAB_SEPARATOR_WIDTH)];
+}
+
+/** ` ← ` and ` →` around the tabs: each arrow's cells with the space beside it. */
+function getArrowTargets(tabsEnd: number): TabCells[] {
+	const prefix = visibleWidth(TAB_PREFIX);
+
+	return [
+		{ action: "tab:prev", start: 0, end: prefix },
+		{
+			action: "tab:next",
+			start: tabsEnd,
+			end: tabsEnd + visibleWidth(TAB_SUFFIX),
+		},
+	];
 }
 
 function renderTabs(state: AskState, theme: Theme, width: number): TabRows {
@@ -581,6 +639,7 @@ function renderTabs(state: AskState, theme: Theme, width: number): TabRows {
 			lines: renderNarrowTab(activeTab.text, width, (line) =>
 				paint(line, true, false)
 			),
+			targets: [],
 		};
 	}
 
@@ -595,6 +654,7 @@ function renderTabs(state: AskState, theme: Theme, width: number): TabRows {
 				`${TAB_PREFIX[0]}${leftArrow}${first}${rightArrow}`,
 				...rest.map((line) => `${indent}${line}`),
 			],
+			targets: getArrowTargets(visibleWidth(TAB_PREFIX) + visibleWidth(first)),
 		};
 	}
 
@@ -604,6 +664,7 @@ function renderTabs(state: AskState, theme: Theme, width: number): TabRows {
 		.join(" ");
 
 	return {
+		targets: getTabTargets(tabs, start, end),
 		complete: start === 0 && end === tabs.length - 1,
 		// Safety guard only: the visible tabs were chosen to fit the width.
 		lines: [

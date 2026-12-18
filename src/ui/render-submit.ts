@@ -10,7 +10,13 @@ import {
 	type ReviewScreenModel,
 } from "./view-models/review.ts";
 
-type RowCallback = (index: number, start: number, end: number) => void;
+/** An action's rows; `cells` names its cells when the actions share one bar row. */
+type RowCallback = (
+	index: number,
+	start: number,
+	end: number,
+	cells?: { end: number; start: number }
+) => void;
 
 const ACTION_SEPARATOR = " │ ";
 const BLOCK_INDENT = "    ";
@@ -30,7 +36,7 @@ export function renderSubmitScreen(
 	lines.push(...actionBar.lines);
 
 	for (const [index, range] of actionBar.ranges.entries()) {
-		onActionRow?.(index, offset + range.start, offset + range.end);
+		onActionRow?.(index, offset + range.start, offset + range.end, range.cells);
 	}
 
 	lines.push(
@@ -147,6 +153,7 @@ function renderReviewQuestion(
 
 /** Rows of one review action, from `start` up to but not including `end`. */
 interface ActionRowRange {
+	cells?: { end: number; start: number };
 	end: number;
 	start: number;
 }
@@ -177,7 +184,16 @@ function renderActionBar(
 	const bar = ` ${items.join(theme.fg("dim", ACTION_SEPARATOR))}`;
 
 	if (visibleWidth(bar) <= width) {
-		return { lines: [bar], ranges: items.map(() => ({ start: 0, end: 1 })) };
+		let cell = 1;
+
+		const ranges = items.map((item) => {
+			const cells = { start: cell, end: cell + visibleWidth(item) };
+			cell = cells.end + visibleWidth(ACTION_SEPARATOR);
+
+			return { start: 0, end: 1, cells };
+		});
+
+		return { lines: [bar], ranges };
 	}
 
 	const lines: string[] = [];
