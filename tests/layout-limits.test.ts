@@ -1,32 +1,60 @@
 import assert from "node:assert/strict";
 import test from "node:test";
-import { visibleWidth } from "@earendil-works/pi-tui";
+import { type Editor, visibleWidth } from "@earendil-works/pi-tui";
 import { DEFAULT_ASK_CONFIG } from "../src/config/defaults.ts";
 import { getAskConfigStore } from "../src/config/store.ts";
 import { createInitialState } from "../src/state/create.ts";
 import { getFormRowBudget } from "../src/state/form-layout.ts";
 import { moveTab } from "../src/state/transitions.ts";
-import type { AskParams } from "../src/types.ts";
+import type { AskParams, AskResult } from "../src/types.ts";
 import { runAskFlow } from "../src/ui/controller.ts";
 import { type AskViewport, renderAskScreen } from "../src/ui/render.ts";
 import { wrapPreviewLine } from "../src/ui/render-helpers.ts";
 import { renderMinimizedBar } from "../src/ui/render-minimized.ts";
+import type { Theme } from "../src/ui/render-types.ts";
 
+// SAFETY: the form reads only fg, bg and bold of its theme.
 const theme = {
 	fg: (_: string, value: string) => value,
 	bg: (_: string, value: string) => value,
 	bold: (value: string) => value,
-} as never;
-const emptyEditor = { getText: () => "", render: () => [] } as never;
+} as Theme;
+
+// SAFETY: renderAskScreen reads only getText and render of the editor.
+const emptyEditor: Editor = { getText: () => "", render: () => [] } as never;
+
+interface FlowComponent {
+	render(width: number): string[];
+	handleInput(data: string): void;
+	focused?: boolean;
+}
+
+interface FakeTui {
+	terminal: { columns: number; rows: number };
+	requestRender(): void;
+}
+
+/** The `ctx.ui.custom` factory as these tests call it: a TUI fake, no keybindings. */
+type FlowFactory = (
+	tui: FakeTui,
+	flowTheme: Theme,
+	keybindings: Record<string, never>,
+	done: (result: AskResult) => void
+) => FlowComponent;
+
 const words = (count: number, word: string) =>
 	Array.from({ length: count }, (_, index) => `${word}${index}`).join(" ");
+
 const BAR_GLYPHS = /[│┃]/g;
+
 /** The style reset pi-tui's cut puts around its ellipsis. */
 const STYLE_RESET = "\u001b[0m";
 const WHITESPACE = /\s+/;
+
 /** Distinct tokens: none is a prefix or substring of another (`t1z` is not inside `t10z`). */
 const tokens = (count: number, stem: string) =>
 	Array.from({ length: count }, (_, index) => `${stem}${index}z`);
+
 /** The exact words of a set of frames, without the scrollbar. */
 const wordSet = (frames: string[][]) =>
 	new Set(
@@ -55,8 +83,9 @@ function allFrames(
 	width: number,
 	rows: number,
 	extra: Partial<Parameters<typeof renderAskScreen>[0]> = {}
-): { frames: string[][]; text: string } {
+) {
 	const viewport = viewportFor(rows);
+
 	const args = {
 		config: DEFAULT_ASK_CONFIG,
 		state,
@@ -66,53 +95,60 @@ function allFrames(
 		viewport,
 		...extra,
 	};
+
 	const frames = [renderAskScreen(args)];
+
 	// The first render follows focus, so every scroll position is visited after it.
 	for (let top = 0; top <= viewport.maxTop; top++) {
 		viewport.scrollTop = top;
 		viewport.followFocus = false;
 		frames.push(renderAskScreen(args));
 	}
+
 	return { frames, text: frames.flat().join("\n") };
 }
 
 async function startFlow(params: AskParams, rows: number, columns: number) {
 	getAskConfigStore().setConfig(DEFAULT_ASK_CONFIG);
-	let component:
-		| {
-				render(width: number): string[];
-				handleInput(data: string): void;
-				focused?: boolean;
-		  }
-		| undefined;
-	const flow = runAskFlow(
-		{
-			cwd: process.cwd(),
-			mode: "tui",
-			ui: {
-				custom(factory: (...args: unknown[]) => unknown) {
-					return new Promise((resolve) => {
-						component = factory(
-							{
-								terminal: { rows, columns },
-								requestRender() {
-									/* no paint loop */
-								},
+
+	let component: FlowComponent | undefined;
+
+	const ctx = {
+		cwd: process.cwd(),
+		mode: "tui" as const,
+		ui: {
+			custom(factory: FlowFactory) {
+				return new Promise<AskResult>((resolve) => {
+					component = factory(
+						{
+							terminal: { rows, columns },
+							requestRender() {
+								/* no paint loop */
 							},
-							theme,
-							{},
-							resolve
-						) as typeof component;
-					});
-				},
+						},
+						theme,
+						{},
+						resolve
+					);
+				});
 			},
-		} as never,
+		},
+	};
+
+	const flow = runAskFlow(
+		// SAFETY: runAskFlow reads only cwd, mode and ui.custom (ui.setStatus is optional).
+		// Its form reads only terminal, children and requestRender of the TUI and fg, bg
+		// and bold of the theme, and schema-checks the keybindings; its factory returns
+		// the ask component, which has handleInput and handleMouse.
+		ctx as never,
 		params,
 		{ exec: async () => ({ stdout: "", stderr: "", code: 0, killed: false }) }
 	);
+
 	await new Promise((resolve) => setImmediate(resolve));
 	assert.ok(component);
 	component.focused = true;
+
 	return { component, flow };
 }
 
@@ -126,6 +162,7 @@ const type = (component: { handleInput(data: string): void }, text: string) => {
 // the one text that is cut: one row, [-] first, cut from the end, [^] whole.
 test("a long title stays within the height budget on one header row cut from the end", () => {
 	const title = tokens(90, "t").join(" ");
+
 	const state = createInitialState({
 		title,
 		questions: [
@@ -137,13 +174,17 @@ test("a long title stays within the height budget on one header row cut from the
 			},
 		],
 	});
+
 	const { frames } = allFrames(state, 46, 18);
+
 	for (const frame of frames) {
 		assert.ok(frame.length <= getFormRowBudget(18), `${frame.length} rows`);
+
 		// pi-tui's cut adds style resets around the ellipsis.
 		const header = frame
 			.map((line) => line.replaceAll(STYLE_RESET, ""))
 			.find((line) => line.startsWith("[-] "));
+
 		assert.ok(header, JSON.stringify(frame));
 		assert.ok(header.startsWith("[-] t0z t1z"), header);
 		assert.ok(header.endsWith("… [^]"), header);
@@ -154,17 +195,22 @@ test("a long title stays within the height budget on one header row cut from the
 
 test("long notices and wrapped tab labels stay within the budget and render at some scroll offset", () => {
 	const label = tokens(30, "label").join(" ");
+
 	const state = createInitialState({
 		questions: [
 			{ id: "q", label, prompt: "Pick", options: [{ value: "a", label: "A" }] },
 		],
 	});
+
 	const notice = tokens(40, "notice").join(" ");
 	const { frames } = allFrames(state, 46, 18, { footerNotice: notice });
+
 	for (const frame of frames) {
 		assert.ok(frame.length <= getFormRowBudget(18), `${frame.length} rows`);
 	}
+
 	const seen = wordSet(frames);
+
 	for (const token of [...tokens(40, "notice"), ...tokens(30, "label")]) {
 		assert.ok(seen.has(token), `${token} missing`);
 	}
@@ -175,6 +221,7 @@ test("pinned rows never take more than half the form, also with key hints off", 
 		...DEFAULT_ASK_CONFIG,
 		behaviour: { ...DEFAULT_ASK_CONFIG.behaviour, showFooterHints: false },
 	};
+
 	const state = createInitialState({
 		title: "Demo",
 		questions: [
@@ -188,7 +235,9 @@ test("pinned rows never take more than half the form, also with key hints off", 
 			},
 		],
 	});
+
 	const viewport = viewportFor(18);
+
 	const lines = renderAskScreen({
 		config,
 		state,
@@ -197,6 +246,7 @@ test("pinned rows never take more than half the form, also with key hints off", 
 		editor: emptyEditor,
 		viewport,
 	});
+
 	const budget = getFormRowBudget(18);
 	assert.ok(lines.length <= budget);
 	assert.ok(
@@ -216,12 +266,16 @@ test("forms of fewer than 4 rows never exceed the available rows", () => {
 			},
 		],
 	});
+
 	for (const rows of [1, 2, 3]) {
 		const { frames } = allFrames(state, 30, rows);
+
 		for (const frame of frames) {
 			assert.ok(frame.length <= rows, `${frame.length} rows of ${rows}`);
 		}
+
 		const seen = wordSet(frames);
+
 		for (let index = 0; index < 10; index++) {
 			assert.ok(seen.has(`p${index}`), `p${index} missing at ${rows} rows`);
 		}
@@ -244,6 +298,7 @@ test("a long custom answer on a preview question keeps the cursor and the option
 		18,
 		46
 	);
+
 	component.render(46);
 	component.handleInput("\u001b[B");
 	component.render(46);
@@ -283,6 +338,7 @@ test("a long option note on a preview question keeps the cursor and the option l
 		18,
 		46
 	);
+
 	component.render(46);
 	component.handleInput("n");
 	component.render(46);
@@ -307,6 +363,7 @@ test("a typed line of box-drawing characters stays visible in the editor", async
 		30,
 		46
 	);
+
 	component.render(46);
 	component.handleInput("\u001b[B");
 	component.render(46);
@@ -343,8 +400,10 @@ test("narrow widths wrap every text and never truncate", () => {
 			},
 		],
 	});
+
 	for (const width of [2, 3, 4, 5, 6, 8, 10, 12]) {
 		const { frames, text } = allFrames(state, width, 400);
+
 		for (const line of frames.flat()) {
 			assert.ok(
 				visibleWidth(line) <= width,
@@ -357,7 +416,9 @@ test("narrow widths wrap every text and never truncate", () => {
 				`width ${width}: ${JSON.stringify(line)}`
 			);
 		}
+
 		const compact = text.replace(/[\s│┃]/g, "");
+
 		for (const needle of [
 			"ABCDEFGHIJK",
 			"LMNOPQRSTUV",
@@ -389,14 +450,17 @@ test("narrow widths keep review, preview, notices and scrolling forms within the
 			],
 		},
 	];
+
 	const base = createInitialState({ questions });
 	const states = [base, moveTab(base, 1), moveTab(moveTab(base, 1), 1)];
+
 	for (const width of [2, 3, 4, 5, 6, 8, 10, 12, 16]) {
 		for (const state of states) {
 			for (const rows of [400, 20, 3]) {
 				const { frames } = allFrames(state, width, rows, {
 					footerNotice: "NOTICEWORD fits",
 				});
+
 				for (const line of frames.flat()) {
 					assert.ok(
 						visibleWidth(line) <= width,
@@ -408,18 +472,22 @@ test("narrow widths keep review, preview, notices and scrolling forms within the
 					);
 				}
 			}
+
 			const compact = allFrames(state, width, 400, {
 				footerNotice: "NOTICEWORD fits",
 			}).text.replace(/[\s│┃]/g, "");
+
 			assert.ok(
 				compact.includes("NOTICEWORD"),
 				`width ${width}: notice missing`
 			);
 		}
+
 		const preview = allFrames(states[1], width, 400).text.replace(
 			/[\s│┃↪]/g,
 			""
 		);
+
 		assert.ok(
 			preview.includes("PREVIEWLINE"),
 			`width ${width}: preview missing`
@@ -439,18 +507,21 @@ test("the minimized bar fits every width on one row with [+] first", () => {
 			{ id: "q", prompt: "Pick", options: [{ value: "a", label: "A" }] },
 		],
 	});
+
 	for (const width of [2, 3, 4, 5, 6, 8, 10, 12, 24]) {
 		const lines = renderMinimizedBar({
 			state,
 			theme,
 			width,
 		});
+
 		assert.equal(lines.length, 1, `width ${width}: ${JSON.stringify(lines)}`);
 		const line = lines[0] ?? "";
 		assert.equal(visibleWidth(line), width, `width ${width}: ${line}`);
 		const button = width >= 5 ? "[+]" : "+";
 		assert.ok(line.trimStart().startsWith(button), `width ${width}: ${line}`);
 	}
+
 	assert.ok(
 		renderMinimizedBar({ state, theme, width: 24 })[0]?.includes(
 			"[+] 1 question waiting"
@@ -474,6 +545,7 @@ test("submitting a custom answer opens the next tab at the top of its prompt", a
 		18,
 		46
 	);
+
 	component.render(46);
 	component.handleInput("\u001b[B");
 	component.render(46);
@@ -499,13 +571,17 @@ test("wrapping a very long preview line takes linear time", () => {
 // F9: an overflowing interactive render builds the form body once.
 test("an overflowing render builds the form body once", () => {
 	let calls = 0;
-	const editor = {
+
+	// SAFETY: renderAskScreen reads only getText and render of the editor.
+	const editor: Editor = {
 		getText: () => "x",
 		render: () => {
 			calls++;
+
 			return ["─", "x", "─"];
 		},
 	} as never;
+
 	const state = createInitialState({
 		questions: [
 			{
@@ -515,10 +591,12 @@ test("an overflowing render builds the form body once", () => {
 			},
 		],
 	});
+
 	const inNote = {
 		...state,
 		view: { kind: "note" as const, questionId: "q" },
-	} as typeof state;
+	};
+
 	renderAskScreen({
 		config: DEFAULT_ASK_CONFIG,
 		state: inNote,
