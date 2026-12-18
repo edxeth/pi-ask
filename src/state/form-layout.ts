@@ -4,7 +4,7 @@
  */
 
 /** The form never shrinks below this many rows, unless fewer rows exist. */
-export const MIN_FORM_ROWS = 10;
+const MIN_FORM_ROWS = 10;
 
 /**
  * Rows the form may take: at most half of the available rows, at least
@@ -58,7 +58,7 @@ export function areHintsPinned(pinnedRows: number, formRows: number): boolean {
 	return (formRows - pinnedRows) * 2 >= formRows;
 }
 
-export interface ArrowScrollInput {
+interface ArrowScrollInput {
 	direction: 1 | -1;
 	/** Focused block in scroll-region content rows. */
 	focus?: RowRange;
@@ -117,7 +117,7 @@ export interface RowRange {
 	start: number;
 }
 
-export interface ScrollWindowInput {
+interface ScrollWindowInput {
 	contentRows: number;
 	/** Focused block: the view follows it unless focus-follow is off. */
 	focus?: RowRange;
@@ -255,7 +255,7 @@ export function getScrollCount(above: number, below: number): string {
 	return above > 0 ? `↑ ${above}` : "";
 }
 
-export interface MinimizedBarInput {
+interface MinimizedBarInput {
 	answered: number;
 	/** Cuts text from the end to at most `width` cells, ending in `…`. */
 	cut: (text: string, width: number) => string;
@@ -266,14 +266,14 @@ export interface MinimizedBarInput {
 	width: number;
 }
 
-export interface MinimizedBarLine {
+interface MinimizedBarLine {
 	/** `[+]` at the start of the bar, a bare `+` under 3 cells. */
 	button: string;
 	text: string;
 }
 
 /** The minimized bar's restore button, the expanded form's `[-]` turned to `[+]`. */
-export const RESTORE_BUTTON = "[+]";
+const RESTORE_BUTTON = "[+]";
 
 /**
  * The minimized bar's one row: `[+]` first, then the text. Parts drop in

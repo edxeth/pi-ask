@@ -30,7 +30,7 @@ export interface AskValidationIssue {
 	path: string;
 }
 
-export interface AskValidationError {
+interface AskValidationError {
 	issues: AskValidationIssue[];
 	kind: "invalid_input";
 }
@@ -77,11 +77,11 @@ export interface AskQuestionSummary {
 	type: AskQuestionType;
 }
 
-export interface AskElaborationQuestionContext extends AskQuestionSummary {
+interface AskElaborationQuestionContext extends AskQuestionSummary {
 	options: AskOption[];
 }
 
-export interface AskElaborationQuestionItem {
+interface AskElaborationQuestionItem {
 	answer?: AskResultAnswer;
 	answered: boolean;
 	note: string;
@@ -91,7 +91,7 @@ export interface AskElaborationQuestionItem {
 	};
 }
 
-export interface AskElaborationOptionItem {
+interface AskElaborationOptionItem {
 	answer?: AskResultAnswer;
 	answered: boolean;
 	note: string;
@@ -104,9 +104,7 @@ export interface AskElaborationOptionItem {
 	};
 }
 
-export type AskElaborationItem =
-	| AskElaborationQuestionItem
-	| AskElaborationOptionItem;
+type AskElaborationItem = AskElaborationQuestionItem | AskElaborationOptionItem;
 
 export interface AskElaborationPayload {
 	instruction: string;
@@ -114,7 +112,7 @@ export interface AskElaborationPayload {
 	nextAction: "clarify" | "clarify_then_reask";
 }
 
-export interface AskContinuationQuestionState {
+interface AskContinuationQuestionState {
 	status: "answered" | "needs_clarification" | "unanswered";
 }
 

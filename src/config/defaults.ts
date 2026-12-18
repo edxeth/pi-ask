@@ -1,5 +1,8 @@
 import type { KeyId } from "@earendil-works/pi-tui";
+import { Type } from "typebox";
+import { Value } from "typebox/value";
 import {
+	type ConfiguredKeymaps,
 	DEFAULT_ASK_KEYMAPS,
 	normalizeConfiguredKeymaps,
 	normalizeKeyId,
@@ -90,6 +93,7 @@ export function normalizeAskConfig(
 
 export function toAskConfigFileV5(config: AskConfig): AskConfigFileV5 {
 	const normalized = normalizeAskConfig(config);
+
 	return {
 		schemaVersion: 5,
 		shortcuts: { ...normalized.shortcuts },
@@ -115,8 +119,11 @@ export function toAskConfigFileV5(config: AskConfig): AskConfigFileV5 {
 	};
 }
 
-function mergeKeymaps(keymaps: unknown): AskConfigKeymaps {
+function mergeKeymaps(
+	keymaps: ConfiguredKeymaps | undefined
+): AskConfigKeymaps {
 	const normalized = normalizeConfiguredKeymaps(keymaps);
+
 	return normalized.ok ? normalized.keymaps : cloneKeymaps(DEFAULT_ASK_KEYMAPS);
 }
 
@@ -172,12 +179,14 @@ function cloneKeymaps(keymaps: AskConfigKeymaps): AskConfigKeymaps {
 }
 
 function normalizeNotificationChannels(
-	channels: unknown
+	channels: readonly AskNotificationChannel[] | undefined
 ): AskNotificationChannel[] {
 	if (!Array.isArray(channels)) {
 		return DEFAULT_ASK_CONFIG.notifications.channels;
 	}
+
 	const normalized = channels.filter(isValidNotificationChannel);
+
 	return normalized.length > 0
 		? normalized
 		: DEFAULT_ASK_CONFIG.notifications.channels;
@@ -189,42 +198,52 @@ function isValidNotificationChannel(
 	if (value === "bell" || value === "osc9" || value === "osc777") {
 		return true;
 	}
+
 	return (
-		!!value &&
-		typeof value === "object" &&
-		(value as { type?: unknown }).type === "command" &&
-		typeof (value as { command?: unknown }).command === "string" &&
-		(value as { command: string }).command.trim().length > 0
+		Value.Check(CommandNotificationChannelSchema, value) &&
+		value.command.trim().length > 0
 	);
 }
+
+const CommandNotificationChannelSchema = Type.Object({
+	command: Type.String(),
+	type: Type.Literal("command"),
+});
+
+const ModelPreferenceSchema = Type.Object({
+	id: Type.String(),
+	provider: Type.String(),
+});
 
 function isValidModelPreference(
 	value: unknown
 ): value is { id: string; provider: string } {
 	return (
-		!!value &&
-		typeof value === "object" &&
-		typeof (value as { id?: unknown }).id === "string" &&
-		(value as { id: string }).id.trim().length > 0 &&
-		typeof (value as { provider?: unknown }).provider === "string" &&
-		(value as { provider: string }).provider.trim().length > 0
+		Value.Check(ModelPreferenceSchema, value) &&
+		value.id.trim().length > 0 &&
+		value.provider.trim().length > 0
 	);
 }
 
 function clampInteger(
-	value: unknown,
+	value: number | undefined,
 	min: number,
 	max: number,
 	fallback: number
 ): number {
-	if (typeof value !== "number" || !Number.isFinite(value)) {
+	// Number.isFinite is false for anything but a finite number, also for an unchecked value.
+	if (value === undefined || !Number.isFinite(value)) {
 		return fallback;
 	}
+
 	return Math.max(min, Math.min(max, Math.trunc(value)));
 }
 
-function positiveNumberOrDefault(value: unknown, fallback: number): number {
-	return typeof value === "number" && Number.isFinite(value) && value > 0
+function positiveNumberOrDefault(
+	value: number | undefined,
+	fallback: number
+): number {
+	return value !== undefined && Number.isFinite(value) && value > 0
 		? value
 		: fallback;
 }
@@ -235,9 +254,13 @@ function normalizeReplayShortcut(
 	if (replay === null) {
 		return null;
 	}
+
 	const parsed = normalizeKeyId(
 		replay ?? DEFAULT_ASK_CONFIG.shortcuts.replay ?? "ctrl+shift+r"
 	);
+
+	// SAFETY: normalizeKeyId builds the id only from the modifiers and base keys that
+	// pi-tui's KeyId names.
 	return parsed.ok
 		? (parsed.keyId as KeyId)
 		: DEFAULT_ASK_CONFIG.shortcuts.replay;

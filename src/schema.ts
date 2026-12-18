@@ -28,7 +28,7 @@ export const AskOptionSchema = Type.Object({
 	),
 });
 
-export const AskQuestionSchema = Type.Object({
+const AskQuestionSchema = Type.Object({
 	id: Type.String({
 		description:
 			"Required stable question identifier used as the key in returned answers",
