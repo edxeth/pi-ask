@@ -383,5 +383,14 @@ See [`remote-events.md`](remote-events.md) for payload shapes, examples, and a l
 - submit and cancel both append `ask:pending-dismissed`, which prevents another automatic reopen; `/ask:replay` still works
 - when a recovered ask has a valid stored payload on the active branch, submit changes its `/tree` label to `ask: <detail> (answered)` and cancel changes it to `ask: <detail> (dismissed)`; the 60-character cap preserves the outcome suffix. If recovery uses the original tool arguments because no valid payload exists, there is no stored payload entry to label
 - recovered flows emit remote lifecycle events with source `ask:resume`
+- before each model request, a dismissed recovered `ask_user` call without a real tool result receives one non-error result directly after its assistant message: `This ask_user call was interrupted by a restart. Its outcome, if any, follows in a later user message.` This applies to both submitted and cancelled recovery; calls without a dismissal marker or with a real result are unchanged. A call whose placeholder an earlier request already sent keeps pi's `No result provided` placeholder: a later assistant message precedes its dismissal, or a request was sent while its recovered form was open (the dismissal marker then records `placeholderSent: true`). pi-ask keeps that second fact in memory until it saves the dismissal. If pi stops after sending such a request while neither the dismissal nor a later reply has been saved, a later recovery may replace that placeholder with the pi-ask result. This can lose prompt-cache reuse from that result onward, but no stored reply follows the placeholder, so no thinking block can be dropped. The result is added only to the outgoing request, not to the session file. The splice leaves pi's system messages (the stored prompt and later prompt or tool updates) where they are. Outside this accepted crash window, these rules keep pi-ask from changing any part of a request that was already sent; other extensions' request transforms are outside this guarantee.
 
-[Showing lines 1-385 of 397 (50.0KB limit). Use offset=386 to continue.]
+The fallback message includes normalized pending questions and options so the caller can re-ask them manually. `details.questions` still contains normalized question metadata, while `details.answers` stays empty until a user responds.
+
+## Source of truth
+
+Behavior should be verified against:
+
+1. `src/types.ts` and exported state/result helpers
+2. `tests/*.test.ts`
+3. this contract
