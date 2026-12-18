@@ -18,7 +18,7 @@
 		".roo/**",
 		".windsurf/**",
 		".landmine/**",
-		"tests/fixtures/**",
+		"tests/fixtures/**/*.json",
 		"scripts/live/fixtures/**",
 		"tools/oxlint/anti-slop/**"
 	]
