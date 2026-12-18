@@ -216,11 +216,15 @@ export const AskConfigFileV2Schema = Type.Omit(AskConfigFileV3Schema, [
 ]);
 
 export type AskConfigFileV5 = Static<typeof AskConfigFileV5Schema>;
+
 export type AskConfigFileV4 = Static<typeof AskConfigFileV4Schema>;
+
 export type AskConfigFileV3 = Static<typeof AskConfigFileV3Schema>;
+
 export type AskConfigFileV2 = Static<typeof AskConfigFileV2Schema> & {
 	schemaVersion: 2;
 };
+
 export type AskConfigFileV1 = Omit<
 	AskConfigFileV2,
 	"answer" | "schemaVersion"

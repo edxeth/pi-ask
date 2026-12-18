@@ -41,12 +41,14 @@ export function toggleSelection(
 	index: number
 ): AskStateAnswer {
 	const next = cloneAnswer(answer);
+
 	const selectedIndex = next.selected.findIndex(
 		(selection) => selection.value === option.value
 	);
 
 	if (selectedIndex >= 0) {
 		next.selected.splice(selectedIndex, 1);
+
 		return next;
 	}
 
@@ -55,6 +57,7 @@ export function toggleSelection(
 		label: option.label,
 		index: index + 1,
 	});
+
 	return next;
 }
 
@@ -84,16 +87,21 @@ export function saveCustomText(
 ): AskStateAnswer {
 	const trimmed = rawValue.trim();
 	const next = cloneAnswer(answer);
+
 	if (mode === "single") {
 		next.selected = [];
 	}
+
 	if (!trimmed) {
 		next.customSelected = undefined;
 		next.customText = undefined;
+
 		return next;
 	}
+
 	next.customSelected = true;
 	next.customText = rawValue;
+
 	return next;
 }
 
@@ -103,6 +111,7 @@ export function setCustomSelected(
 ): AskStateAnswer {
 	const next = cloneAnswer(answer);
 	next.customSelected = selected || undefined;
+
 	return next;
 }
 
@@ -111,11 +120,15 @@ export function saveQuestionNote(
 	rawValue: string
 ): AskStateAnswer {
 	const next = cloneAnswer(answer);
+
 	if (rawValue.trim()) {
 		next.note = rawValue;
+
 		return next;
 	}
+
 	next.note = undefined;
+
 	return next;
 }
 
@@ -125,14 +138,17 @@ export function saveOptionNote(
 	rawValue: string
 ): AskStateAnswer {
 	const next = cloneAnswer(answer);
-	const optionNotes = { ...(next.optionNotes ?? {}) };
+	const optionNotes = { ...next.optionNotes };
+
 	if (rawValue.trim()) {
 		optionNotes[optionValue] = rawValue;
 	} else {
 		delete optionNotes[optionValue];
 	}
+
 	next.optionNotes =
 		Object.keys(optionNotes).length > 0 ? optionNotes : undefined;
+
 	return next;
 }
 
@@ -149,6 +165,7 @@ export function isAnswerAnswered(answer?: AskStateAnswer): boolean {
 	if (!answer) {
 		return false;
 	}
+
 	return (
 		answer.selected.length > 0 ||
 		!!(answer.customSelected && answer.customText?.trim())
@@ -196,15 +213,19 @@ export function serializeAnswer(answer: AskStateAnswer): AskResultAnswer {
 	const selectedCustomText = answer.customSelected
 		? answer.customText
 		: undefined;
+
 	const values = [
 		...answer.selected.map((selection) => selection.value),
 		...(selectedCustomText ? [selectedCustomText] : []),
 	];
+
 	const labels = [
 		...answer.selected.map((selection) => selection.label),
 		...(selectedCustomText ? [selectedCustomText] : []),
 	];
+
 	const indices = answer.selected.map((selection) => selection.index);
+
 	const selectedNotes = answer.optionNotes
 		? Object.fromEntries(
 				answer.selected
@@ -235,12 +256,14 @@ export function getExtraOptionNotes(args: {
 	selectedValues?: Iterable<string>;
 }): ExtraOptionNote[] {
 	const selectedValues = new Set(args.selectedValues ?? []);
+
 	return Object.entries(args.answer.optionNotes ?? {})
 		.filter(([value, note]) => !selectedValues.has(value) && Boolean(note))
 		.map(([value, note]) => {
 			const option = args.questionOptions.find(
 				(candidate) => candidate.value === value
 			);
+
 			return option ? { label: option.label, note } : undefined;
 		})
 		.filter((entry): entry is ExtraOptionNote => Boolean(entry));

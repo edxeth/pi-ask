@@ -22,6 +22,7 @@ function rejection(
 	edit(keymaps);
 	const result = normalizeConfiguredKeymaps(keymaps);
 	assert.equal(result.ok, false, "keymaps should be rejected");
+
 	return result.ok ? "" : result.error;
 }
 
@@ -35,6 +36,7 @@ test("global.settings on alt+shift+/ conflicts with global.minimize on alt+?", (
 	const error = rejection((keymaps) => {
 		keymaps.global.settings = ["alt+shift+/"];
 	});
+
 	assert.match(error, MINIMIZE_ACTION);
 	assert.match(error, SETTINGS_ACTION);
 });
@@ -44,6 +46,7 @@ test("settingsModal.close on alt+? conflicts with global.minimize", () => {
 	const error = rejection((keymaps) => {
 		keymaps.settingsModal.close = ["esc", "alt+?"];
 	});
+
 	assert.match(error, MINIMIZE_ACTION);
 	assert.match(error, SETTINGS_CLOSE_ACTION);
 	rejection((keymaps) => {
@@ -95,6 +98,7 @@ test("each shifted symbol conflicts with its Shift+base form under every modifie
 		[">", "."],
 		["~", "`"],
 	];
+
 	const modifierSets = [
 		[],
 		["ctrl"],
@@ -103,13 +107,16 @@ test("each shifted symbol conflicts with its Shift+base form under every modifie
 		["ctrl", "alt"],
 		["ctrl", "alt", "super"],
 	];
+
 	for (const [symbol, base] of pairs) {
 		for (const modifiers of modifierSets) {
 			const symbolKey = [...modifiers, symbol].join("+");
 			const baseKey = [...modifiers, "shift", base].join("+");
+
 			if (["1", "2", "3", "4", "5", "6", "7", "8", "9"].includes(symbolKey)) {
 				continue;
 			}
+
 			const keymaps = structuredClone(DEFAULT_ASK_KEYMAPS);
 			keymaps.global = {
 				dismiss: ["f10"],
@@ -134,11 +141,13 @@ test("a conflicting config loads default keymaps with a notice and keeps its oth
 	const keymaps = structuredClone(DEFAULT_ASK_KEYMAPS);
 	keymaps.global.settings = ["alt+shift+/"];
 	keymaps.main.confirm = ["ctrl+k"];
+
 	const result = migrateAskConfig({
 		schemaVersion: 5,
 		behaviour: { ...DEFAULT_ASK_CONFIG.behaviour, showFooterHints: false },
 		keymaps,
 	});
+
 	assert.deepEqual(result.config.keymaps, DEFAULT_ASK_CONFIG.keymaps);
 	assert.equal(result.config.behaviour.showFooterHints, false);
 	assert.match(result.notice ?? "", MINIMIZE_ACTION);
@@ -151,20 +160,24 @@ test("control-character aliases of Esc, Tab and Enter conflict with the actions 
 		const error = rejection((keymaps) => {
 			keymaps.global.minimize = [key];
 		});
+
 		assert.match(error, MINIMIZE_ACTION);
 	}
+
 	const settings = rejection((keymaps) => {
 		keymaps.global.minimize = ["ctrl+["];
 		keymaps.main.cancel = ["q"];
 		keymaps.editor.close = ["q"];
 		keymaps.noteEditor.close = ["q"];
 	});
+
 	assert.match(settings, SETTINGS_CLOSE_ACTION);
 });
 
 const LETTERS = "abcdefghijklmnopqrstuvwxyz".split("");
 const DIGITS = "0123456789".split("");
 const SYMBOLS = "`-=[]\\;',./!@#$%^&*()_+|~{}:<>?".split("");
+
 const SPECIALS = [
 	"esc",
 	"enter",
@@ -195,6 +208,7 @@ const SPECIALS = [
 	"f11",
 	"f12",
 ];
+
 const MODIFIERS = ["ctrl", "shift", "alt", "super"];
 
 /** Every subset of the modifiers, in pi-ask's canonical order. */
@@ -211,9 +225,11 @@ function allKeyIds(): string[] {
 /** Raw legacy input: every 7-bit byte, alone and after ESC (Alt). */
 function legacyInputs(): string[] {
 	const inputs: string[] = [];
+
 	for (let code = 0; code < 128; code++) {
 		inputs.push(String.fromCharCode(code), `\x1b${String.fromCharCode(code)}`);
 	}
+
 	return inputs;
 }
 
@@ -232,13 +248,16 @@ function binding(key: string): AskKeyBinding {
 function keyPairsSharingInput(): [string, string][] {
 	const keys = allKeyIds();
 	const pairs = new Map<string, [string, string]>();
+
 	for (const kitty of [false, true]) {
 		setKittyProtocolActive(kitty);
+
 		try {
 			for (const input of legacyInputs()) {
 				const matched = keys.filter((key) =>
 					matchesBinding(input, binding(key))
 				);
+
 				for (const first of matched) {
 					for (const second of matched) {
 						if (first < second) {
@@ -251,6 +270,7 @@ function keyPairsSharingInput(): [string, string][] {
 			setKittyProtocolActive(false);
 		}
 	}
+
 	return [...pairs.values()];
 }
 
@@ -270,6 +290,7 @@ function editorKeymapsWith(first: string, second: string) {
 		nextOptionWhenEmpty: ["f3"],
 		previousOptionWhenEmpty: ["f4"],
 	};
+
 	return keymaps;
 }
 
@@ -293,6 +314,7 @@ test("every key pair that pi-tui matches with the same input bytes is rejected a
 		"ctrl+j shift+enter",
 		"ctrl+m enter",
 	]);
+
 	for (const [first, second] of pairs) {
 		const result = normalizeConfiguredKeymaps(editorKeymapsWith(first, second));
 		assert.equal(result.ok, false, `${first} and ${second} share input`);

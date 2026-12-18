@@ -34,6 +34,7 @@ export default async function askExtension(pi: ExtensionAPI) {
 				},
 			};
 		}
+
 		return {};
 	});
 	pi.on("session_start", (_event, ctx) => {

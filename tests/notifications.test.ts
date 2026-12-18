@@ -13,9 +13,11 @@ import {
 } from "../src/notifications.ts";
 
 const execFileAsync = promisify(execFile);
+
 const exec: ExtensionAPI["exec"] = async (command, args, options) => {
 	try {
 		const result = await execFileAsync(command, args, options);
+
 		return {
 			stdout: String(result.stdout),
 			stderr: String(result.stderr),
@@ -26,6 +28,7 @@ const exec: ExtensionAPI["exec"] = async (command, args, options) => {
 		if (!(error instanceof Error)) {
 			throw error;
 		}
+
 		return { stdout: "", stderr: error.message, code: 1, killed: true };
 	}
 };
@@ -70,6 +73,7 @@ test("command notification receives env and swallows failures", async () => {
 		label: "Scope",
 		prompt: "Prompt",
 	});
+
 	const attempts = await notifyQuestionWaiting(
 		{
 			...DEFAULT_ASK_CONFIG,
@@ -110,16 +114,20 @@ test("command notification keeps shell pipes and receives notification variables
 		createQuestionWaitingNotification({ label: "Scope", prompt: "Prompt" }),
 		exec
 	);
+
 	assert.deepEqual(attempts, [{ channel: "command", status: "attempted" }]);
 });
 
 test("command notification passes timeout and abort signal to pi.exec", async () => {
 	const abort = new AbortController();
 	let received: Parameters<ExtensionAPI["exec"]> | undefined;
+
 	const fakeExec: ExtensionAPI["exec"] = (...args) => {
 		received = args;
+
 		return Promise.resolve({ stdout: "", stderr: "", code: 1, killed: true });
 	};
+
 	const attempts = await notifyQuestionWaiting(
 		{
 			...DEFAULT_ASK_CONFIG,
@@ -132,6 +140,7 @@ test("command notification passes timeout and abort signal to pi.exec", async ()
 		fakeExec,
 		abort.signal
 	);
+
 	assert.equal(received?.[2]?.timeout, 5000);
 	assert.equal(received?.[2]?.signal, abort.signal);
 	assert.deepEqual(attempts, [
@@ -146,8 +155,10 @@ test("command notification passes timeout and abort signal to pi.exec", async ()
 test("command timeout stops the notification process without stopping the ask", async () => {
 	const dir = mkdtempSync(join(tmpdir(), "pi-ask-notify-"));
 	const marker = join(dir, "late");
+
 	try {
 		const command = `exec node -e 'setTimeout(() => require("fs").writeFileSync(${JSON.stringify(marker)}, "late"), 6000)'`;
+
 		const attempts = await notifyQuestionWaiting(
 			{
 				...DEFAULT_ASK_CONFIG,
@@ -159,6 +170,7 @@ test("command timeout stops the notification process without stopping the ask", 
 			createQuestionWaitingNotification({ label: "Scope", prompt: "Prompt" }),
 			exec
 		);
+
 		assert.equal(attempts[0]?.status, "failed");
 		assert.deepEqual(attempts[1], { channel: "bell", status: "attempted" });
 		await new Promise((resolve) => setTimeout(resolve, 1200));
@@ -172,8 +184,10 @@ test("abort stops a running notification command", async () => {
 	const dir = mkdtempSync(join(tmpdir(), "pi-ask-notify-"));
 	const marker = join(dir, "late");
 	const abort = new AbortController();
+
 	try {
 		const command = `exec node -e 'setTimeout(() => require("fs").writeFileSync(${JSON.stringify(marker)}, "late"), 500)'`;
+
 		const pending = notifyQuestionWaiting(
 			{
 				...DEFAULT_ASK_CONFIG,
@@ -186,6 +200,7 @@ test("abort stops a running notification command", async () => {
 			exec,
 			abort.signal
 		);
+
 		setTimeout(() => abort.abort(), 100);
 		assert.equal((await pending)[0]?.status, "failed");
 		await new Promise((resolve) => setTimeout(resolve, 550));

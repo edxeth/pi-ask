@@ -35,8 +35,10 @@ export interface AskValidationError {
 	kind: "invalid_input";
 }
 
-export interface AskQuestion
-	extends Omit<AskQuestionInput, "type" | "required" | "label"> {
+export interface AskQuestion extends Omit<
+	AskQuestionInput,
+	"type" | "required" | "label"
+> {
 	label: string;
 	presentedType?: AskQuestionType;
 	requestedType?: AskQuestionType;

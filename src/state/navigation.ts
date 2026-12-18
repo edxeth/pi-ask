@@ -30,8 +30,10 @@ export function createInitialState(params: {
 export function moveTab(state: AskState, delta: number): AskState {
 	const normalizedDelta = delta < 0 ? -1 : 1;
 	const totalTabs = state.questions.length + 1;
+
 	const activeTabIndex =
 		(state.activeTabIndex + normalizedDelta + totalTabs) % totalTabs;
+
 	return {
 		...state,
 		activeTabIndex,
@@ -44,6 +46,7 @@ export function moveTab(state: AskState, delta: number): AskState {
 
 export function moveOption(state: AskState, delta: number): AskState {
 	const normalizedDelta = delta < 0 ? -1 : 1;
+
 	if (isSubmitTab(state)) {
 		return {
 			...state,
@@ -56,6 +59,7 @@ export function moveOption(state: AskState, delta: number): AskState {
 	}
 
 	const options = getRenderableOptions(getCurrentQuestion(state));
+
 	return {
 		...state,
 		activeOptionIndex: clamp(
@@ -73,6 +77,7 @@ export function cancelFlow(state: AskState): AskState {
 			view: isSubmitTab(state) ? submitView() : navigateView(),
 		};
 	}
+
 	return {
 		...state,
 		cancelled: true,
@@ -82,5 +87,6 @@ export function cancelFlow(state: AskState): AskState {
 
 export function dismissFlow(state: AskState): AskState {
 	const nextState = cancelFlow(state);
+
 	return nextState.completed ? nextState : cancelFlow(nextState);
 }

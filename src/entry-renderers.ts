@@ -26,11 +26,13 @@ export function registerAskEntryRenderers(pi: ExtensionAPI): void {
 			const params = entry.data?.params;
 			const title = params?.title?.replace(/\s+/g, " ").trim();
 			const count = params?.questions?.length;
+
 			const detail =
 				title ||
 				(count === undefined
 					? ""
 					: `${count} question${count === 1 ? "" : "s"}`);
+
 			return marker(detail ? `ask saved: ${detail}` : "ask saved", theme);
 		}
 	);

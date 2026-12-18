@@ -12,6 +12,7 @@ export function formatResultLines(
 
 	for (const question of result.questions) {
 		const answer = result.answers[question.id];
+
 		if (!answer) {
 			lines.push(formatUnansweredLine(question.label, options.mode));
 			continue;
@@ -31,6 +32,7 @@ export function formatResultLines(
 			answer.note,
 			options.mode
 		);
+
 		if (questionNoteLine) {
 			lines.push(questionNoteLine);
 		}
@@ -60,15 +62,19 @@ function formatAnswerLine(
 	mode: "summary" | "render"
 ): string | undefined {
 	const answerText = answer.labels.join(", ");
+
 	if (!answerText) {
 		return;
 	}
+
 	if (mode === "summary") {
 		return `${questionLabel}: ${answerText}`;
 	}
+
 	if (isCustomOnlyAnswer(answer)) {
 		return `✓ ${questionLabel}: (wrote) ${answerText}`;
 	}
+
 	return `✓ ${questionLabel}: ${answerText}`;
 }
 
@@ -82,6 +88,7 @@ function hasPresentedTypeOverride(
 function formatPresentationNoteLine(mode: "summary" | "render"): string {
 	const text =
 		"Note: Some questions were presented as multi-select by user preference.";
+
 	return mode === "summary" ? text : `  ${text}`;
 }
 
@@ -93,6 +100,7 @@ function formatQuestionNoteLine(
 	if (!note) {
 		return;
 	}
+
 	return mode === "summary"
 		? `${questionLabel} note: ${note}`
 		: `  note: ${note}`;
@@ -103,14 +111,18 @@ export function formatElaborationLines(
 	_options: { mode: "summary" | "render" }
 ): string[] {
 	const items = result.elaboration?.items ?? [];
+
 	const lines = items.map((item) => {
 		const answerContext = formatElaborationAnswerContext(item.answer);
+
 		if (item.target.kind === "question") {
 			return `User asked to elaborate on question ${quote(item.question.prompt)}${answerContext} with note ${quote(item.note)}`;
 		}
+
 		if (!("option" in item)) {
 			return `User asked to elaborate on question ${quote(item.question.prompt)}${answerContext} with note ${quote(item.note)}`;
 		}
+
 		return `User asked to elaborate on question ${quote(item.question.prompt)} option ${quote(item.option.label)}${answerContext} with note ${quote(item.note)}`;
 	});
 
@@ -121,6 +133,7 @@ export function formatElaborationLines(
 	const answerLines = result.questions
 		.map((question) => {
 			const answer = result.answers[question.id];
+
 			return answer?.labels.length
 				? `User asked to elaborate on question ${quote(question.prompt)} after current answer ${quote(answer.labels.join(", "))}`
 				: undefined;
@@ -134,9 +147,11 @@ function formatElaborationAnswerContext(
 	answer: AskResult["answers"][string] | undefined
 ): string {
 	const labels = answer?.labels ?? [];
+
 	if (labels.length === 0) {
 		return "";
 	}
+
 	return ` after current answer ${quote(labels.join(", "))}`;
 }
 
@@ -150,18 +165,22 @@ function formatOptionNoteLines(
 	mode: "summary" | "render"
 ): string[] {
 	const lines: string[] = [];
+
 	for (let index = 0; index < answer.values.length; index++) {
 		const value = answer.values[index];
 		const label = answer.labels[index] ?? value;
 		const note = answer.optionNotes?.[value];
+
 		if (!note) {
 			continue;
 		}
+
 		lines.push(
 			mode === "summary"
 				? `${questionLabel} / ${label} note: ${note}`
 				: `  ${label} note: ${note}`
 		);
 	}
+
 	return lines;
 }
