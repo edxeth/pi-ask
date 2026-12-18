@@ -21,6 +21,7 @@ import type {
 	AskState,
 } from "../src/types.ts";
 import { type AskViewport, renderAskScreen } from "../src/ui/render.ts";
+import { execResult } from "./pi-host-fakes.ts";
 
 const RULE_ROW = /^─+$/;
 const COUNT_BELOW = /↓ \d+$/;
@@ -290,7 +291,7 @@ async function openFlow(
 			},
 		} as never,
 		flowParams,
-		{ exec: async () => ({ stdout: "", stderr: "", code: 0, killed: false }) }
+		{ exec: async () => execResult({ code: 0, killed: false }) }
 	);
 
 	await new Promise((resolve) => setImmediate(resolve));

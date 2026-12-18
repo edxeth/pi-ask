@@ -1,5 +1,6 @@
-import { StringEnum } from "@earendil-works/pi-ai";
 import { Type } from "typebox";
+
+const ASK_QUESTION_TYPES = ["single", "multi", "preview"] as const;
 
 export const AskOptionSchema = Type.Object({
 	value: Type.String({
@@ -43,7 +44,12 @@ const AskQuestionSchema = Type.Object({
 			"Required direct question shown to the user; ask about one decision at a time",
 	}),
 	type: Type.Optional(
-		StringEnum(["single", "multi", "preview"] as const, {
+		// A plain string enum, the form pi-ai's StringEnum sends, which providers
+		// without anyOf/const support accept. pi-ai 1.10 no longer returns a TypeBox
+		// schema from StringEnum, so this builds the same JSON with TypeBox.
+		Type.Unsafe<(typeof ASK_QUESTION_TYPES)[number]>({
+			type: "string",
+			enum: ASK_QUESTION_TYPES,
 			description:
 				"Question type: `single` means one answer is expected, `multi` means multiple answers could reasonably be selected, and `preview` means options need preview-pane detail. Use `preview` only when every option includes `preview` text; descriptions alone are not enough.",
 		})

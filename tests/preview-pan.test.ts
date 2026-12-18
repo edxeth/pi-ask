@@ -20,6 +20,7 @@ import { getInputCommand } from "../src/ui/input.ts";
 import { type AskViewport, renderAskScreen } from "../src/ui/render.ts";
 import { isDrawingLine } from "../src/ui/render-helpers.ts";
 import type { Theme } from "../src/ui/render-types.ts";
+import { execResult } from "./pi-host-fakes.ts";
 
 // DESIGN.md Preview (round 5, verdict C): drawing lines pan with < >, prose wraps.
 
@@ -111,7 +112,7 @@ async function openFlow() {
 		// the ask component, which has handleInput and handleMouse.
 		ctx as never,
 		params,
-		{ exec: async () => ({ stdout: "", stderr: "", code: 0, killed: false }) }
+		{ exec: async () => execResult({ code: 0, killed: false }) }
 	);
 
 	await new Promise((resolve) => setImmediate(resolve));

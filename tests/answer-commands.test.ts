@@ -13,6 +13,7 @@ import {
 	RecordingEventBus,
 	SkillRequestSchema,
 	StartedFlowSchema,
+	execResult,
 } from "./pi-host-fakes.ts";
 
 function registerCommands() {
@@ -120,7 +121,7 @@ test("/answer replay loads the skill in its user message", async () => {
 		sendUserMessage(text: string) {
 			sent = text;
 		},
-		exec: async () => ({ stdout: "", stderr: "", code: 0, killed: false }),
+		exec: async () => execResult({ code: 0, killed: false }),
 	};
 
 	// SAFETY: the commands use only these members of pi: they register, replay the stored

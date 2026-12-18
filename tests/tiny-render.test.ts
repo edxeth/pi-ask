@@ -21,6 +21,7 @@ import {
 	wrapPreviewLine,
 } from "../src/ui/render-helpers.ts";
 import { SkillReferenceEditor } from "../src/ui/skill-reference-editor.ts";
+import { execResult } from "./pi-host-fakes.ts";
 
 // SAFETY: the render paths under test call only fg, bg and bold on the theme.
 const theme = {
@@ -122,7 +123,7 @@ async function startFlow(params: AskParams, rows: number, columns: number) {
 			},
 		} as never,
 		params,
-		{ exec: async () => ({ stdout: "", stderr: "", code: 0, killed: false }) }
+		{ exec: async () => execResult({ code: 0, killed: false }) }
 	);
 
 	await new Promise((resolve) => setImmediate(resolve));

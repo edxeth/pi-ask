@@ -9,6 +9,7 @@ import { DIRTY_DISMISS_NOTICE } from "../src/ui/dismiss-guard.ts";
 import { getReviewShortcutHint } from "../src/ui/review-shortcuts.ts";
 import type { Theme } from "../src/ui/render-types.ts";
 import { AskSettingsList, SETTINGS } from "../src/ui/settings-list.ts";
+import { execResult } from "./pi-host-fakes.ts";
 
 // SAFETY: the form and AskSettingsList read only fg, bg and bold of their theme.
 const theme = {
@@ -101,7 +102,7 @@ async function startFlow(
 		// the ask component, which has handleInput and handleMouse.
 		ctx as never,
 		params,
-		{ exec: async () => ({ stdout: "", stderr: "", code: 0, killed: false }) }
+		{ exec: async () => execResult({ code: 0, killed: false }) }
 	);
 
 	await new Promise((resolve) => setImmediate(resolve));

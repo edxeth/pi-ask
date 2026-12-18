@@ -22,7 +22,9 @@ export default async function askExtension(pi: ExtensionAPI) {
 	resetAskConfigStore();
 	setSkillAutocompleteEvents(pi.events);
 	pi.on("before_agent_start", (event, ctx) => {
+		// pi 1.10 also starts runs from custom messages, which carry no prompt.
 		if (
+			"prompt" in event &&
 			matchesConfigPrompt(event.prompt) &&
 			!hasActiveConfigMessage(ctx.sessionManager)
 		) {

@@ -9,6 +9,7 @@ import { DEFAULT_ASK_CONFIG } from "../src/config/defaults.ts";
 import { getAskConfigStore } from "../src/config/store.ts";
 import type { AskParams, AskResult } from "../src/types.ts";
 import { runAskFlow } from "../src/ui/controller.ts";
+import { execResult } from "./pi-host-fakes.ts";
 
 const theme = {
 	fg: (_: string, value: string) => value,
@@ -83,7 +84,7 @@ async function openFlow(
 		// the ask component, which has handleInput and handleMouse.
 		ctx as never,
 		params,
-		{ exec: async () => ({ stdout: "", stderr: "", code: 0, killed: false }) }
+		{ exec: async () => execResult({ code: 0, killed: false }) }
 	);
 
 	await new Promise((resolve) => setImmediate(resolve));
@@ -99,7 +100,7 @@ function options(count: number) {
 	}));
 }
 
-const firstOption = (lines: string[]) =>
+const firstOption = (lines: readonly string[]) =>
 	lines.find((line) => line.includes("option "))?.trim();
 
 /** A dock component of fixed rows. */

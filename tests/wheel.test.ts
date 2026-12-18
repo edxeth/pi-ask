@@ -4,6 +4,7 @@ import { DEFAULT_ASK_CONFIG } from "../src/config/defaults.ts";
 import { getAskConfigStore } from "../src/config/store.ts";
 import type { AskResult } from "../src/types.ts";
 import { runAskFlow } from "../src/ui/controller.ts";
+import { execResult } from "./pi-host-fakes.ts";
 
 const theme = {
 	fg: (_: string, value: string) => value,
@@ -78,7 +79,7 @@ async function openFlow(
 		// the ask component, which has handleInput and handleMouse.
 		ctx as never,
 		{ title: "Demo", questions },
-		{ exec: async () => ({ stdout: "", stderr: "", code: 0, killed: false }) }
+		{ exec: async () => execResult({ code: 0, killed: false }) }
 	);
 
 	await new Promise((resolve) => setImmediate(resolve));

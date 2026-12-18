@@ -1,7 +1,8 @@
-// Fakes of pi's host objects for the ask tool, remote ask, pending ask and command tests.
+// Fakes of pi's host objects shared by the tests.
 import assert from "node:assert/strict";
 import type {
 	EventBus,
+	ExecResult,
 	ExtensionUIContext,
 	KeybindingsManager,
 	Theme,
@@ -132,4 +133,26 @@ export function formInput(component: ReturnType<CustomFactory>): FormInput {
 	assert(handleInput, "the ask form takes key input");
 
 	return { handleInput: (data) => handleInput.call(component, data) };
+}
+
+/**
+ * A finished command for `pi.exec` fakes. pi 1.10 adds `truncated` to
+ * ExecResult and pi 0.99 lacks it, so the result is built from a variable,
+ * which TypeScript does not check for extra keys.
+ */
+export function execResult(fields: {
+	code: number;
+	killed: boolean;
+	stdout?: string;
+	stderr?: string;
+}): ExecResult {
+	const result = {
+		stdout: fields.stdout ?? "",
+		stderr: fields.stderr ?? "",
+		code: fields.code,
+		killed: fields.killed,
+		truncated: false,
+	};
+
+	return result;
 }

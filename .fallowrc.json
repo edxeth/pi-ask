@@ -7,9 +7,5 @@
 	],
 	"ignorePatterns": ["tools/oxlint/anti-slop/**"],
 	"ignoreDependencies": ["@oxlint/plugins"],
-	"usedClassMembers": [
-		"invalidate",
-		"subscribe",
-		{ "implements": "TUI", "members": ["*"] }
-	]
+	"usedClassMembers": ["invalidate", "subscribe"]
 }

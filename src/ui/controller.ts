@@ -81,7 +81,7 @@ import {
 } from "./review-shortcuts.ts";
 import { showAskSettings } from "./show-settings.ts";
 import { SkillReferenceEditor } from "./skill-reference-editor.ts";
-import { UnboundedEditorTui } from "./unbounded-editor-tui.ts";
+import { createUnboundedEditorTui } from "./unbounded-editor-tui.ts";
 
 type CustomCallback = Parameters<ExtensionContext["ui"]["custom"]>[0];
 
@@ -1488,7 +1488,7 @@ function createEditor(
 	cwd: string,
 	commands: SkillCommands
 ) {
-	const editor = new SkillReferenceEditor(new UnboundedEditorTui(tui), {
+	const editor = new SkillReferenceEditor(createUnboundedEditorTui(tui), {
 		borderColor: (text) => theme.fg("borderMuted", text),
 		selectList: getSelectListTheme(),
 	});

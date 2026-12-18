@@ -15,6 +15,7 @@ import { FULLSCREEN_TRANSCRIPT_ACTIONS } from "../src/ui/controller.ts";
 import type { AskParams, AskQuestionInput } from "../src/types.ts";
 import { getInputCommand } from "../src/ui/input.ts";
 import { type AskViewport, renderAskScreen } from "../src/ui/render.ts";
+import { execResult } from "./pi-host-fakes.ts";
 
 const COUNT_ABOVE_IN_REGION = /↑ \d+ [│┃]$/;
 const SETTINGS_COUNT_IN_REGION = /settings\s*↑ \d+ [│┃]$/;
@@ -148,7 +149,7 @@ async function openFlow(
 			},
 		} as never,
 		flowParams,
-		{ exec: async () => ({ stdout: "", stderr: "", code: 0, killed: false }) }
+		{ exec: async () => execResult({ code: 0, killed: false }) }
 	);
 
 	await new Promise((resolve) => setImmediate(resolve));
@@ -510,7 +511,7 @@ test("preview keys scroll the form's region by half its height without changing 
 			},
 		} as never,
 		{ questions },
-		{ exec: async () => ({ stdout: "", stderr: "", code: 0, killed: false }) }
+		{ exec: async () => execResult({ code: 0, killed: false }) }
 	);
 
 	await new Promise((resolve) => setImmediate(resolve));
@@ -657,7 +658,7 @@ test("ask render takes at most half of the rows left by pi's footer, status, and
 				},
 			],
 		},
-		{ exec: async () => ({ stdout: "", stderr: "", code: 0, killed: false }) }
+		{ exec: async () => execResult({ code: 0, killed: false }) }
 	);
 
 	await new Promise((resolve) => setImmediate(resolve));

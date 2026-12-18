@@ -26,6 +26,7 @@ import {
 	plainTheme,
 	RecordingEventBus,
 	StartedFlowSchema,
+	execResult,
 } from "./pi-host-fakes.ts";
 
 type AskFlowRemote = Parameters<typeof runAskFlow>[2]["remote"];
@@ -297,7 +298,7 @@ test(
 				],
 			},
 			{
-				exec: async () => ({ stdout: "", stderr: "", code: 0, killed: false }),
+				exec: async () => execResult({ code: 0, killed: false }),
 				remote: { runtime: remoteAsk, source: "answer" },
 			}
 		);
@@ -353,7 +354,7 @@ test("remote submit resolves an active ask flow and emits lifecycle events", asy
 			],
 		},
 		{
-			exec: async () => ({ stdout: "", stderr: "", code: 0, killed: false }),
+			exec: async () => execResult({ code: 0, killed: false }),
 			remote: { runtime: remoteAsk, source: "tool", toolCallId: "call-1" },
 		}
 	);
@@ -405,7 +406,7 @@ async function startedEventFor(
 		});
 	});
 	await runAskFlow(formContext(), params, {
-		exec: async () => ({ stdout: "", stderr: "", code: 0, killed: false }),
+		exec: async () => execResult({ code: 0, killed: false }),
 		remote: { runtime: remoteAsk, ...remote },
 	});
 

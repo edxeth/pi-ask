@@ -11,13 +11,10 @@ import {
 } from "../src/state/transitions.ts";
 import { runAskFlow } from "../src/ui/controller.ts";
 import { getInputCommand } from "../src/ui/input.ts";
+import { execResult } from "./pi-host-fakes.ts";
 
-const unusedExec: ExtensionAPI["exec"] = async () => ({
-	stdout: "",
-	stderr: "",
-	code: 0,
-	killed: false,
-});
+const unusedExec: ExtensionAPI["exec"] = async () =>
+	execResult({ code: 0, killed: false });
 
 function inputState() {
 	let state = createInitialState({

@@ -8,6 +8,7 @@ import { Type } from "typebox";
 import { Value } from "typebox/value";
 import { getArrowScrollTop } from "../src/state/form-layout.ts";
 import type { AskResult } from "../src/types.ts";
+import { execResult } from "./pi-host-fakes.ts";
 
 // DESIGN.md "Arrow keys at the edges": the phone has no Shift key and no
 // wheel, so plain ↑ ↓ and Tab alone reach every line of every tab; drawing
@@ -148,7 +149,7 @@ async function openFlow(columns: number, rows: number) {
 				})),
 			})),
 		},
-		{ exec: async () => ({ stdout: "", stderr: "", code: 0, killed: false }) }
+		{ exec: async () => execResult({ code: 0, killed: false }) }
 	);
 
 	// The config loads from disk first; wait until the form mounts.

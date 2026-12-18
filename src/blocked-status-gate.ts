@@ -7,7 +7,9 @@ interface ProgramStatusLike {
 
 /** The part of pi-tui's terminal the gate wraps. pi-tui before 1.5 has no setProgramStatus. */
 interface StatusTerminal {
-	setProgramStatus?: (status: ProgramStatusLike) => void;
+	// Method syntax: pi-tui's own status type has more fields, and the gate passes
+	// each status on unchanged.
+	setProgramStatus?(status: ProgramStatusLike): void;
 }
 
 interface GateState {

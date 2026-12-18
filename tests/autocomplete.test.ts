@@ -363,9 +363,11 @@ test("Enter retains pi's file selection for an explicit Tab list and @ mention",
 	await waitForMenu();
 	assert.ok(editor.isShowingAutocomplete());
 	editor.handleInput("\r");
+	// pi-tui up to 1.0 submits after applying the path; 1.10 applies it and keeps
+	// editing. Either way the text holds pi's selection, not the typed prefix.
 	assert.ok(
 		[`see ${root}/alpha-one/`, `see ${root}/alpha-two/`].includes(
-			submitted ?? ""
+			submitted ?? editor.getText()
 		)
 	);
 

@@ -11,6 +11,7 @@ import {
 	createQuestionWaitingNotification,
 	notifyQuestionWaiting,
 } from "../src/notifications.ts";
+import { execResult } from "./pi-host-fakes.ts";
 
 const execFileAsync = promisify(execFile);
 
@@ -18,18 +19,18 @@ const exec: ExtensionAPI["exec"] = async (command, args, options) => {
 	try {
 		const result = await execFileAsync(command, args, options);
 
-		return {
+		return execResult({
 			stdout: String(result.stdout),
 			stderr: String(result.stderr),
 			code: 0,
 			killed: false,
-		};
+		});
 	} catch (error) {
 		if (!(error instanceof Error)) {
 			throw error;
 		}
 
-		return { stdout: "", stderr: error.message, code: 1, killed: true };
+		return execResult({ stderr: error.message, code: 1, killed: true });
 	}
 };
 
@@ -125,7 +126,7 @@ test("command notification passes timeout and abort signal to pi.exec", async ()
 	const fakeExec: ExtensionAPI["exec"] = (...args) => {
 		received = args;
 
-		return Promise.resolve({ stdout: "", stderr: "", code: 1, killed: true });
+		return Promise.resolve(execResult({ code: 1, killed: true }));
 	};
 
 	const attempts = await notifyQuestionWaiting(

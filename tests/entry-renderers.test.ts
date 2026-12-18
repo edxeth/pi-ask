@@ -70,6 +70,14 @@ function taggingTheme(): Theme {
 	} as Theme;
 }
 
+// pi 1.10 adds keyText and keyHint to the render options; pi 0.99 has only
+// expanded. A variable, unlike a literal, is not checked for extra keys.
+const collapsedRenderOptions = {
+	expanded: false,
+	keyText: (_keybinding: string) => "",
+	keyHint: (_keybinding: string, description: string) => description,
+};
+
 function renderedLine<T>(renderer: EntryRenderer<T>, data: T, width = 80) {
 	const component = renderer(
 		{
@@ -80,7 +88,7 @@ function renderedLine<T>(renderer: EntryRenderer<T>, data: T, width = 80) {
 			parentId: null,
 			timestamp: "2026-01-01T00:00:00.000Z",
 		},
-		{ expanded: false },
+		collapsedRenderOptions,
 		taggingTheme()
 	);
 

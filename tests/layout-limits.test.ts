@@ -12,6 +12,7 @@ import { type AskViewport, renderAskScreen } from "../src/ui/render.ts";
 import { wrapPreviewLine } from "../src/ui/render-helpers.ts";
 import { renderMinimizedBar } from "../src/ui/render-minimized.ts";
 import type { Theme } from "../src/ui/render-types.ts";
+import { execResult } from "./pi-host-fakes.ts";
 
 // SAFETY: the form reads only fg, bg and bold of its theme.
 const theme = {
@@ -142,7 +143,7 @@ async function startFlow(params: AskParams, rows: number, columns: number) {
 		// the ask component, which has handleInput and handleMouse.
 		ctx as never,
 		params,
-		{ exec: async () => ({ stdout: "", stderr: "", code: 0, killed: false }) }
+		{ exec: async () => execResult({ code: 0, killed: false }) }
 	);
 
 	await new Promise((resolve) => setImmediate(resolve));

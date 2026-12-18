@@ -54,7 +54,10 @@ test("registers /ask-settings and opens the shared settings overlay", async () =
 
 	assert(commands.has("ask-settings"));
 
-	const customCalls: Array<{ options: CustomOptions; lines: string[] }> = [];
+	const customCalls: Array<{
+		options: CustomOptions;
+		lines: readonly string[];
+	}> = [];
 
 	const ctx = {
 		mode: "tui" as const,

@@ -2,7 +2,7 @@ import assert from "node:assert/strict";
 import test from "node:test";
 import type { TUI } from "@earendil-works/pi-tui";
 import { SkillReferenceEditor } from "../src/ui/skill-reference-editor.ts";
-import { UnboundedEditorTui } from "../src/ui/unbounded-editor-tui.ts";
+import { createUnboundedEditorTui } from "../src/ui/unbounded-editor-tui.ts";
 
 const identity = (text: string): string => text;
 
@@ -47,7 +47,7 @@ const twentyLines = Array.from(
 // Contract: custom-answer and note editors show every line inline.
 test("an editor on the unbounded TUI shows every line on a short terminal", () => {
 	const { tui } = createFakeTui(24);
-	const editor = createEditor(new UnboundedEditorTui(tui));
+	const editor = createEditor(createUnboundedEditorTui(tui));
 	editor.setText(twentyLines);
 
 	const rendered = editor.render(40).join("\n");
@@ -70,7 +70,7 @@ test("an editor on pi's TUI alone scrolls inside a short terminal", () => {
 test("the unbounded TUI passes render requests on to pi's TUI", () => {
 	const { tui, renderRequests } = createFakeTui(24);
 
-	new UnboundedEditorTui(tui).requestRender();
+	createUnboundedEditorTui(tui).requestRender();
 
 	assert.equal(renderRequests.length, 1);
 });
