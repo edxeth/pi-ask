@@ -267,6 +267,38 @@ async function createEditor(commands = skills) {
 	return editor;
 }
 
+/** pi-tui's own Editor with the same TUI stand-in, theme and completion provider. */
+async function createNativeEditor(commands = skills) {
+	const { Editor } = await import("@earendil-works/pi-tui");
+	const identity = (text: string) => text;
+
+	const editor = new Editor(
+		// SAFETY: pi-tui's Editor reads only requestRender and terminal.rows from its TUI.
+		{
+			requestRender() {
+				/* No screen redraw is needed for the test. */
+			},
+			terminal: { rows: 40 },
+		} as never,
+		{
+			borderColor: identity,
+			selectList: {
+				description: identity,
+				noMatch: identity,
+				scrollInfo: identity,
+				selectedPrefix: identity,
+				selectedText: identity,
+			},
+		}
+	);
+
+	editor.setAutocompleteProvider(
+		createAskAutocompleteProvider(process.cwd(), commands)
+	);
+
+	return editor;
+}
+
 const waitForMenu = () => new Promise((resolve) => setTimeout(resolve, 20));
 
 async function waitForFileMenu(
@@ -348,26 +380,37 @@ test("Enter cancels a stale skill list immediately after typing a trailing space
 });
 
 test("Enter retains pi's file selection for an explicit Tab list and @ mention", async () => {
-	const editor = await createEditor([skills[0]]);
-	let submitted: string | undefined;
-	editor.onSubmit = (value) => {
-		submitted = value;
-	};
-
 	// Two entries share the prefix, so Tab opens a list on every platform.
 	const root = mkdtempSync(join(tmpdir(), "pi-ask-paths-"));
 	mkdirSync(join(root, "alpha-one"));
 	mkdirSync(join(root, "alpha-two"));
-	editor.setText(`see ${root}/alp`);
-	editor.handleInput("\t");
-	await waitForMenu();
-	assert.ok(editor.isShowingAutocomplete());
-	editor.handleInput("\r");
-	// pi-tui up to 1.0 submits after applying the path; 1.10 applies it and keeps
-	// editing. Either way the text holds pi's selection, not the typed prefix.
+
+	// pi-tui 0.99 applies the path and submits; 1.10 applies it and keeps
+	// editing. The ask editor must do exactly what pi's own editor does.
+	const outcomes = [];
+
+	for (const editor of [
+		await createEditor([skills[0]]),
+		await createNativeEditor([skills[0]]),
+	]) {
+		let submitted: string | undefined;
+		editor.onSubmit = (value) => {
+			submitted = value;
+		};
+
+		editor.setText(`see ${root}/alp`);
+		editor.handleInput("\t");
+		await waitForMenu();
+		assert.ok(editor.isShowingAutocomplete());
+		editor.handleInput("\r");
+		outcomes.push({ submitted, text: editor.getText() });
+	}
+
+	const [ours, native] = outcomes;
+	assert.deepEqual(ours, native);
 	assert.ok(
 		[`see ${root}/alpha-one/`, `see ${root}/alpha-two/`].includes(
-			submitted ?? editor.getText()
+			ours?.submitted ?? ours?.text ?? ""
 		)
 	);
 
