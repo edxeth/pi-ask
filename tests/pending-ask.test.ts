@@ -426,7 +426,7 @@ test(
 );
 
 test(
-	"recovered ask sets and clears the waiting footer, leaving the title, on cancel",
+	"recovered ask sets no footer status and leaves the title, on cancel",
 	{
 		timeout: 2000,
 	},
@@ -463,10 +463,8 @@ test(
 		});
 		harness.start("resume");
 		await dismissal;
-		assert.deepEqual(status, [
-			["pi-ask", "question 1 of 1"],
-			["pi-ask", undefined],
-		]);
+		// Preview scroll round 2: the footer status is dropped; the tab row shows the position.
+		assert.deepEqual(status, []);
 		assert.deepEqual(titles, []);
 		remoteAsk.disposeAll();
 		getAskConfigStore().setConfig(DEFAULT_ASK_CONFIG);

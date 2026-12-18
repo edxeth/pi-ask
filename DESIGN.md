@@ -118,6 +118,7 @@ What an `ask_user` call leaves in pi's chat transcript (round 1, 2026-12-18). It
 - component group / tabs that do not fit -> B: keep the sliding window, labels never cut (round 4, 2026-12-15)
 - component group / key hints that do not fit -> A: wrap, all visible; unpinned to the end of the scroll region past the pinned-rows limit (round 4, 2026-12-15)
 - component / previews -> A: full height in the scroll region, never cut; stacked, then wrapped with ↪ (round 4, 2026-12-15)
+- component / footer status `question N of M` -> dropped: it took a footer row of its own on the phone and repeats the tab row and the minimized bar (preview scroll round 2, 2026-12-18)
 - component / minimized bar shortening -> keep (round 4, 2026-12-15)
 - component / minimize and restore buttons -> `[-]` and `[+]` like pi-subagents' panels; the bar drops `[ Show · <key> ]` (owner, 2026-12-16)
 - component / blank rows under the minimized bar -> removed (owner, 2026-12-16)

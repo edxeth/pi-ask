@@ -56,7 +56,6 @@ import {
 } from "../state/transitions.ts";
 import { isEditingView } from "../state/view.ts";
 import type { AskParams, AskResult, AskState } from "../types.ts";
-import { withWaitingIndicator } from "../waiting-indicator.ts";
 import { maybeAutoSubmitState } from "./auto-submit.ts";
 import { createAskAutocompleteProvider } from "./autocomplete.ts";
 import {
@@ -106,7 +105,6 @@ interface AskFlowOptions {
 	getCommands?: () => SkillCommands;
 	loadClipboard?: () => Promise<PasteClipboard | undefined>;
 	onAnswerChange?: (state: AskState) => void;
-	onTabChange?: (index: number) => void;
 	presentSingleAsMulti?: boolean;
 	remote?: {
 		runtime: RemoteAskRuntime;
@@ -185,22 +183,17 @@ export async function runAskFlow(
 	const closeAskGate = openAskGate();
 
 	try {
-		return await withWaitingIndicator(
-			ctx,
-			params.questions.length,
-			(onTabChange) =>
-				ctx.ui.custom<AskResult>(
-					(...args) =>
-						createAskFlowController(args, {
-							...params,
-							config,
-							configNotice: notice?.text,
-							cwd: ctx.cwd,
-							ctx,
-							flowOptions: { ...flowOptions, onTabChange },
-						}),
-					blockedOptions(params)
-				)
+		return await ctx.ui.custom<AskResult>(
+			(...args) =>
+				createAskFlowController(args, {
+					...params,
+					config,
+					configNotice: notice?.text,
+					cwd: ctx.cwd,
+					ctx,
+					flowOptions,
+				}),
+			blockedOptions(params)
 		);
 	} finally {
 		closeAskGate();
@@ -1255,7 +1248,6 @@ function reportTabChange(controller: AskFlowController, previousTab: number) {
 		followFocus: false,
 		scrollTop: 0,
 	});
-	controller.flowOptions.onTabChange?.(controller.state.activeTabIndex);
 }
 
 function commitSavedEditorNavigation(
