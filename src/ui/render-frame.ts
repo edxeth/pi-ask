@@ -29,22 +29,27 @@ export function renderFrameHeader(args: {
 	const add = (text = "") => lines.push(truncateToWidth(text, width));
 
 	add(theme.fg("border", "─".repeat(Math.max(1, width))));
+
 	if (state.title) {
 		for (const line of wrapText(state.title, Math.max(1, width - 1))) {
 			add(` ${theme.fg("accent", theme.bold(line))}`);
 		}
+
 		add();
 	}
+
 	for (const line of renderTabs(state, theme, width).lines) {
 		add(line);
 	}
+
 	add();
 }
 
-export const MINIMIZE_BUTTON = "[-]";
+const MINIMIZE_BUTTON = "[-]";
+
 /** Full-height toggle at the right end of the header row: `[^]` grows the form, `[v]` returns it to half height. */
-export const MAXIMIZE_BUTTON = "[^]";
-export const UNMAXIMIZE_BUTTON = "[v]";
+const MAXIMIZE_BUTTON = "[^]";
+const UNMAXIMIZE_BUTTON = "[v]";
 
 /** Cell ranges of the header buttons in the rows a pinned header returns: `start`/`end` is `[-]`. */
 export interface MinimizeButtonRegion {
@@ -63,6 +68,7 @@ interface HeaderButtons {
 
 /** `[-]`, a space, one title cell, a space and the toggle. */
 const MIN_TOGGLE_ROW_WIDTH = 9;
+
 /** `[-]`, a space and the toggle, on a button row of its own. */
 const MIN_TOGGLE_OWN_ROW_WIDTH = 7;
 
@@ -73,9 +79,11 @@ function getHeaderButtons(
 ): HeaderButtons {
 	const minimize =
 		width >= visibleWidth(MINIMIZE_BUTTON) ? MINIMIZE_BUTTON : "-";
+
 	if (width < minToggleWidth) {
 		return { minimize };
 	}
+
 	return { minimize, toggle: maximized ? UNMAXIMIZE_BUTTON : MAXIMIZE_BUTTON };
 }
 
@@ -85,14 +93,27 @@ function getButtonRegion(
 	y: number
 ): MinimizeButtonRegion {
 	const toggleWidth = buttons.toggle ? visibleWidth(buttons.toggle) : 0;
-	return {
+
+	const region: MinimizeButtonRegion = {
 		y,
 		start: 0,
 		end: visibleWidth(buttons.minimize),
-		...(buttons.toggle
-			? { maximize: { start: width - toggleWidth, end: width } }
-			: {}),
 	};
+
+	if (buttons.toggle) {
+		region.maximize = { start: width - toggleWidth, end: width };
+	}
+
+	return region;
+}
+
+interface PinnedHeader {
+	button: MinimizeButtonRegion;
+	lines: string[];
+	/** Tab rows after the first: they may scroll. */
+	movable: string[];
+	/** The rule, the row with the minimize button and the first tab row. */
+	pinned: string[];
 }
 
 /**
@@ -110,22 +131,18 @@ export function renderPinnedHeader(args: {
 	state: AskState;
 	theme: Theme;
 	width: number;
-}): {
-	button: MinimizeButtonRegion;
-	lines: string[];
-	/** Tab rows after the first: they may scroll. */
-	movable: string[];
-	/** The rule, the row with the minimize button and the first tab row. */
-	pinned: string[];
-} {
+}): PinnedHeader {
 	const { spacers, state, theme, width } = args;
 	const maximized = !!args.maximized;
+
 	const lines =
 		args.rules === false
 			? []
 			: [theme.fg("border", "─".repeat(Math.max(1, width)))];
+
 	let button: MinimizeButtonRegion | undefined;
 	let tabButtons: HeaderButtons | undefined;
+
 	if (state.title) {
 		const buttons = getHeaderButtons(maximized, width, MIN_TOGGLE_ROW_WIDTH);
 		button = getButtonRegion(buttons, width, lines.length);
@@ -136,15 +153,19 @@ export function renderPinnedHeader(args: {
 			width,
 			MIN_TOGGLE_OWN_ROW_WIDTH
 		);
+
 		button = getButtonRegion(buttons, width, lines.length);
 		lines.push(renderButtonRow(theme, width, buttons));
 	} else {
 		tabButtons = getHeaderButtons(maximized, width, MIN_TOGGLE_OWN_ROW_WIDTH);
 	}
+
 	const pinned = [...lines];
+
 	if (state.title && spacers) {
 		lines.push("");
 	}
+
 	if (!button) {
 		button = getButtonRegion(
 			tabButtons ?? { minimize: MINIMIZE_BUTTON },
@@ -152,17 +173,21 @@ export function renderPinnedHeader(args: {
 			lines.length
 		);
 	}
+
 	const [firstTab = "", ...restTabs] = renderTabRow(
 		state,
 		theme,
 		width,
 		tabButtons
 	);
+
 	lines.push(firstTab, ...restTabs);
 	pinned.push(firstTab);
+
 	if (spacers) {
 		lines.push("");
 	}
+
 	return { button, lines, movable: restTabs, pinned };
 }
 
@@ -180,14 +205,18 @@ function renderTitleRow(
 	const toggleWidth = buttons.toggle ? visibleWidth(buttons.toggle) + 1 : 0;
 	const room = width - visibleWidth(buttons.minimize) - 1 - toggleWidth;
 	const oneLine = title.replace(/\s+/g, " ").trim();
+
 	const text =
 		room >= 1
 			? ` ${theme.fg("accent", theme.bold(truncateToWidth(oneLine, room, "…")))}`
 			: "";
+
 	const left = `${minimize}${text}`;
+
 	if (!buttons.toggle) {
 		return fitLine(left, width);
 	}
+
 	return fitLine(
 		`${padTo(left, width - visibleWidth(buttons.toggle))}${theme.fg("dim", buttons.toggle)}`,
 		width
@@ -201,9 +230,11 @@ function renderButtonRow(
 	buttons: HeaderButtons
 ): string {
 	const minimize = theme.fg("dim", buttons.minimize);
+
 	if (!buttons.toggle) {
 		return minimize;
 	}
+
 	return `${padTo(minimize, width - visibleWidth(buttons.toggle))}${theme.fg("dim", buttons.toggle)}`;
 }
 
@@ -211,6 +242,7 @@ function renderButtonRow(
 function wrapMargined(text: string, width: number): string[] {
 	// The margin goes when it would leave less than a two-cell grapheme.
 	const margin = width - 1 >= WIDE_GRAPHEME_CELLS ? " " : "";
+
 	return wrapText(text, Math.max(1, width - margin.length)).map(
 		(line) => `${margin}${line}`
 	);
@@ -227,9 +259,11 @@ function renderTabRow(
 	const leadWidth = visibleWidth(lead);
 	const paintedLead = lead ? theme.fg("dim", lead) : "";
 	const trailing: string[] = [];
+
 	if (buttons?.toggle) {
 		trailing.push(theme.fg("dim", buttons.toggle));
 	}
+
 	const tabWidth = () =>
 		Math.max(
 			1,
@@ -237,10 +271,13 @@ function renderTabRow(
 				leadWidth -
 				trailing.reduce((sum, part) => sum + visibleWidth(part) + 1, 0)
 		);
+
 	let tabs = renderTabs(state, theme, tabWidth());
 	const below: string[] = [];
+
 	if (!tabs.complete) {
 		const position = `${Math.min(state.activeTabIndex, state.questions.length) + 1}/${state.questions.length + 1}`;
+
 		if (tabWidth() - visibleWidth(position) - 1 >= MIN_TAB_TEXT_WIDTH) {
 			trailing.unshift(theme.fg("dim", position));
 			tabs = renderTabs(state, theme, tabWidth());
@@ -253,9 +290,11 @@ function renderTabRow(
 			);
 		}
 	}
+
 	const tail = trailing.join(" ");
 	const indent = " ".repeat(leadWidth);
 	const [first = "", ...rest] = tabs.lines;
+
 	return [
 		fitLine(
 			`${padTo(`${paintedLead}${first}`, Math.max(0, width - visibleWidth(tail)))}${tail}`,
@@ -293,31 +332,41 @@ export function renderHintRows(args: {
 	width: number;
 }): string[] {
 	const { config, scrollCount, state, theme, width } = args;
+
 	const hints = config.behaviour.showFooterHints
 		? getFooterHints(config, getFooterContext(state), args.preview).map(
 				(hint) => hint.text
 			)
 		: [];
+
 	const rows = wrapHints(hints, width);
+
 	const countWidth = Math.max(
 		visibleWidth(scrollCount),
 		visibleWidth(args.reserve ?? "")
 	);
+
 	// A count wider than the row is left out; the scrollbar still shows the position.
 	const reserveWidth = countWidth <= width ? countWidth : 0;
+
 	if (reserveWidth === 0) {
 		return rows.map((row) => fitLine(theme.fg("dim", row), width));
 	}
+
 	const last = rows.at(-1);
+
 	if (last === undefined || visibleWidth(last) + 1 + reserveWidth > width) {
 		rows.push("");
 	}
+
 	const lastIndex = rows.length - 1;
+
 	return rows.map((row, index) => {
 		const text =
 			index === lastIndex
 				? `${padTo(row, Math.max(0, width - visibleWidth(scrollCount)))}${scrollCount}`
 				: row;
+
 		return fitLine(theme.fg("dim", text), width);
 	});
 }
@@ -327,27 +376,35 @@ function wrapHints(hints: readonly string[], width: number): string[] {
 	const rows: string[] = [];
 	const margin = width >= 2 ? " " : "";
 	let current = "";
+
 	for (const hint of hints) {
 		const next = current ? `${current} · ${hint}` : `${margin}${hint}`;
+
 		if (visibleWidth(next) <= width) {
 			current = next;
 			continue;
 		}
+
 		if (current) {
 			rows.push(current);
 		}
+
 		const single = `${margin}${hint}`;
+
 		if (visibleWidth(single) <= width) {
 			current = single;
 			continue;
 		}
+
 		const wrapped = wrapMargined(hint, width);
 		current = wrapped.pop() ?? "";
 		rows.push(...wrapped);
 	}
+
 	if (current) {
 		rows.push(current);
 	}
+
 	return rows;
 }
 
@@ -370,19 +427,26 @@ export function renderPinnedFooter(args: {
 }): string[] {
 	const { footerNotice, scrollCount, spacers, theme, width } = args;
 	const lines: string[] = [];
+
 	const hintRows =
 		args.hints === false ? [] : renderHintRows({ ...args, scrollCount });
+
 	const notice = wrapNotice(footerNotice, width);
+
 	if (spacers && (hintRows.length > 0 || notice.length > 0)) {
 		lines.push("");
 	}
+
 	for (const line of notice) {
 		lines.push(fitLine(theme.fg("warning", line), width));
 	}
+
 	lines.push(...hintRows);
+
 	if (args.rules !== false) {
 		lines.push(theme.fg("border", "─".repeat(Math.max(1, width))));
 	}
+
 	return lines;
 }
 
@@ -394,6 +458,7 @@ export function wrapNotice(
 	if (!notice) {
 		return [];
 	}
+
 	return wrapMargined(notice, width);
 }
 
@@ -418,6 +483,7 @@ export function renderFrameFooter(args: {
 	const { config, footerNotice, lines, preview, state, theme, width } = args;
 	// Safety guard only: every row below is already wrapped to the width.
 	const add = (text = "") => lines.push(truncateToWidth(text, width));
+
 	const footer = renderHintRows({
 		config,
 		preview,
@@ -426,16 +492,21 @@ export function renderFrameFooter(args: {
 		theme,
 		width,
 	});
+
 	const noticeLines = wrapNotice(footerNotice, width);
+
 	if (noticeLines.length > 0 || footer.length > 0) {
 		add();
+
 		for (const line of noticeLines) {
 			add(theme.fg("warning", line));
 		}
+
 		for (const line of footer) {
 			add(line);
 		}
 	}
+
 	add(theme.fg("border", "─".repeat(Math.max(1, width))));
 }
 
@@ -443,20 +514,24 @@ const TAB_PREFIX = " ← ";
 const TAB_SUFFIX = " →";
 const TAB_SEPARATOR_WIDTH = visibleWidth(" ");
 
-function renderTabs(
-	state: AskState,
-	theme: Theme,
-	width: number
-): { complete: boolean; lines: string[] } {
+interface TabRows {
+	/** Every tab shows. */
+	complete: boolean;
+	lines: string[];
+}
+
+function renderTabs(state: AskState, theme: Theme, width: number): TabRows {
 	const paint = (text: string, active: boolean, answered: boolean) =>
 		active
 			? theme.bg("selectedBg", theme.fg("text", text))
 			: theme.fg(answered ? "success" : "muted", text);
+
 	const tabs = state.questions.map((question, index) => {
 		const active = state.activeTabIndex === index;
 		const answered = isQuestionAnswered(state, question.id);
 		const marker = answered ? "●" : "○";
 		const text = ` ${marker} ${question.label} `;
+
 		return {
 			width: visibleWidth(text),
 			text: `${marker} ${question.label}`,
@@ -469,6 +544,7 @@ function renderTabs(
 	});
 
 	const reviewText = " ☰ Review ";
+
 	const reviewTab = {
 		width: visibleWidth(reviewText),
 		text: reviewText.trim(),
@@ -478,21 +554,26 @@ function renderTabs(
 			),
 		render: paint(reviewText, isSubmitTab(state), true),
 	};
+
 	tabs.push(reviewTab);
 
 	const activeIndex = Math.min(state.activeTabIndex, tabs.length - 1);
+
 	const availableTabWidth = Math.max(
 		1,
 		width - visibleWidth(TAB_PREFIX) - visibleWidth(TAB_SUFFIX)
 	);
+
 	const { start, end } = getVisibleTabRange(
 		tabs.map((tab) => tab.width),
 		activeIndex,
 		availableTabWidth
 	);
+
 	const leftArrow = theme.fg("dim", TAB_PREFIX.trimStart());
 	const rightArrow = theme.fg("dim", TAB_SUFFIX);
 	const activeTab = tabs[activeIndex];
+
 	if (activeTab && availableTabWidth < MIN_TAB_TEXT_WIDTH) {
 		// Too narrow for the arrows: the active tab wraps alone.
 		return {
@@ -502,10 +583,12 @@ function renderTabs(
 			),
 		};
 	}
+
 	// A label wider than the row wraps under the arrows; it is never cut.
 	if (activeTab && activeTab.width > availableTabWidth) {
 		const [first = "", ...rest] = activeTab.wrap(availableTabWidth);
 		const indent = " ".repeat(visibleWidth(TAB_PREFIX));
+
 		return {
 			complete: tabs.length === 1,
 			lines: [
@@ -514,10 +597,12 @@ function renderTabs(
 			],
 		};
 	}
+
 	const visibleTabs = tabs
 		.slice(start, end + 1)
 		.map((tab) => tab.render)
 		.join(" ");
+
 	return {
 		complete: start === 0 && end === tabs.length - 1,
 		// Safety guard only: the visible tabs were chosen to fit the width.
@@ -530,11 +615,17 @@ function renderTabs(
 	};
 }
 
+interface TabRange {
+	start: number;
+	end: number;
+}
+
+/** Indexes of the first and last visible tab. */
 function getVisibleTabRange(
 	widths: number[],
 	activeIndex: number,
 	availableWidth: number
-): { start: number; end: number } {
+): TabRange {
 	if (widths.length === 0) {
 		return { start: 0, end: -1 };
 	}
@@ -542,6 +633,7 @@ function getVisibleTabRange(
 	const totalWidth =
 		widths.reduce((sum, width) => sum + width, 0) +
 		Math.max(0, widths.length - 1) * TAB_SEPARATOR_WIDTH;
+
 	if (totalWidth <= availableWidth) {
 		return { start: 0, end: widths.length - 1 };
 	}
@@ -558,9 +650,11 @@ function getVisibleTabRange(
 			usedWidth,
 			preferRight
 		);
+
 		if (!expansion) {
 			return range;
 		}
+
 		usedWidth += TAB_SEPARATOR_WIDTH + expansion.width;
 		applyTabGrowth(range, expansion.nextIndex, expansion.direction);
 		preferRight = !preferRight;
@@ -579,14 +673,17 @@ function getExpandableTab(
 	for (const direction of getGrowthDirections(preferRight)) {
 		const nextIndex = getNextTabIndex(range, direction);
 		const nextWidth = widths[nextIndex];
+
 		if (
 			nextWidth === undefined ||
 			usedWidth + TAB_SEPARATOR_WIDTH + nextWidth > availableWidth
 		) {
 			continue;
 		}
+
 		return { direction, nextIndex, width: nextWidth };
 	}
+
 	return;
 }
 
@@ -608,8 +705,10 @@ function applyTabGrowth(
 ) {
 	if (direction === "left") {
 		range.start = nextIndex;
+
 		return;
 	}
+
 	range.end = nextIndex;
 }
 
@@ -617,11 +716,14 @@ function getFooterContext(state: AskState): FooterKeymapContext {
 	if (state.view.kind === "input") {
 		return "input";
 	}
+
 	if (state.view.kind === "note") {
 		return "note";
 	}
+
 	if (isSubmitTab(state)) {
 		return "submit";
 	}
+
 	return getCurrentQuestion(state)?.type === "multi" ? "multi" : "default";
 }

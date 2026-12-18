@@ -81,6 +81,7 @@ console.log(JSON.stringify({ first, repeated, afterCompaction, quiet, projected 
 test("registered handler never replaces the system prompt and sends conditional advice", () => {
 	const env = { ...process.env };
 	env.PI_ASK_PROMPT_MODE = "full";
+
 	const result = spawnSync(
 		process.execPath,
 		["--input-type=module", "--eval", probe],
@@ -90,13 +91,17 @@ test("registered handler never replaces the system prompt and sends conditional 
 			encoding: "utf8",
 		}
 	);
+
 	assert.equal(result.status, 0, result.stderr);
+
 	const { first, repeated, afterCompaction, quiet, projected } = JSON.parse(
 		result.stdout
 	);
+
 	for (const result of [first, repeated, afterCompaction, quiet, projected]) {
 		assert.equal("systemPrompt" in result, false);
 	}
+
 	assert.equal(first.message.customType, "pi_ask_config");
 	assert.equal(first.message.display, false);
 	assert.match(first.message.content, CONFIG_DOC_REFERENCE);

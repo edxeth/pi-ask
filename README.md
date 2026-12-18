@@ -7,7 +7,7 @@ pi-ask is a [pi](https://pi.dev) extension. It gives the agent an `ask_user` too
 
 ## Install
 
-pi-ask needs pi 0.99.0 or later. The project checks run against pi 1.0.2 and against the 0.99.0 floor. On older pi, stay on pi-ask 1.0.1.
+pi-ask needs pi 0.99.0 or later. The project checks run against pi 1.10.0 and against the 0.99.0 floor. On older pi, stay on pi-ask 1.0.1.
 
 ```bash
 pi install git:github.com/edxeth/pi-ask
@@ -103,7 +103,7 @@ Run the four gates before you commit:
 ```bash
 pnpm test
 pnpm typecheck
-pnpm run check:ci
+pnpm check
 pnpm run check:pi-floor
 ```
 

@@ -2,18 +2,22 @@ import assert from "node:assert/strict";
 import test from "node:test";
 import { visibleWidth } from "@earendil-works/pi-tui";
 import { DEFAULT_ASK_CONFIG } from "../src/config/defaults.ts";
-import { getAskConfigStore } from "../src/config/store.ts";
-import type { AskParams } from "../src/types.ts";
+import { AskConfigStore, getAskConfigStore } from "../src/config/store.ts";
+import type { AskParams, AskResult } from "../src/types.ts";
 import { runAskFlow } from "../src/ui/controller.ts";
 import { DIRTY_DISMISS_NOTICE } from "../src/ui/dismiss-guard.ts";
 import { getReviewShortcutHint } from "../src/ui/review-shortcuts.ts";
+import type { Theme } from "../src/ui/render-types.ts";
 import { AskSettingsList, SETTINGS } from "../src/ui/settings-list.ts";
+import { execResult } from "./pi-host-fakes.ts";
 
+// SAFETY: the form and AskSettingsList read only fg, bg and bold of their theme.
 const theme = {
 	fg: (_: string, value: string) => value,
 	bg: (_: string, value: string) => value,
 	bold: (value: string) => value,
-} as never;
+} as Theme;
+
 const DOWN = "\u001b[B";
 const UP = "\u001b[A";
 const CTRL_C = "\u0003";
@@ -31,6 +35,19 @@ interface TestComponent {
 	render(width: number): string[];
 }
 
+interface FakeTui {
+	terminal: { columns: number; rows: number };
+	requestRender(): void;
+}
+
+/** The `ctx.ui.custom` factory as these tests call it: a TUI fake, no keybindings. */
+type FlowFactory = (
+	tui: FakeTui,
+	flowTheme: Theme,
+	keybindings: Record<string, never>,
+	done: (result: AskResult) => void
+) => TestComponent;
+
 async function startFlow(
 	params: AskParams,
 	rows: number,
@@ -42,43 +59,57 @@ async function startFlow(
 		...DEFAULT_ASK_CONFIG,
 		notifications: { ...DEFAULT_ASK_CONFIG.notifications, enabled: false },
 	});
+
 	if (configNotice) {
-		// Test seam: a load warning as the store reports it after reading the file.
-		(store as unknown as { notice: unknown }).notice = {
-			kind: "warning",
-			text: configNotice,
+		// Test seam: the next load reports a warning, as the store does after reading the file.
+		const { config } = await store.ensureLoaded();
+
+		store.ensureLoaded = async () => {
+			store.ensureLoaded = AskConfigStore.prototype.ensureLoaded;
+
+			return { config, notice: { kind: "warning", text: configNotice } };
 		};
 	}
+
 	let component: TestComponent | undefined;
-	const flow = runAskFlow(
-		{
-			cwd: process.cwd(),
-			mode: "tui",
-			ui: {
-				custom(factory: (...args: unknown[]) => unknown) {
-					return new Promise((resolve) => {
-						component = factory(
-							{
-								terminal: { rows, columns },
-								requestRender() {
-									/* no paint loop */
-								},
+
+	const ctx = {
+		cwd: process.cwd(),
+		mode: "tui" as const,
+		ui: {
+			custom(factory: FlowFactory) {
+				return new Promise<AskResult>((resolve) => {
+					component = factory(
+						{
+							terminal: { rows, columns },
+							requestRender() {
+								/* no paint loop */
 							},
-							theme,
-							{},
-							resolve
-						) as TestComponent;
-					});
-				},
+						},
+						theme,
+						{},
+						resolve
+					);
+				});
 			},
-		} as never,
+		},
+	};
+
+	const flow = runAskFlow(
+		// SAFETY: runAskFlow reads only cwd, mode and ui.custom (ui.setStatus is optional).
+		// Its form reads only terminal, children and requestRender of the TUI and fg, bg
+		// and bold of the theme, and schema-checks the keybindings; its factory returns
+		// the ask component, which has handleInput and handleMouse.
+		ctx as never,
 		params,
-		{ exec: async () => ({ stdout: "", stderr: "", code: 0, killed: false }) }
+		{ exec: async () => execResult({ code: 0, killed: false }) }
 	);
+
 	await new Promise((resolve) => setImmediate(resolve));
 	assert.ok(component);
 	component.focused = true;
 	component.render(columns);
+
 	return { component, flow };
 }
 
@@ -126,9 +157,11 @@ const oneOption: AskParams = {
  */
 function showsNotice(frame: string[], notice: string, whole: boolean): boolean {
 	const text = compact(frame.join(""));
+
 	if (whole) {
 		return text.includes(compact(notice));
 	}
+
 	return text.includes(compact(notice.split(" ").slice(0, 1).join("")));
 }
 
@@ -191,11 +224,14 @@ for (const [columns, rows] of [
 			prompt: "Pick",
 			options: [{ value: "a", label: "A" }],
 		}));
+
 		const { component, flow } = await startFlow({ questions }, rows, columns);
+
 		for (let press = 0; press < 5; press++) {
 			component.handleInput("\t");
 			component.render(columns);
 		}
+
 		component.handleInput("1");
 		const frame = component.render(columns);
 		assert.ok(
@@ -213,24 +249,31 @@ function walkWithArrows(
 	presses: number
 ): Set<string> {
 	const seen = new Set<string>();
+
 	const record = () => {
 		const frame = component.render(columns);
+
 		for (const line of frame) {
 			assert.ok(visibleWidth(line) <= columns, JSON.stringify(line));
 		}
+
 		for (const word of frameWords(frame)) {
 			seen.add(word);
 		}
 	};
+
 	record();
+
 	for (let press = 0; press < presses; press++) {
 		component.handleInput(DOWN);
 		record();
 	}
+
 	for (let press = 0; press < presses; press++) {
 		component.handleInput(UP);
 		record();
 	}
+
 	return seen;
 }
 
@@ -248,12 +291,14 @@ for (const [columns, rows] of [
 		const expected = frameWords(tall.component.render(columns));
 		assert.ok(expected.includes("n29z"));
 		await finish(tall.component, tall.flow);
+
 		const { component, flow } = await startFlow(
 			oneOption,
 			rows,
 			columns,
 			notice
 		);
+
 		const seen = walkWithArrows(component, columns, 100);
 		const missing = expected.filter((word) => !seen.has(word));
 		assert.deepEqual(missing, [], `${columns}x${rows}: unreachable words`);
@@ -285,16 +330,20 @@ test("↑ after ↓ scrolled past an open editor scrolls back to it", async () =
 	component.handleInput(DOWN);
 	component.render(20);
 	let end = false;
+
 	for (let press = 0; press < 20 && !end; press++) {
 		component.handleInput(DOWN);
 		end = frameWords(component.render(20)).includes("n29z");
 	}
+
 	assert.ok(end, "↓ never reached the notice's end");
 	let back = false;
+
 	for (let press = 0; press < 20 && !back; press++) {
 		component.handleInput(UP);
 		back = compact(component.render(20).join("")).includes("Typeyourown");
 	}
+
 	assert.ok(back, "the editor's option never came back into view");
 	type(component, "QQ");
 	assert.ok(compact(component.render(20).join("")).includes("QQ"));
@@ -312,6 +361,7 @@ for (const [columns, rows] of [
 		const title = tokens(90, "t");
 		const notice = tokens(40, "n");
 		const label = tokens(30, "l");
+
 		const params: AskParams = {
 			title: title.join(" "),
 			questions: [
@@ -323,16 +373,20 @@ for (const [columns, rows] of [
 				},
 			],
 		};
+
 		const { component, flow } = await startFlow(
 			params,
 			rows,
 			columns,
 			notice.join(" ")
 		);
+
 		const seen = walkWithArrows(component, columns, 200);
+
 		const missing = [title[0] ?? "", ...notice].filter(
 			(word) => !seen.has(word)
 		);
+
 		assert.deepEqual(missing, [], `${columns}x${rows}: unreachable words`);
 		await finish(component, flow);
 	});
@@ -346,6 +400,7 @@ for (const [columns, rows] of [
 ] as const) {
 	test(`plain arrows reach every word of a narrow form at ${columns}x${rows}`, async () => {
 		const descriptions = tokens(6, "d");
+
 		const params: AskParams = {
 			title: "Title",
 			questions: [
@@ -368,11 +423,14 @@ for (const [columns, rows] of [
 				},
 			],
 		};
+
 		const { component, flow } = await startFlow(params, rows, columns);
 		const seen = walkWithArrows(component, columns, 60);
+
 		const missing = ["Pick", "Alpha", "Beta", ...descriptions].filter(
 			(word) => !seen.has(word)
 		);
+
 		assert.deepEqual(missing, [], `${columns}x${rows}: unreachable words`);
 		await finish(component, flow);
 	});
@@ -403,18 +461,22 @@ const overlayBudget = (rows: number) =>
 // Keymap F13 / layout F15: notices count toward the settings overlay's height budget.
 test("settings with a long load notice never render more rows than the overlay budget", () => {
 	const notice = tokens(60, "n").join(" ");
+
 	for (const width of [2, 3, 4, 8, 10, 20, 37, 60]) {
 		for (const rows of [3, 4, 6, 10, 18, 20]) {
 			const list = createSettings(rows, notice);
+
 			for (let press = 0; press < 80; press++) {
 				const frame = list.render(width);
 				assert.ok(
 					frame.length <= overlayBudget(rows),
 					`${width}x${rows}: ${frame.length} rows`
 				);
+
 				for (const line of frame) {
 					assert.ok(visibleWidth(line) <= width, JSON.stringify(line));
 				}
+
 				list.handleInput(DOWN);
 			}
 		}
@@ -431,20 +493,25 @@ for (const [width, rows] of [
 		const notice = tokens(60, "n");
 		const list = createSettings(rows, notice.join(" "));
 		const seen = new Set<string>();
+
 		const record = () => {
 			for (const word of frameWords(list.render(width))) {
 				seen.add(word);
 			}
 		};
+
 		record();
+
 		for (let press = 0; press < 150; press++) {
 			list.handleInput(DOWN);
 			record();
 		}
+
 		for (let press = 0; press < 150; press++) {
 			list.handleInput(UP);
 			record();
 		}
+
 		const missing = notice.filter((word) => !seen.has(word));
 		assert.deepEqual(missing, [], `${width}x${rows}: unreachable notice words`);
 	});
@@ -455,18 +522,22 @@ for (const width of [20, 25]) {
 	test(`narrow settings ↑ ↓ reach every label and description word at width ${width}`, () => {
 		const list = createSettings(20);
 		const seen = new Set<string>();
+
 		const record = () => {
 			for (const word of frameWords(list.render(width))) {
 				seen.add(word);
 			}
 		};
+
 		record();
+
 		for (const key of [DOWN, UP]) {
 			for (let press = 0; press < 200; press++) {
 				list.handleInput(key);
 				record();
 			}
 		}
+
 		// Expected: every word of the whole overlay on a terminal tall enough for all of it.
 		const expected = frameWords(createSettings(5000).render(width));
 		assert.ok(expected.length > SETTINGS.length * 3);
@@ -492,8 +563,10 @@ test("settings with a save error and a load notice stay within the overlay budge
 			},
 		},
 	});
+
 	list.handleInput(" ");
 	await new Promise((resolve) => setImmediate(resolve));
+
 	for (const width of [12, 30]) {
 		const frame = list.render(width);
 		assert.ok(frame.length <= overlayBudget(12), `${width}: ${frame.length}`);

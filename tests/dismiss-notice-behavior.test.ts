@@ -1,22 +1,26 @@
 import assert from "node:assert/strict";
 import test from "node:test";
+import type { Editor } from "@earendil-works/pi-tui";
 import { DEFAULT_ASK_CONFIG } from "../src/config/defaults.ts";
 import { createInitialState } from "../src/state/create.ts";
 import { moveOption, moveTab } from "../src/state/transitions.ts";
 import { renderAskScreen } from "../src/ui/render.ts";
+import type { Theme } from "../src/ui/render-types.ts";
 
-function mockEditor() {
+function mockEditor(): Editor {
+	// SAFETY: renderAskScreen reads only getText() and render() from the editor.
 	return {
 		getText() {
 			return "";
 		},
-		render() {
+		render(_width: number): string[] {
 			return [];
 		},
-	} as never;
+	} as Editor;
 }
 
-function plainTheme() {
+function plainTheme(): Theme {
+	// SAFETY: the ask screen renders through fg(), bg() and bold() only.
 	return {
 		fg(_color: string, text: string) {
 			return text;
@@ -27,7 +31,7 @@ function plainTheme() {
 		bold(text: string) {
 			return text;
 		},
-	} as never;
+	} as Theme;
 }
 
 const notice =
@@ -50,6 +54,7 @@ test("dismiss notice stays visible on same tab and clears after tab change", () 
 			},
 		],
 	});
+
 	const config = {
 		...DEFAULT_ASK_CONFIG,
 		behaviour: {
@@ -66,6 +71,7 @@ test("dismiss notice stays visible on same tab and clears after tab change", () 
 		width: 80,
 		editor: mockEditor(),
 	});
+
 	assert.equal(sameTabLines.join("\n").includes(notice), true);
 
 	const nextTabLines = renderAskScreen({
@@ -75,5 +81,6 @@ test("dismiss notice stays visible on same tab and clears after tab change", () 
 		width: 80,
 		editor: mockEditor(),
 	});
+
 	assert.equal(nextTabLines.join("\n").includes(notice), false);
 });

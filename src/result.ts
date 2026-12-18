@@ -10,14 +10,18 @@ export function renderResultText(result: AskResult): string {
 	if (result.error) {
 		return "Invalid tool payload";
 	}
+
 	if (result.cancelled) {
 		return CANCELLED_RESULT_TEXT;
 	}
+
 	if (result.mode === "elaborate") {
 		const lines = formatElaborationLines(result, { mode: "render" });
+
 		return lines.join("\n") || ELABORATED_RESULT_TEXT;
 	}
 
 	const lines = formatResultLines(result, { mode: "render" });
+
 	return lines.join("\n") || SUBMITTED_RESULT_TEXT;
 }

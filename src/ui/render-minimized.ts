@@ -14,6 +14,7 @@ export function renderMinimizedBar(args: {
 	width: number;
 }): string[] {
 	const { state, theme, width } = args;
+
 	const { button, text } = layoutMinimizedBar({
 		answered: state.questions.filter((question) =>
 			isQuestionAnswered(state, question.id)
@@ -24,12 +25,15 @@ export function renderMinimizedBar(args: {
 		title: state.title,
 		width,
 	});
+
 	const pad = " ".repeat(getMinimizedBarPadding(width));
 	const label = text ? ` ${theme.fg("accent", text)}` : "";
+
 	const gap = Math.max(
 		0,
 		width - 2 * pad.length - visibleWidth(button) - visibleWidth(label)
 	);
+
 	return [
 		theme.bg(
 			"selectedBg",

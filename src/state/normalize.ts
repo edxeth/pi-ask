@@ -1,3 +1,5 @@
+import { type Static, Type } from "typebox";
+import { Value } from "typebox/value";
 import type {
 	AskOption,
 	AskParams,
@@ -21,9 +23,11 @@ export function normalizeQuestions(
 	options: ValidationOptions = {}
 ): AskQuestion[] {
 	const issues = collectValidationIssues(params, options);
+
 	if (issues.length > 0) {
 		throw new Error(issues[0]?.message ?? "Invalid ask_user payload");
 	}
+
 	return params.questions.map((question, index) =>
 		normalizeQuestion(question, index, options)
 	);
@@ -35,6 +39,7 @@ export function collectValidationIssues(
 ): AskValidationIssue[] {
 	const collector = createIssueCollector();
 	validateQuestions(params.questions, collector, options);
+
 	return collector.issues;
 }
 
@@ -43,47 +48,95 @@ export function collectValidationIssues(
  * string type before validation, but the call renderer reads the raw argument, so a converted
  * `context` would open a form with no explanation. Dropping it makes validation report it missing.
  */
-export function prepareAskToolArguments(input: unknown): unknown {
+export function prepareAskToolArguments<Input>(
+	input: Input
+): Input | Omit<Input, "context"> | PreparedAskArguments {
 	if (
-		!isRecord(input) ||
+		!Value.Check(ArgumentsWithContextSchema, input) ||
 		input.context === undefined ||
-		typeof input.context === "string"
+		Value.Check(StringSchema, input.context)
 	) {
 		return prepareAskParams(input);
 	}
-	const { context: _nonStringContext, ...rest } = input;
+
+	const rest = { ...input };
+	delete rest.context;
+
 	return prepareAskParams(rest);
 }
 
-export function prepareAskParams(input: unknown): unknown {
-	if (!(isRecord(input) && Array.isArray(input.questions))) {
+/**
+ * Fills what a call may leave out before schema validation: an option label from its value,
+ * an option value from its label, and the preview type when every option has preview text.
+ * Any other input comes back unchanged.
+ */
+export function prepareAskParams<Input>(
+	input: Input
+): Input | PreparedAskArguments {
+	if (!Value.Check(ArgumentsWithQuestionsSchema, input)) {
 		return input;
 	}
+
 	return {
 		...input,
-		questions: input.questions.map((question) => {
-			if (!(isRecord(question) && Array.isArray(question.options))) {
-				return question;
-			}
-			const options = question.options.map(prepareOption);
-			const used = new Set(
-				options
-					.filter(isRecord)
-					.map((option) => option.value)
-					.filter((value): value is string => typeof value === "string")
-					.map((value) => value.trim())
-			);
-			return {
-				...question,
-				// Only a preview question shows option previews. A call that gives every option
-				// preview text but omits the type means a preview question.
-				...(question.type === undefined && everyOptionHasPreview(options)
-					? { type: "preview" }
-					: {}),
-				options: options.map((option) => fillOptionValue(option, used)),
-			};
-		}),
+		questions: input.questions.map(prepareQuestion),
 	};
+}
+
+const StringSchema = Type.String();
+
+// Each Type.Object check below accepts a non-null object that is not an array, as the
+// record check before it did; the other fields stay unchecked until schema validation.
+const ArgumentsWithContextSchema = Type.Object({
+	context: Type.Optional(Type.Unknown()),
+});
+
+const ArgumentsWithQuestionsSchema = Type.Object({
+	questions: Type.Array(Type.Unknown()),
+});
+
+/** Arguments with a questions array; validation checks the rest. */
+type PreparedAskArguments = Static<typeof ArgumentsWithQuestionsSchema>;
+
+const QuestionWithOptionsSchema = Type.Object({
+	options: Type.Array(Type.Unknown()),
+	type: Type.Optional(Type.Unknown()),
+});
+
+const OptionFieldsSchema = Type.Object({
+	label: Type.Optional(Type.Unknown()),
+	preview: Type.Optional(Type.Unknown()),
+	value: Type.Optional(Type.Unknown()),
+});
+
+const OptionWithStringValueSchema = Type.Object({ value: Type.String() });
+
+function prepareQuestion<Question>(question: Question) {
+	if (!Value.Check(QuestionWithOptionsSchema, question)) {
+		return question;
+	}
+
+	const options = question.options.map(prepareOption);
+
+	const used = new Set(
+		options.flatMap((option) =>
+			Value.Check(OptionWithStringValueSchema, option)
+				? [option.value.trim()]
+				: []
+		)
+	);
+
+	const prepared = { ...question };
+
+	// Only a preview question shows option previews. A call that gives every option
+	// preview text but omits the type means a preview question.
+	if (question.type === undefined && everyOptionHasPreview(options)) {
+		prepared.type = "preview";
+	}
+
+	prepared.options = options.map((option) => fillOptionValue(option, used));
+
+	return prepared;
 }
 
 function everyOptionHasPreview(options: readonly unknown[]): boolean {
@@ -91,63 +144,69 @@ function everyOptionHasPreview(options: readonly unknown[]): boolean {
 		options.length > 0 &&
 		options.every(
 			(option) =>
-				isRecord(option) &&
-				typeof option.preview === "string" &&
+				Value.Check(OptionFieldsSchema, option) &&
+				Value.Check(StringSchema, option.preview) &&
 				option.preview.trim() !== ""
 		)
 	);
 }
 
-function fillOptionValue(input: unknown, used: Set<string>): unknown {
+function fillOptionValue<Option>(option: Option, used: Set<string>) {
 	if (
-		!isRecord(input) ||
-		input.value !== undefined ||
-		typeof input.label !== "string" ||
-		!input.label.trim()
+		!Value.Check(OptionFieldsSchema, option) ||
+		option.value !== undefined ||
+		!Value.Check(StringSchema, option.label) ||
+		!option.label.trim()
 	) {
-		return input;
+		return option;
 	}
+
 	const base =
-		input.label
+		option.label
 			.normalize("NFKD")
 			// Drop the combining marks NFKD splits off, so "Résumé" becomes "resume".
 			.replace(/\p{M}/gu, "")
 			.toLowerCase()
 			.replace(/[^\p{L}\p{N}]+/gu, "-")
 			.replace(/^-|-$/g, "") || "option";
+
 	let value = base;
+
 	for (let suffix = 2; used.has(value); suffix++) {
 		value = `${base}-${suffix}`;
 	}
+
 	used.add(value);
-	return { ...input, value };
+
+	return { ...option, value };
 }
 
-function prepareOption(input: unknown): unknown {
-	if (!isRecord(input)) {
-		return input;
+function prepareOption<Option>(option: Option) {
+	if (!Value.Check(OptionFieldsSchema, option)) {
+		return option;
 	}
+
 	if (
-		input.label !== undefined &&
-		!(typeof input.label === "string" && !input.label.trim())
+		option.label !== undefined &&
+		!(Value.Check(StringSchema, option.label) && !option.label.trim())
 	) {
-		return input;
+		return option;
 	}
-	if (typeof input.value !== "string") {
-		return input;
+
+	if (!Value.Check(StringSchema, option.value)) {
+		return option;
 	}
-	const words = input.value.replace(/[_-]+/g, " ").replace(/\s+/g, " ").trim();
+
+	const words = option.value.replace(/[_-]+/g, " ").replace(/\s+/g, " ").trim();
+
 	if (!words) {
-		return input;
+		return option;
 	}
+
 	return {
-		...input,
+		...option,
 		label: words.charAt(0).toUpperCase() + words.slice(1),
 	};
-}
-
-function isRecord(value: unknown): value is Record<string, unknown> {
-	return !!value && typeof value === "object" && !Array.isArray(value);
 }
 
 function normalizeQuestion(
@@ -156,34 +215,51 @@ function normalizeQuestion(
 	options: ValidationOptions = {}
 ): AskQuestion {
 	const requestedType = normalizeQuestionType(question.type);
+
 	const presentedType =
 		options.presentSingleAsMulti && requestedType === "single"
 			? "multi"
 			: requestedType;
-	return {
+
+	const summary: Pick<
+		AskQuestion,
+		"id" | "label" | "prompt" | "type" | "requestedType" | "presentedType"
+	> = {
 		id: question.id.trim(),
 		label: question.label?.trim() || `Q${index + 1}`,
 		prompt: question.prompt.trim(),
 		type: presentedType,
-		...(presentedType === requestedType
-			? {}
-			: { requestedType, presentedType }),
+	};
+
+	if (presentedType !== requestedType) {
+		summary.requestedType = requestedType;
+		summary.presentedType = presentedType;
+	}
+
+	return {
+		...summary,
 		required: question.required ?? false,
 		options: question.options.map(normalizeOption),
 	};
 }
 
 function normalizeOption(option: AskOption): AskOption {
-	return {
+	const normalized: AskOption = {
 		value: option.value.trim(),
 		label: option.label.trim(),
 		description: option.description?.trim() || undefined,
 		preview: option.preview?.trim() || undefined,
-		...(option.recommended === undefined
-			? {}
-			: { recommended: option.recommended }),
-		...(option.freeform ? { freeform: true } : {}),
 	};
+
+	if (option.recommended !== undefined) {
+		normalized.recommended = option.recommended;
+	}
+
+	if (option.freeform) {
+		normalized.freeform = true;
+	}
+
+	return normalized;
 }
 
 function validateQuestions(
@@ -193,10 +269,12 @@ function validateQuestions(
 ) {
 	if (questions.length === 0) {
 		collector.add("questions", "At least one question is required");
+
 		return;
 	}
 
 	const questionIds = new Set<string>();
+
 	for (const [questionIndex, question] of questions.entries()) {
 		validateQuestion(question, questionIndex, questionIds, collector, options);
 	}
@@ -255,6 +333,7 @@ function validateQuestion(
 	);
 
 	const optionValues = new Set<string>();
+
 	for (const [optionIndex, option] of question.options.entries()) {
 		validateOption(
 			option,
@@ -276,16 +355,20 @@ function validateFreeformOptions(
 	validationOptions: ValidationOptions
 ) {
 	const freeformCount = options.filter((option) => option.freeform).length;
+
 	if (freeformCount === 0) {
 		return;
 	}
+
 	if (!validationOptions.allowFreeform) {
 		collector.add(
 			path,
 			`Question ${questionNumber}: freeform options are only supported for /answer forms`
 		);
+
 		return;
 	}
+
 	if (freeformCount > 1 || options.length > 1) {
 		collector.add(
 			path,
@@ -305,8 +388,11 @@ function validateOption(
 ) {
 	const optionNumber = optionIndex + 1;
 	const prefix = `Question ${questionNumber}, option ${optionNumber}`;
+
 	const optionValue =
-		typeof option.value === "string" ? option.value.trim() : undefined;
+		// The tool schema makes the value a string; a caller that skipped it gets an issue.
+		Value.Check(StringSchema, option.value) ? option.value.trim() : undefined;
+
 	const optionPreview = option.preview?.trim();
 
 	assertRequired(
@@ -328,6 +414,7 @@ function validateOption(
 		`${optionPath}.label`,
 		`${prefix}: label is required`
 	);
+
 	if (questionType === "preview") {
 		assertRequired(
 			optionPreview,
@@ -395,15 +482,19 @@ function assertUnique(
 	if (!value) {
 		return;
 	}
+
 	if (seen.has(value)) {
 		collector.add(path, message);
+
 		return;
 	}
+
 	seen.add(value);
 }
 
 function createIssueCollector(): IssueCollector {
 	const issues: AskValidationIssue[] = [];
+
 	return {
 		issues,
 		add(path, message) {

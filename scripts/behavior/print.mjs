@@ -13,6 +13,7 @@ export async function executePrint({
 	upstreamEntry,
 }) {
 	const env = { ...process.env };
+
 	const child = spawn(
 		"pi",
 		[
@@ -36,6 +37,7 @@ export async function executePrint({
 		],
 		{ cwd: root, env, stdio: ["ignore", "pipe", "pipe"] }
 	);
+
 	let stdout = "";
 	let stderr = "";
 	child.stdout.setEncoding("utf8").on("data", (chunk) => {
@@ -45,6 +47,7 @@ export async function executePrint({
 		stderr += chunk;
 	});
 	let timer;
+
 	try {
 		const status = await Promise.race([
 			new Promise((resolve, reject) => {
@@ -58,21 +61,27 @@ export async function executePrint({
 				}, timeoutMs);
 			}),
 		]);
+
 		if (status.code !== 0) {
 			throw new Error(
 				`Print exit=${status.code} signal=${status.signal} stderr=${stderr.slice(-3000)}`
 			);
 		}
+
 		const events = stdout.trim().split("\n").map(JSON.parse);
+
 		if (!events.some((event) => event.type === "agent_end")) {
 			throw new Error(`Print output has no agent_end: ${stderr.slice(-3000)}`);
 		}
+
 		return printRecord({ events, model, mode, behavior, run });
 	} finally {
 		clearTimeout(timer);
+
 		if (child.exitCode === null && child.signalCode === null) {
 			child.kill("SIGKILL");
 		}
+
 		await new Promise((resolve) => {
 			if (child.exitCode !== null || child.signalCode !== null) {
 				resolve();
@@ -87,11 +96,14 @@ function printRecord({ events, model, mode, behavior, run }) {
 	const calls = events
 		.filter((event) => event.type === "tool_execution_start")
 		.map((event) => ({ name: event.toolName, args: event.args }));
+
 	const asks = calls.filter((call) => call.name === "ask_user");
+
 	const results = events.filter(
 		(event) =>
 			event.type === "tool_execution_end" && event.toolName === "ask_user"
 	);
+
 	const assistantText = events
 		.filter(
 			(event) =>
@@ -104,6 +116,7 @@ function printRecord({ events, model, mode, behavior, run }) {
 					.map((part) => part.text) ?? []
 		)
 		.join("\n");
+
 	const needsUserInput = results.some((event) =>
 		event.result?.content?.some(
 			(part) =>
@@ -113,6 +126,7 @@ function printRecord({ events, model, mode, behavior, run }) {
 				)
 		)
 	);
+
 	return {
 		model,
 		mode,

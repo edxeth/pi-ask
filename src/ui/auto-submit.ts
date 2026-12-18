@@ -10,6 +10,7 @@ export function maybeAutoSubmitState(
 	if (!shouldAutoSubmit(state, config)) {
 		return state;
 	}
+
 	return {
 		...state,
 		completed: true,
@@ -17,20 +18,24 @@ export function maybeAutoSubmitState(
 	};
 }
 
-export function shouldAutoSubmit(state: AskState, config: AskConfig): boolean {
+function shouldAutoSubmit(state: AskState, config: AskConfig): boolean {
 	if (!config.behaviour.autoSubmitWhenAnsweredWithoutNotes) {
 		return false;
 	}
+
 	if (state.completed || state.cancelled || !isSubmitTab(state)) {
 		return false;
 	}
+
 	for (const question of state.questions) {
 		if (!isQuestionAnswered(state, question.id)) {
 			return false;
 		}
+
 		if (hasAnswerNotes(state.answers[question.id])) {
 			return false;
 		}
 	}
+
 	return true;
 }

@@ -3,16 +3,21 @@ import test from "node:test";
 import { DEFAULT_ASK_CONFIG } from "../src/config/defaults.ts";
 import { createInitialState } from "../src/state/create.ts";
 import { applyNumberShortcut, moveOption } from "../src/state/transitions.ts";
-import { renderAskScreen } from "../src/ui/render.ts";
+import type { Editor } from "@earendil-works/pi-tui";
+import { type AskViewport, renderAskScreen } from "../src/ui/render.ts";
+import type { Theme } from "../src/ui/render-types.ts";
 
 const COUNT_BELOW = /↓ \d+$/;
 
+// SAFETY: the form reads only fg, bg and bold of its theme.
 const theme = {
 	fg: (_color: string, text: string) => text,
 	bg: (_color: string, text: string) => text,
 	bold: (text: string) => text,
-} as never;
-const editor = { getText: () => "", render: () => [] } as never;
+} as Theme;
+
+// SAFETY: renderAskScreen reads only getText and render of the editor.
+const editor: Editor = { getText: () => "", render: () => [] } as never;
 
 const storage = {
 	title: "Demo: project setup",
@@ -38,9 +43,10 @@ const storage = {
 	],
 };
 
-for (const width of [60, 100, 140]) {
+for (const width of [60, 100, 140] as const) {
 	test(`question layout follows the approved capture at ${width} columns`, () => {
 		const state = createInitialState(storage);
+
 		const lines = renderAskScreen({
 			config: DEFAULT_ASK_CONFIG,
 			state,
@@ -48,10 +54,12 @@ for (const width of [60, 100, 140]) {
 			width,
 			editor,
 		});
+
 		assert.equal(state.answers.storage, undefined);
 		assert(lines.includes(" Which storage engine should the service use?"));
 		assert(lines.includes(" ▶ 1. PostgreSQL"));
 		assert(lines.includes("   2. SQLite"));
+
 		const description =
 			width === 60
 				? [
@@ -61,13 +69,15 @@ for (const width of [60, 100, 140]) {
 				: [
 						"      (recommended) | Relational, strong consistency; the team already runs it in production.",
 					];
+
 		const labelIndex = lines.indexOf(" ▶ 1. PostgreSQL");
 		assert.deepEqual(
 			lines.slice(labelIndex + 1, labelIndex + 1 + description.length),
 			description
 		);
+
 		// DESIGN.md Key hints (round 4, A): every hint, wrapped hint by hint.
-		const footers: Record<number, string[]> = {
+		const footers = {
 			60: [
 				" ↑↓ move · 1-9 pick · Tab question · Enter confirm",
 				" N/Shift+N note · T type · Esc dismiss · ? settings",
@@ -80,6 +90,7 @@ for (const width of [60, 100, 140]) {
 				" ↑↓ move · 1-9 pick · Tab question · Enter confirm · N/Shift+N note · T type · Esc dismiss · ? settings",
 			],
 		};
+
 		const footer = footers[width];
 		assert.deepEqual(lines.slice(-footer.length - 1, -1), footer);
 		assert(lines.every((line) => [...line].length <= width));
@@ -98,8 +109,10 @@ test("multi selection shows checked rows without preselecting the recommended op
 			],
 		},
 	];
+
 	let state = createInitialState({ questions });
 	state = applyNumberShortcut(state, 1);
+
 	const lines = renderAskScreen({
 		config: DEFAULT_ASK_CONFIG,
 		state,
@@ -107,6 +120,7 @@ test("multi selection shows checked rows without preselecting the recommended op
 		width: 100,
 		editor,
 	});
+
 	assert(lines.includes(" Pick any · 1 of 2 selected"));
 	assert(lines.includes(" ▶ 1. [✓] Authentication"));
 	assert(lines.includes("   2. [ ] SSO"));
@@ -130,22 +144,27 @@ test("multi question shows checked count and selected option in a short viewport
 			})),
 		},
 	];
+
 	let state = createInitialState({ title: "Demo: project setup", questions });
+
 	for (const number of [1, 5, 8]) {
 		state = applyNumberShortcut(state, number);
 	}
+
 	for (let index = 0; index < 4; index++) {
 		state = moveOption(state, 1);
 	}
+
 	// 36 available rows give an 18-row form (height budget: half the rows).
-	const viewport = {
+	const viewport: AskViewport = {
 		rows: 36,
 		scrollTop: 0,
-		optionStarts: [] as number[],
+		optionStarts: [],
 		regionRows: 0,
 		maxTop: 0,
 		formRows: 0,
 	};
+
 	const lines = renderAskScreen({
 		config: DEFAULT_ASK_CONFIG,
 		state,
@@ -154,6 +173,7 @@ test("multi question shows checked count and selected option in a short viewport
 		editor,
 		viewport,
 	});
+
 	assert.equal(lines.length, 18);
 	assert(lines.includes(" Pick any · 3 of 16 selected"));
 	// Scrolled rows end in the scrollbar column.
@@ -164,6 +184,7 @@ test("multi question shows checked count and selected option in a short viewport
 	);
 	// Every multi hint shows, wrapped; the last hint row carries the scroll count.
 	const hints = lines.slice(-4, -1).join("\n");
+
 	for (const hint of [
 		"↑↓ move",
 		"Space/1-9 toggle",
@@ -176,5 +197,6 @@ test("multi question shows checked count and selected option in a short viewport
 	]) {
 		assert(hints.includes(hint), hint);
 	}
+
 	assert.match(lines.at(-2) ?? "", COUNT_BELOW);
 });

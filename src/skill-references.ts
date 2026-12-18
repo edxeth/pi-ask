@@ -1,6 +1,7 @@
 import type { ExtensionAPI } from "@earendil-works/pi-coding-agent";
 
 export type SkillCommands = ReturnType<ExtensionAPI["getCommands"]>;
+
 export interface ResolvedSkill {
 	name: string;
 	path: string;
@@ -23,18 +24,24 @@ export function resolveSkillReferences(
 			command.sourceInfo.path,
 		])
 	);
+
 	const resolved = new Map<string, string>();
+
 	for (const text of texts) {
 		for (const match of text.matchAll(SKILL_TOKEN)) {
 			const name = match[2];
+
 			const skillName = skills.has(name)
 				? name
 				: name.replace(TRAILING_PERIODS, "");
+
 			const path = skills.get(skillName);
+
 			if (path) {
 				resolved.set(skillName, path);
 			}
 		}
 	}
+
 	return [...resolved].map(([name, path]) => ({ name, path }));
 }

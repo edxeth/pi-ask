@@ -1,6 +1,13 @@
 import assert from "node:assert/strict";
 import test from "node:test";
-import { CURSOR_MARKER, visibleWidth } from "@earendil-works/pi-tui";
+import type { ExtensionAPI } from "@earendil-works/pi-coding-agent";
+import {
+	CURSOR_MARKER,
+	type EditorTheme,
+	visibleWidth,
+} from "@earendil-works/pi-tui";
+import { Type } from "typebox";
+import { Value } from "typebox/value";
 import { DEFAULT_ASK_CONFIG } from "../src/config/defaults.ts";
 import { getAskConfigStore } from "../src/config/store.ts";
 import { createInitialState } from "../src/state/create.ts";
@@ -14,13 +21,24 @@ import {
 	wrapPreviewLine,
 } from "../src/ui/render-helpers.ts";
 import { SkillReferenceEditor } from "../src/ui/skill-reference-editor.ts";
+import { execResult } from "./pi-host-fakes.ts";
 
+// SAFETY: the render paths under test call only fg, bg and bold on the theme.
 const theme = {
 	fg: (_: string, value: string) => value,
 	bg: (_: string, value: string) => value,
 	bold: (value: string) => value,
 } as never;
+
+// SAFETY: renderAskScreen reads only getText and render from the editor.
 const emptyEditor = { getText: () => "", render: () => [] } as never;
+
+/** The skill API request fields this fake provider reads. */
+const SkillRequestSchema = Type.Object({
+	operation: Type.String(),
+	reply: Type.Function([Type.Unknown()], Type.Void()),
+});
+
 const ESC = "\u001b";
 const SGR = new RegExp(`${ESC}\\[[0-9;]*m`, "g");
 const APC = new RegExp(`${ESC}_[^\\u0007]*\\u0007`, "g");
@@ -44,6 +62,7 @@ function allFrames(
 	rows: number
 ): string[][] {
 	const viewport = viewportFor(rows);
+
 	const args = {
 		config: DEFAULT_ASK_CONFIG,
 		state,
@@ -52,12 +71,15 @@ function allFrames(
 		editor: emptyEditor,
 		viewport,
 	};
+
 	const frames = [renderAskScreen(args)];
+
 	for (let top = 0; top <= viewport.maxTop; top++) {
 		viewport.scrollTop = top;
 		viewport.followFocus = false;
 		frames.push(renderAskScreen(args));
 	}
+
 	return frames;
 }
 
@@ -66,6 +88,7 @@ async function startFlow(params: AskParams, rows: number, columns: number) {
 		...DEFAULT_ASK_CONFIG,
 		notifications: { ...DEFAULT_ASK_CONFIG.notifications, enabled: false },
 	});
+
 	let component:
 		| {
 				render(width: number): string[];
@@ -73,12 +96,16 @@ async function startFlow(params: AskParams, rows: number, columns: number) {
 				focused?: boolean;
 		  }
 		| undefined;
+
 	const flow = runAskFlow(
+		// SAFETY: runAskFlow reads only cwd, mode and ui.custom (ui.setStatus is optional)
+		// here; its factory returns the ask controller component, and the fake tui, theme
+		// and keybindings it receives carry every member this flow calls.
 		{
 			cwd: process.cwd(),
 			mode: "tui",
 			ui: {
-				custom(factory: (...args: unknown[]) => unknown) {
+				custom(factory: (...args: unknown[]) => NonNullable<typeof component>) {
 					return new Promise((resolve) => {
 						component = factory(
 							{
@@ -90,18 +117,20 @@ async function startFlow(params: AskParams, rows: number, columns: number) {
 							theme,
 							{},
 							resolve
-						) as typeof component;
+						);
 					});
 				},
 			},
 		} as never,
 		params,
-		{ exec: async () => ({ stdout: "", stderr: "", code: 0, killed: false }) }
+		{ exec: async () => execResult({ code: 0, killed: false }) }
 	);
+
 	await new Promise((resolve) => setImmediate(resolve));
 	assert.ok(component);
 	component.focused = true;
 	component.render(columns);
+
 	return { component, flow };
 }
 
@@ -124,6 +153,7 @@ test("a one-row region shows an editor's cursor line instead of its sticky label
 		sticky: { start: 2, end: 10, cursorRow: 7 },
 		top: 0,
 	});
+
 	assert.deepEqual(view.rows, [7]);
 });
 
@@ -143,15 +173,18 @@ test("custom-answer editors on 1- and 2-row forms show the typed tail and cursor
 			},
 		],
 	];
+
 	for (const set of questions) {
 		for (const rows of [1, 2]) {
 			const { component, flow } = await startFlow({ questions: set }, rows, 46);
 			const custom = String(set[0]?.options.length + 1);
 			component.handleInput(custom);
 			component.render(46);
+
 			for (const char of `${"0123456789".repeat(12)}ENDMARK`) {
 				component.handleInput(char);
 			}
+
 			const frame = component.render(46);
 			const text = frame.join("\n");
 			assert.ok(
@@ -166,9 +199,11 @@ test("custom-answer editors on 1- and 2-row forms show the typed tail and cursor
 
 // F3: the real editor's bottom border is dropped; every autocomplete row stays, even one labelled like a rule.
 test("autocomplete rows survive and the editor's bottom border is removed structurally", async () => {
-	const events = {
-		emit(_: string, message: Record<string, unknown>) {
-			const reply = message.reply as (value: unknown) => void;
+	const events: Pick<ExtensionAPI["events"], "emit"> = {
+		emit(_, message) {
+			assert.ok(Value.Check(SkillRequestSchema, message));
+			const { reply } = message;
+
 			if (message.operation === "probe") {
 				reply({
 					version: 1,
@@ -177,6 +212,7 @@ test("autocomplete rows survive and the editor's bottom border is removed struct
 					versions: [1],
 				});
 			}
+
 			if (message.operation === "suggest") {
 				reply({
 					version: 1,
@@ -189,32 +225,40 @@ test("autocomplete rows survive and the editor's bottom border is removed struct
 			}
 		},
 	};
+
 	const id = (value: string) => value;
+
+	const editorTheme: EditorTheme = {
+		borderColor: id,
+		selectList: {
+			description: id,
+			noMatch: id,
+			scrollInfo: id,
+			selectedPrefix: id,
+			selectedText: id,
+		},
+	};
+
 	const editor = new SkillReferenceEditor(
+		// SAFETY: pi-tui's Editor reads only requestRender and terminal.rows from its TUI.
 		{
 			requestRender() {
 				/* no paint loop */
 			},
 			terminal: { rows: 30 },
 		} as never,
-		{
-			borderColor: id,
-			selectList: {
-				description: id,
-				noMatch: id,
-				scrollInfo: id,
-				selectedPrefix: id,
-				selectedText: id,
-			},
-		} as never
+		editorTheme
 	);
+
 	editor.focused = true;
 	editor.setAutocompleteProvider(
-		createAskAutocompleteProvider(process.cwd(), [], events as never)
+		createAskAutocompleteProvider(process.cwd(), [], events)
 	);
+
 	for (const char of "────") {
 		editor.handleInput(char);
 	}
+
 	editor.handleInput("\n");
 	editor.handleInput("/");
 	await new Promise((resolve) => setTimeout(resolve, 40));
@@ -255,12 +299,15 @@ test("a wide grapheme in prompts, options and previews shows at widths 2 to 6", 
 			},
 		],
 	});
+
 	for (let width = 2; width <= 6; width++) {
 		const frames = allFrames(state, width, 18);
 		const text = frames.flat().join("\n");
+
 		for (const glyph of ["漢", "字", "語"]) {
 			assert.ok(text.includes(glyph), `${glyph} missing at width ${width}`);
 		}
+
 		for (const line of frames.flat()) {
 			assert.ok(visibleWidth(line) <= width, `${line} at width ${width}`);
 		}
@@ -279,14 +326,17 @@ test("wide typed text shows in the custom-answer editor at widths 2 to 6", async
 			18,
 			width
 		);
+
 		component.handleInput("2");
 		component.render(width);
 		component.handleInput("漢");
 		const frame = component.render(width);
 		assert.ok(frame.join("\n").includes("漢"), `width ${width}`);
+
 		for (const line of frame) {
 			assert.ok(visibleWidth(line) <= width, `${line} at width ${width}`);
 		}
+
 		await close(component, flow);
 	}
 });
@@ -304,9 +354,11 @@ test("tiny forms lay moved header rows out to the region width and keep the butt
 			},
 		],
 	});
+
 	for (const width of [20, 30, 46]) {
 		for (const rows of [1, 2, 3]) {
 			const viewport = viewportFor(rows);
+
 			const args = {
 				config: DEFAULT_ASK_CONFIG,
 				state,
@@ -315,37 +367,48 @@ test("tiny forms lay moved header rows out to the region width and keep the butt
 				editor: emptyEditor,
 				viewport,
 			};
+
 			let buttonShown = false;
+
 			// The first render follows focus; then every offset from the top.
 			for (let top = -1; top <= viewport.maxTop; top++) {
 				if (top >= 0) {
 					viewport.scrollTop = top;
 					viewport.followFocus = false;
 				}
+
 				const frame = renderAskScreen(args);
+
 				for (const line of frame) {
 					assert.ok(
 						visibleWidth(line) <= width,
 						`${rows} rows, width ${width}: ${JSON.stringify(frame)}`
 					);
 				}
+
 				const y = frame.findIndex((line) => line.includes("[-]"));
+
 				if (y >= 0) {
 					buttonShown = true;
 					const start = (frame[y] ?? "").indexOf("[-]");
 					const toggle = (frame[y] ?? "").indexOf("[^]");
-					assert.deepEqual(viewport.minimizeButton, {
+
+					const expected: AskViewport["minimizeButton"] = {
 						y,
 						start,
 						end: start + 3,
-						...(toggle >= 0
-							? { maximize: { start: toggle, end: toggle + 3 } }
-							: {}),
-					});
+					};
+
+					if (toggle >= 0) {
+						expected.maximize = { start: toggle, end: toggle + 3 };
+					}
+
+					assert.deepEqual(viewport.minimizeButton, expected);
 				} else {
 					assert.equal(viewport.minimizeButton, undefined);
 				}
 			}
+
 			assert.ok(
 				buttonShown,
 				`${rows} rows, width ${width}: button never shown`
@@ -361,6 +424,7 @@ test("preview wrapping keeps ANSI sequences whole and carries the style across r
 	const rows = wrapPreviewLine(`${red}abcdefghijklmnop${reset}`, 4);
 	const visible = rows.map((row) => plain(row).replace("↪ ", "")).join("");
 	assert.equal(visible, "abcdefghijklmnop");
+
 	for (const row of rows) {
 		assert.ok(visibleWidth(row) <= 4, JSON.stringify(row));
 		// Every escape starts a whole SGR sequence.
@@ -372,6 +436,7 @@ test("preview wrapping keeps ANSI sequences whole and carries the style across r
 		assert.ok(row.includes(red), `style carried: ${JSON.stringify(row)}`);
 		assert.ok(row.endsWith(reset), `reset at row end: ${JSON.stringify(row)}`);
 	}
+
 	assert.equal(plain(rows[0] ?? ""), "abcd");
 });
 
@@ -392,17 +457,21 @@ test("preview wrapping keeps OSC and APC strings whole and zero-width", () => {
 // takes about 8x the time when linear and over 40x when quadratic.
 test("ANSI preview wrapping is linear in the line length", () => {
 	const chunk = `${ESC}[3${"1"}mab${ESC}[0m cd `;
+
 	const fastest = (repeats: number) => {
 		const line = chunk.repeat(repeats);
 		let best = Number.POSITIVE_INFINITY;
+
 		for (let run = 0; run < 3; run++) {
 			const start = performance.now();
 			const rows = wrapPreviewLine(line, 40);
 			best = Math.min(best, performance.now() - start);
 			assert.ok(rows.length > repeats / 10);
 		}
+
 		return best;
 	};
+
 	const small = fastest(2500);
 	const large = fastest(20_000);
 	assert.ok(

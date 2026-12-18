@@ -11,7 +11,7 @@ export interface PasteClipboard {
 	getText(): Promise<string | null | undefined>;
 }
 
-export interface PasteTarget {
+interface PasteTarget {
 	insertTextAtCursor(text: string): void;
 }
 
@@ -35,19 +35,25 @@ export async function pasteFromClipboard(
 	if (!clipboard) {
 		return;
 	}
+
 	try {
 		const image = await clipboard.getImage();
 		const extension = image ? imageExtension(image) : undefined;
+
 		if (image && extension) {
 			const filePath = join(
 				tempDir,
 				`pi-clipboard-${randomUUID()}.${extension}`
 			);
+
 			await writeFile(filePath, image);
 			target.insertTextAtCursor(filePath);
+
 			return;
 		}
+
 		const text = await clipboard.getText();
+
 		if (text) {
 			target.insertTextAtCursor(text);
 		}
@@ -62,21 +68,25 @@ function imageExtension(bytes: Uint8Array): string | undefined {
 	if (startsWith(bytes, PNG_SIGNATURE)) {
 		return "png";
 	}
+
 	if (startsWith(bytes, JPEG_SIGNATURE)) {
 		return "jpg";
 	}
+
 	if (
 		startsWithAscii(bytes, 0, "GIF87a") ||
 		startsWithAscii(bytes, 0, "GIF89a")
 	) {
 		return "gif";
 	}
+
 	if (
 		startsWithAscii(bytes, 0, "RIFF") &&
 		startsWithAscii(bytes, RIFF_HEADER_BYTES, "WEBP")
 	) {
 		return "webp";
 	}
+
 	return;
 }
 

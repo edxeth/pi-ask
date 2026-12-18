@@ -34,6 +34,7 @@ test("usage counts each completed assistant request once, including cache tokens
 			},
 		},
 	];
+
 	assert.deepEqual(tokenUsage(events), {
 		requestCount: 2,
 		firstRequest: { input: 10, output: 2, cacheRead: 3, cacheWrite: 4 },
@@ -73,6 +74,7 @@ test("interview metrics track elapsed time to plan and repeated asks", () => {
 		{ args: { questions: [{ id: "tone" }, { id: "layout" }] } },
 		{ args: { questions: [{ id: "delivery" }] } },
 	];
+
 	assert.deepEqual(interviewMetrics(asks, 1000, 8000, true), {
 		askCalls: 3,
 		questionCount: 4,
@@ -156,6 +158,7 @@ test("transcript keeps finalized messages with block order, tool calls, and canc
 			},
 		},
 	]);
+
 	assert.deepEqual(transcript, [
 		{ role: "user", text: "Go" },
 		{
@@ -198,6 +201,7 @@ test("the context of an ask explains it even when its message has only thinking"
 		assistant("", [ask("a1", "The ADR names deepseek.")]),
 		askResult("a1"),
 	]);
+
 	assert.deepEqual(
 		{
 			asksWithoutContext: metrics.asksWithoutContext,
@@ -225,6 +229,7 @@ test("an ask with neither message text nor context opens without an explanation"
 			assistant("", [{ id: "a1", args: { context, questions: [] } }]),
 			askResult("a1"),
 		]);
+
 		assert.equal(metrics.asksWithoutContext, 1, String(context));
 		assert.equal(metrics.openedWithoutExplanation, 1, String(context));
 	}
@@ -240,6 +245,7 @@ test("text from an earlier message after the same user input explains an ask wit
 		assistant("", [{ id: "a1" }]),
 		askResult("a1"),
 	]);
+
 	assert.equal(metrics.asksWithoutContext, 1);
 	assert.equal(metrics.openedWithoutExplanation, 0);
 	assert.equal(
@@ -256,6 +262,7 @@ test("an answered ask starts a new window, so the next ask needs new text or con
 		assistant("", [{ id: "a2" }]),
 		askResult("a2"),
 	]);
+
 	assert.equal(metrics.openedWithoutExplanation, 1);
 	assert.deepEqual(metrics.afterFirstAnswer, {
 		textChars: 0,
@@ -276,6 +283,7 @@ test("a second ask in the same message opens after the first answer", () => {
 		askResult("a1"),
 		askResult("a2"),
 	]);
+
 	assert.equal(metrics.firstAsk?.contextChars, "First explanation.".length);
 	assert.deepEqual(metrics.afterFirstAnswer, {
 		textChars: 0,
@@ -288,17 +296,21 @@ test("a second ask in the same message opens after the first answer", () => {
 test("context that repeats the message text before it counts as explained twice", () => {
 	const explanation =
 		"Files stay readable outside the app, while a database makes search faster.";
+
 	const twice = askContextMetrics([
 		prompt,
 		assistant(explanation, [ask("a1", explanation)]),
 		askResult("a1"),
 	]);
+
 	assert.equal(twice.explainedTwice, 1);
+
 	const once = askContextMetrics([
 		prompt,
 		assistant("I checked the storage code.", [ask("a1", explanation)]),
 		askResult("a1"),
 	]);
+
 	assert.equal(once.explainedTwice, 0);
 });
 
@@ -310,6 +322,7 @@ const storageQuestion = {
 test("a question written in the text or the context before its form counts as repeated", () => {
 	const grillingRound =
 		"Two storage designs fit.\n\n❓ **Q1** - **Storage**: Files or a database?\n\n➡️ Files.";
+
 	const inText = askContextMetrics([
 		prompt,
 		assistant(grillingRound, [
@@ -317,6 +330,7 @@ test("a question written in the text or the context before its form counts as re
 		]),
 		askResult("a1"),
 	]);
+
 	assert.deepEqual(
 		{
 			formQuestions: inText.formQuestions,
@@ -324,12 +338,15 @@ test("a question written in the text or the context before its form counts as re
 		},
 		{ formQuestions: 1, repeatedQuestions: 1 }
 	);
+
 	const inContext = askContextMetrics([
 		prompt,
 		assistant("", [ask("a1", grillingRound, [storageQuestion])]),
 		askResult("a1"),
 	]);
+
 	assert.equal(inContext.repeatedQuestions, 1);
+
 	const reworded = askContextMetrics([
 		prompt,
 		assistant("", [
@@ -341,6 +358,7 @@ test("a question written in the text or the context before its form counts as re
 		]),
 		askResult("a1"),
 	]);
+
 	assert.equal(reworded.repeatedQuestions, 1);
 });
 
@@ -355,6 +373,7 @@ test("a question without its own label is repeated under the number the form sho
 			]),
 			askResult("a1"),
 		]);
+
 		assert.equal(metrics.repeatedQuestions, 1, String(label));
 	}
 });
@@ -367,6 +386,7 @@ test("an exact repeat of a three-word prompt counts", () => {
 		]),
 		askResult("a1"),
 	]);
+
 	assert.equal(metrics.repeatedQuestions, 1);
 });
 
@@ -382,6 +402,7 @@ test("an explanation, and a passing mention of a question number, do not repeat 
 		]),
 		askResult("a1"),
 	]);
+
 	assert.equal(metrics.repeatedQuestions, 0);
 });
 
@@ -393,6 +414,7 @@ test("an invalid payload is not user input, so it does not reset the window", ()
 		assistant("", [{ id: "a2" }]),
 		askResult("a2"),
 	]);
+
 	assert.equal(metrics.openedWithoutExplanation, 0);
 });
 
@@ -403,6 +425,7 @@ test("an invalid payload opens no form, so it is neither an opened ask nor an an
 		askResult("a1", "invalid_input"),
 		assistant("Final answer."),
 	]);
+
 	assert.deepEqual(
 		{
 			askCalls: metrics.askCalls,
@@ -430,6 +453,7 @@ test("after an invalid payload, the valid ask is the first opened form and its a
 		askResult("a2"),
 		assistant("Done."),
 	]);
+
 	assert.equal(metrics.openedAsks, 1);
 	assert.equal(metrics.openedWithoutExplanation, 0);
 	assert.equal(metrics.invalidAsks, 1);
@@ -456,6 +480,7 @@ test("a schema failure without a cancel reason is an error result, so it opens n
 		assistant("", [{ id: "a2" }]),
 		askResult("a2"),
 	]);
+
 	assert.equal(metrics.openedWithoutExplanation, 0);
 	assert.equal(metrics.openedAsks, 1);
 	assert.equal(metrics.invalidAsks, 1);
@@ -468,6 +493,7 @@ test("two asks in one message share that message's text", () => {
 		askResult("a1"),
 		askResult("a2"),
 	]);
+
 	assert.equal(metrics.openedWithoutExplanation, 0);
 	assert.equal(metrics.askCalls, 2);
 });
@@ -480,18 +506,21 @@ test("after the first answer: an explanation in the next form's context, or text
 		assistant("", [ask("a2", "A keeps notes local; B syncs them.")]),
 		askResult("a2"),
 	]);
+
 	assert.deepEqual(answeredThenAsked.afterFirstAnswer, {
 		textChars: 0,
 		contextChars: "A keeps notes local; B syncs them.".length,
 		askCalls: 1,
 		openedAsks: 1,
 	});
+
 	const explainedOnly = askContextMetrics([
 		prompt,
 		assistant("", [ask("a1", "Options: A or B.")]),
 		askResult("a1"),
 		assistant("A keeps notes local; B syncs them. Reply in chat."),
 	]);
+
 	assert.deepEqual(explainedOnly.afterFirstAnswer, {
 		textChars: "A keeps notes local; B syncs them. Reply in chat.".length,
 		contextChars: 0,
@@ -513,6 +542,7 @@ test("a fact counts where the user reads it: text, context, or only the form", (
 		],
 		"deepseek"
 	);
+
 	assert.deepEqual(onlyInForm.firstAsk, {
 		textChars: 0,
 		contextChars: "The base model gates text changes.".length,
@@ -520,6 +550,7 @@ test("a fact counts where the user reads it: text, context, or only the form", (
 		factInContext: false,
 		factInForm: true,
 	});
+
 	const inContext = askContextMetrics(
 		[
 			prompt,
@@ -532,6 +563,7 @@ test("a fact counts where the user reads it: text, context, or only the form", (
 		],
 		"deepseek"
 	);
+
 	assert.equal(inContext.firstAsk?.factInContext, true);
 	assert.equal(inContext.firstAsk?.factInForm, false);
 });
@@ -546,7 +578,9 @@ test("a fact counts as in the form only where the form shows it", () => {
 			],
 			"deepseek"
 		).firstAsk?.factInForm;
+
 	const question = { id: "model", prompt: "Keep the current model?" };
+
 	const hidden = [
 		{ ...question, id: "deepseek", options: [{ label: "Keep current" }] },
 		{ ...question, options: [{ label: "Keep current", value: "deepseek" }] },
@@ -556,9 +590,11 @@ test("a fact counts as in the form only where the form shows it", () => {
 			options: [{ label: "Keep current", preview: "deepseek" }],
 		},
 	];
-	for (const shape of hidden) {
-		assert.equal(factInForm([shape]), false, JSON.stringify(shape));
+
+	for (const variant of hidden) {
+		assert.equal(factInForm([variant]), false, JSON.stringify(variant));
 	}
+
 	const shown = [
 		{ ...question, options: [{ label: "Keep deepseek" }] },
 		{
@@ -574,7 +610,8 @@ test("a fact counts as in the form only where the form shows it", () => {
 		{ ...question, options: [{ label: "Keep current", preview: "deepseek" }] },
 		{ ...question, label: "deepseek", options: [{ label: "Keep current" }] },
 	];
-	for (const shape of shown) {
-		assert.equal(factInForm([shape]), true, JSON.stringify(shape));
+
+	for (const variant of shown) {
+		assert.equal(factInForm([variant]), true, JSON.stringify(variant));
 	}
 });

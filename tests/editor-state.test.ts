@@ -115,6 +115,7 @@ test("syncStateToSelection does not reopen answered freeform input", () => {
 			{ allowFreeform: true }
 		)
 	);
+
 	state = submitEditorDraft(state, "already answered");
 	state = syncStateToSelection({
 		...state,
@@ -141,6 +142,7 @@ test("tab navigation can sync from review back into freeform input", () => {
 		},
 		{ allowFreeform: true }
 	);
+
 	state = { ...state, activeTabIndex: 1, view: { kind: "submit" } };
 	state = syncStateToSelection({
 		...state,
@@ -185,6 +187,7 @@ test("getEditorDraft reads saved note and custom text from view", () => {
 		}),
 		activeOptionIndex: 1,
 	});
+
 	state = saveEditorDraft(state, "draft answer");
 	state = enterQuestionNoteMode(state, "q1");
 	state = saveEditorDraft(state, "saved note");

@@ -9,7 +9,8 @@ import {
 	type AskConfigVersionMigrationResult,
 	migrateAskConfigFileToCurrent,
 } from "./migrations/index.ts";
-import type { AskConfig, AskConfigFileV5 } from "./schema.ts";
+import type { AskConfigFileCandidate } from "./migrations/types.ts";
+import type { AskConfig } from "./schema.ts";
 import { validateAskConfigFileV5 } from "./schema.ts";
 
 export class AskConfigMigrationError extends Error {
@@ -24,14 +25,17 @@ export class AskConfigMigrationError extends Error {
 	}
 }
 
-export interface AskConfigMigrationResult {
+interface AskConfigMigrationResult {
 	config: AskConfig;
 	migrated: boolean;
 	notice?: string;
 }
 
-export function migrateAskConfig(raw: unknown): AskConfigMigrationResult {
+export function migrateAskConfig(
+	raw: AskConfigFileCandidate
+): AskConfigMigrationResult {
 	let migratedFile: AskConfigVersionMigrationResult;
+
 	try {
 		migratedFile = migrateAskConfigFileToCurrent(raw);
 	} catch (error) {
@@ -43,26 +47,28 @@ export function migrateAskConfig(raw: unknown): AskConfigMigrationResult {
 		);
 	}
 
-	if (!validateAskConfigFileV5.Check(migratedFile.config)) {
+	const currentFile = migratedFile.config;
+
+	if (!validateAskConfigFileV5.Check(currentFile)) {
 		throw new AskConfigMigrationError(
 			"Config was invalid or unsupported.",
 			"invalid_or_unsupported"
 		);
 	}
 
-	const currentFile = migratedFile.config as AskConfigFileV5;
 	const config = normalizeAskConfig(currentFile);
 	const replay = currentFile.shortcuts?.replay;
+
 	const shortcutNotice =
-		typeof replay === "string" && !normalizeKeyId(replay).ok
+		replay !== undefined && replay !== null && !normalizeKeyId(replay).ok
 			? "Invalid replay shortcut. Using the default replay shortcut for this session. Edit the config and restart pi or run /reload."
 			: undefined;
+
 	// The v3-to-v4 step keeps only the actions a flat file set; the rest are defaults.
 	const keymapsResult = normalizeConfiguredKeymaps(currentFile.keymaps, {
-		fillUnsetActions: isLegacyFlatKeymaps(
-			(raw as { keymaps?: unknown }).keymaps
-		),
+		fillUnsetActions: isLegacyFlatKeymaps(raw.keymaps),
 	});
+
 	if (!keymapsResult.ok) {
 		return {
 			config: {

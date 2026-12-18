@@ -7,9 +7,13 @@ import {
 	enterInputMode,
 	enterQuestionNoteMode,
 } from "../src/state/transitions.ts";
+import type { Editor } from "@earendil-works/pi-tui";
+import type { AskQuestionInput } from "../src/types.ts";
 import { type AskViewport, renderAskScreen } from "../src/ui/render.ts";
+import type { Theme } from "../src/ui/render-types.ts";
 
-function mockEditor() {
+function mockEditor(): Editor {
+	// SAFETY: renderAskScreen reads only getText and render of the editor.
 	return {
 		getText() {
 			return "";
@@ -21,6 +25,7 @@ function mockEditor() {
 }
 
 function plainTheme() {
+	// SAFETY: renderAskScreen reads only fg, bg and bold of its theme.
 	return {
 		fg(_color: string, text: string) {
 			return text;
@@ -31,8 +36,9 @@ function plainTheme() {
 		bold(text: string) {
 			return text;
 		},
-	} as never;
+	} as Theme;
 }
+
 test("wide header keeps all tabs and framing arrows on the tab row", () => {
 	const state = createInitialState({
 		title: "Demo",
@@ -99,6 +105,7 @@ test("narrow tab strip keeps active middle tab visible", () => {
 			},
 		],
 	});
+
 	state.activeTabIndex = 2;
 
 	const lines = renderAskScreen({
@@ -136,6 +143,7 @@ test("narrow tab strip keeps submit tab visible when active", () => {
 			},
 		],
 	});
+
 	state.activeTabIndex = state.questions.length;
 	state.view = { kind: "submit" };
 
@@ -186,6 +194,7 @@ test("tab strip avoids truncation at narrow boundary widths", () => {
 			},
 		],
 	});
+
 	state.activeTabIndex = 2;
 
 	const expectedByWidth = new Map([
@@ -204,6 +213,7 @@ test("tab strip avoids truncation at narrow boundary widths", () => {
 			width,
 			editor: mockEditor(),
 		});
+
 		assert.equal(lines[3], expected);
 	}
 });
@@ -218,7 +228,10 @@ test("answered tabs show the filled marker and success color; review stays succe
 			options: [{ value: "a", label: "A" }],
 		})),
 	});
+
 	state = applyNumberShortcut(state, 1);
+
+	// SAFETY: renderAskScreen reads only fg, bg and bold of its theme.
 	const theme = {
 		fg(color: string, text: string) {
 			return `<${color}>${text}</>`;
@@ -229,7 +242,8 @@ test("answered tabs show the filled marker and success color; review stays succe
 		bold(text: string) {
 			return text;
 		},
-	} as never;
+	} as Theme;
+
 	const lines = renderAskScreen({
 		config: DEFAULT_ASK_CONFIG,
 		state,
@@ -237,6 +251,7 @@ test("answered tabs show the filled marker and success color; review stays succe
 		width: 200,
 		editor: mockEditor(),
 	});
+
 	assert.equal(
 		lines[3],
 		" <dim>← </><success> ● One </> [selectedBg:<text> ○ Two </>] <success> ☰ Review </><dim> →</>"
@@ -253,6 +268,8 @@ test("only the active tab gets a filled background", () => {
 			options: [{ value: "a", label: "A" }],
 		})),
 	});
+
+	// SAFETY: renderAskScreen reads only fg, bg and bold of its theme.
 	const theme = {
 		fg(_color: string, text: string) {
 			return text;
@@ -263,7 +280,8 @@ test("only the active tab gets a filled background", () => {
 		bg(_color: string, text: string) {
 			return `{${text}}`;
 		},
-	} as never;
+	} as Theme;
+
 	const question = renderAskScreen({
 		config: DEFAULT_ASK_CONFIG,
 		state,
@@ -271,9 +289,11 @@ test("only the active tab gets a filled background", () => {
 		width: 80,
 		editor: mockEditor(),
 	});
+
 	assert.equal(question[3], " ← { ○ One }  ○ Two   ☰ Review  →");
 	state.activeTabIndex = 2;
 	state.view = { kind: "submit" };
+
 	const review = renderAskScreen({
 		config: DEFAULT_ASK_CONFIG,
 		state,
@@ -281,6 +301,7 @@ test("only the active tab gets a filled background", () => {
 		width: 80,
 		editor: mockEditor(),
 	});
+
 	assert.equal(review[3], " ←  ○ One   ○ Two  { ☰ Review } →");
 	assert.equal(review.join("\n").includes("of 2 answered"), false);
 });
@@ -358,6 +379,7 @@ test("footer hints can be hidden without affecting frame rendering", () => {
 			},
 		],
 	});
+
 	const config = {
 		...DEFAULT_ASK_CONFIG,
 		behaviour: {
@@ -387,10 +409,14 @@ test("frame rules use pi's border token without recoloring the title", () => {
 			{ id: "q", prompt: "Pick", options: [{ value: "a", label: "A" }] },
 		],
 	});
+
 	const calls: [string, string][] = [];
+
+	// SAFETY: renderAskScreen reads only fg, bg and bold of its theme.
 	const theme = {
 		fg(color: string, text: string) {
 			calls.push([color, text]);
+
 			return text;
 		},
 		bg(_color: string, text: string) {
@@ -399,7 +425,8 @@ test("frame rules use pi's border token without recoloring the title", () => {
 		bold(text: string) {
 			return text;
 		},
-	} as never;
+	} as Theme;
+
 	const lines = renderAskScreen({
 		config: DEFAULT_ASK_CONFIG,
 		state,
@@ -407,6 +434,7 @@ test("frame rules use pi's border token without recoloring the title", () => {
 		width: 40,
 		editor: mockEditor(),
 	});
+
 	assert.equal(lines[0], "─".repeat(40));
 	assert.equal(lines.at(-1), "─".repeat(40));
 	assert.equal(calls.filter(([, text]) => text === "─".repeat(40)).length, 2);
@@ -431,24 +459,27 @@ function footerLine(
 		width,
 		editor: mockEditor(),
 	});
+
 	// The footer sits between the blank separator and the closing rule.
 	const rule = lines.length - 1;
 	const blank = lines.lastIndexOf("", rule);
+
 	return lines.slice(blank + 1, rule);
 }
 
 function footerState(type?: "multi") {
-	return createInitialState({
-		questions: [
-			{
-				id: "q1",
-				label: "One",
-				prompt: "One",
-				...(type ? { type } : {}),
-				options: [{ value: "a", label: "A" }],
-			},
-		],
-	});
+	const question: AskQuestionInput = {
+		id: "q1",
+		label: "One",
+		prompt: "One",
+		options: [{ value: "a", label: "A" }],
+	};
+
+	if (type) {
+		question.type = type;
+	}
+
+	return createInitialState({ questions: [question] });
 }
 
 test("footer keeps the full hint list when it fits one line", () => {
@@ -479,6 +510,7 @@ test("footer rows stay within the width and end with the settings hint in every 
 	submit = { ...submit, activeTabIndex: 1, view: { kind: "submit" } };
 	const input = enterInputMode(footerState(), "q1");
 	const note = enterQuestionNoteMode(footerState(), "q1");
+
 	for (const state of [footerState(), multi, submit, input, note]) {
 		for (const width of [100, 80]) {
 			const rows = footerLine(state, width);
@@ -504,6 +536,7 @@ function previewScreen(
 			},
 		],
 	});
+
 	const viewport: AskViewport | undefined =
 		rows === undefined
 			? undefined
@@ -516,6 +549,7 @@ function previewScreen(
 					regionRows: 0,
 					scrollTop: 0,
 				};
+
 	const draw = () =>
 		renderAskScreen({
 			config: DEFAULT_ASK_CONFIG,
@@ -525,20 +559,25 @@ function previewScreen(
 			editor: mockEditor(),
 			viewport,
 		});
+
 	const lines = draw();
 	// Every frame the scroll region reaches, from its top to its end.
 	const frames = [lines];
+
 	if (viewport) {
 		viewport.followFocus = false;
+
 		for (let top = 1; top <= viewport.maxTop; top++) {
 			viewport.scrollTop = top;
 			frames.push(draw());
 		}
 	}
+
 	return { frames, lines };
 }
 
 const SCROLLBAR_COLUMN = / *[│┃]$/;
+
 const hundredLines = Array.from(
 	{ length: 100 },
 	(_, i) => `line ${i + 1}`
@@ -555,10 +594,12 @@ for (const [layout, width] of [
 			70,
 			Array.from({ length: 40 }, (_, i) => `line ${i + 1}`).join("\n")
 		);
+
 		// A stacked preview has no border, so a line can end at the row's end.
 		for (let line = 1; line <= 40; line++) {
 			assert(lines.some((row) => `${row} `.includes(`line ${line} `)));
 		}
+
 		assert(!lines.some((line) => line.includes("above · ↓")));
 	});
 
@@ -574,9 +615,11 @@ for (const [layout, width] of [
 		assert(lines.some((line) => line.includes("Plan A")));
 		assert(lines.some((line) => line.includes("Type your own")));
 		const seen = frames.flat().join("\n");
+
 		for (let line = 1; line <= 100; line++) {
 			assert(seen.includes(`line ${line} `), `line ${line}`);
 		}
+
 		assert(!seen.includes("above · ↓"));
 		assert(frames.every((frame) => frame.length === 30));
 	});
@@ -595,21 +638,25 @@ test("a preview without a viewport shows every line", () => {
 		undefined,
 		Array.from({ length: 40 }, (_, i) => `line ${i + 1}`).join("\n")
 	);
+
 	for (let line = 1; line <= 40; line++) {
 		assert(lines.some((row) => row.includes(`line ${line} `)));
 	}
+
 	assert(!lines.some((line) => line.includes("above · ↓")));
 });
 
 test("long form titles wrap instead of ending in an ellipsis", () => {
 	const title =
 		"Stress test: an intentionally long form title that should wrap without cutting off any words";
+
 	const state = createInitialState({
 		title,
 		questions: [
 			{ id: "q1", prompt: "Pick", options: [{ value: "a", label: "A" }] },
 		],
 	});
+
 	const lines = renderAskScreen({
 		config: DEFAULT_ASK_CONFIG,
 		state,
@@ -617,6 +664,7 @@ test("long form titles wrap instead of ending in an ellipsis", () => {
 		width: 40,
 		editor: mockEditor(),
 	});
+
 	assert(!lines.some((line) => line.includes("...")));
 	assert.equal(lines.slice(1, 4).join(" ").replace(/\s+/g, " ").trim(), title);
 });
@@ -626,12 +674,14 @@ test("long form titles wrap instead of ending in an ellipsis", () => {
 test("footer notices keep the 1-space left margin on every wrapped line", () => {
 	const notice =
 		"Unsaved ask answers or drafts. Press Ctrl+C again to discard them and dismiss the ask.";
+
 	const state = createInitialState({
 		title: "Demo",
 		questions: [
 			{ id: "q", prompt: "Pick", options: [{ value: "a", label: "A" }] },
 		],
 	});
+
 	const viewports: (AskViewport | undefined)[] = [
 		undefined,
 		{
@@ -651,6 +701,7 @@ test("footer notices keep the 1-space left margin on every wrapped line", () => 
 			scrollTop: 0,
 		},
 	];
+
 	for (const viewport of viewports) {
 		const renderForm = () =>
 			renderAskScreen({
@@ -662,7 +713,9 @@ test("footer notices keep the 1-space left margin on every wrapped line", () => 
 				width: 30,
 				viewport,
 			});
+
 		let lines = renderForm();
+
 		// A notice that would push pinned rows past half the form scrolls at the
 		// end of the region (DESIGN.md height budget): scroll to it, drop the scrollbar.
 		for (let top = 0; viewport && top <= viewport.maxTop; top++) {
@@ -672,20 +725,24 @@ test("footer notices keep the 1-space left margin on every wrapped line", () => 
 			) {
 				break;
 			}
+
 			viewport.scrollTop = top;
 			viewport.followFocus = false;
 			lines = renderForm().map((line) => line.replace(SCROLLBAR_COLUMN, ""));
 		}
+
 		const first = lines.findIndex((line) => line.includes("Unsaved"));
 		const last = lines.findIndex((line) => line.includes("ask."));
 		assert.ok(first >= 0 && last > first, "notice wraps");
 		const rows = lines.slice(first, last + 1);
+
 		for (const row of rows) {
 			assert.ok(
 				row.startsWith(" ") && !row.startsWith("  "),
 				JSON.stringify(row)
 			);
 		}
+
 		assert.equal(rows.map((row) => row.trim()).join(" "), notice);
 	}
 });

@@ -16,10 +16,13 @@ export async function withWaitingIndicator<T>(
 			index < questionCount
 				? `question ${index + 1} of ${questionCount}`
 				: `review of ${questionCount} questions`;
+
 		ctx.ui.setStatus?.(STATUS_KEY, position);
 	};
+
 	try {
 		showTab(0);
+
 		return await run(showTab);
 	} finally {
 		ctx.ui.setStatus?.(STATUS_KEY, undefined);

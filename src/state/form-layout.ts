@@ -4,7 +4,7 @@
  */
 
 /** The form never shrinks below this many rows, unless fewer rows exist. */
-export const MIN_FORM_ROWS = 10;
+const MIN_FORM_ROWS = 10;
 
 /**
  * Rows the form may take: at most half of the available rows, at least
@@ -17,12 +17,15 @@ export function getFormRowBudget(
 	maximized = false
 ): number {
 	const rows = Math.max(1, Math.floor(availableRows));
+
 	if (rows <= MIN_FORM_ROWS) {
 		return rows;
 	}
+
 	if (maximized) {
 		return rows - 1;
 	}
+
 	return Math.max(MIN_FORM_ROWS, Math.floor(rows / 2));
 }
 
@@ -35,6 +38,7 @@ export function getFormRowBudget(
  */
 export function getScrollBodyWidth(width: number): number {
 	const floor = Math.min(Math.max(1, width), WIDE_GRAPHEME_CELLS);
+
 	return Math.max(floor, width - (width >= 4 ? 2 : 1));
 }
 
@@ -54,7 +58,7 @@ export function areHintsPinned(pinnedRows: number, formRows: number): boolean {
 	return (formRows - pinnedRows) * 2 >= formRows;
 }
 
-export interface ArrowScrollInput {
+interface ArrowScrollInput {
 	direction: 1 | -1;
 	/** Focused block in scroll-region content rows. */
 	focus?: RowRange;
@@ -75,10 +79,13 @@ export interface ArrowScrollInput {
  */
 export function getArrowScrollTop(input: ArrowScrollInput): number | undefined {
 	const { focus, maxTop, regionRows, top } = input;
+
 	if (maxTop <= 0 || !focus) {
 		return;
 	}
+
 	const step = Math.max(1, Math.floor(regionRows / 2));
+
 	if (input.direction > 0) {
 		if (focus.end > top + regionRows) {
 			return clamp(
@@ -87,13 +94,16 @@ export function getArrowScrollTop(input: ArrowScrollInput): number | undefined {
 				maxTop
 			);
 		}
+
 		return input.isLast && top < maxTop
 			? Math.min(top + step, maxTop)
 			: undefined;
 	}
+
 	if (focus.start < top) {
 		return clamp(Math.max(top - step, focus.start), 0, top - 1);
 	}
+
 	return input.isFirst && top > 0 ? Math.max(0, top - step) : undefined;
 }
 
@@ -107,7 +117,7 @@ export interface RowRange {
 	start: number;
 }
 
-export interface ScrollWindowInput {
+interface ScrollWindowInput {
 	contentRows: number;
 	/** Focused block: the view follows it unless focus-follow is off. */
 	focus?: RowRange;
@@ -137,6 +147,7 @@ export function windowScrollRegion(input: ScrollWindowInput): ScrollWindow {
 	const regionRows = Math.max(1, input.regionRows);
 	const maxTop = Math.max(0, total - regionRows);
 	const { sticky } = input;
+
 	if (
 		input.followFocus &&
 		sticky &&
@@ -145,21 +156,27 @@ export function windowScrollRegion(input: ScrollWindowInput): ScrollWindow {
 	) {
 		return windowStickyBlock(total, regionRows, input.top, sticky);
 	}
+
 	let top = clamp(input.top, 0, maxTop);
+
 	// One region row cannot hold a sticky label beside the cursor: the cursor wins.
 	const focus =
 		sticky && sticky.end - sticky.start > regionRows
 			? { start: sticky.cursorRow, end: sticky.cursorRow + 1 }
 			: input.focus;
+
 	if (input.followFocus && focus) {
 		if (focus.end - focus.start > regionRows || focus.start < top) {
 			top = focus.start;
 		} else if (focus.end > top + regionRows) {
 			top = focus.end - regionRows;
 		}
+
 		top = clamp(top, 0, maxTop);
 	}
+
 	const end = Math.min(total, top + regionRows);
+
 	return {
 		above: top,
 		below: total - end,
@@ -181,13 +198,16 @@ function windowStickyBlock(
 	const maxInnerTop = Math.max(minTop, blockEnd - inner);
 	let top = clamp(previousTop, minTop, maxInnerTop);
 	const cursor = clamp(sticky.cursorRow, minTop, blockEnd - 1);
+
 	if (cursor < top) {
 		top = cursor;
 	} else if (cursor >= top + inner) {
 		top = cursor - inner + 1;
 	}
+
 	top = clamp(top, minTop, maxInnerTop);
 	const end = Math.min(total, top + inner);
+
 	return {
 		above: top - 1,
 		below: total - end,
@@ -210,15 +230,19 @@ export function getScrollThumb(
 	if (contentRows <= regionRows || regionRows < 1) {
 		return;
 	}
+
 	const size = clamp(
 		Math.round((regionRows * regionRows) / contentRows),
 		1,
 		regionRows
 	);
+
 	const scrollable = Math.max(1, contentRows - regionRows);
+
 	const start = Math.round(
 		(clamp(above, 0, scrollable) / scrollable) * (regionRows - size)
 	);
+
 	return { start, end: start + size };
 }
 
@@ -227,10 +251,11 @@ export function getScrollCount(above: number, below: number): string {
 	if (below > 0) {
 		return `↓ ${below}`;
 	}
+
 	return above > 0 ? `↑ ${above}` : "";
 }
 
-export interface MinimizedBarInput {
+interface MinimizedBarInput {
 	answered: number;
 	/** Cuts text from the end to at most `width` cells, ending in `…`. */
 	cut: (text: string, width: number) => string;
@@ -241,14 +266,14 @@ export interface MinimizedBarInput {
 	width: number;
 }
 
-export interface MinimizedBarLine {
+interface MinimizedBarLine {
 	/** `[+]` at the start of the bar, a bare `+` under 3 cells. */
 	button: string;
 	text: string;
 }
 
 /** The minimized bar's restore button, the expanded form's `[-]` turned to `[+]`. */
-export const RESTORE_BUTTON = "[+]";
+const RESTORE_BUTTON = "[+]";
 
 /**
  * The minimized bar's one row: `[+]` first, then the text. Parts drop in
@@ -263,15 +288,19 @@ export function layoutMinimizedBar(input: MinimizedBarInput): MinimizedBarLine {
 	const inner = input.width - 2 * getMinimizedBarPadding(input.width);
 	const button = inner >= input.measure(RESTORE_BUTTON) ? RESTORE_BUTTON : "+";
 	const room = inner - input.measure(button) - 1;
+
 	const candidates = [
 		[title, waiting, answered],
 		[waiting, answered],
 		[waiting],
 	].map((parts) => parts.filter(Boolean).join(" · "));
+
 	const text = candidates.find((candidate) => input.measure(candidate) <= room);
+
 	if (text !== undefined) {
 		return { button, text };
 	}
+
 	return { button, text: room >= 1 ? input.cut(waiting, room) : "" };
 }
 

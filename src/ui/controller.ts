@@ -10,6 +10,8 @@ import {
 	matchesKey,
 	type TuiMouseEvent,
 } from "@earendil-works/pi-tui";
+import { Type } from "typebox";
+import { Value } from "typebox/value";
 import { openAskGate } from "../blocked-status-gate.ts";
 import type { AskConfig } from "../config/schema.ts";
 import { getAskConfigStore } from "../config/store.ts";
@@ -79,15 +81,25 @@ import {
 } from "./review-shortcuts.ts";
 import { showAskSettings } from "./show-settings.ts";
 import { SkillReferenceEditor } from "./skill-reference-editor.ts";
+import { createUnboundedEditorTui } from "./unbounded-editor-tui.ts";
 
 type CustomCallback = Parameters<ExtensionContext["ui"]["custom"]>[0];
-type CustomCallbackArgs = CustomCallback extends (...args: infer T) => unknown
-	? T
-	: never;
+
+type CustomCallbackArgs = Parameters<CustomCallback>;
+
 type Tui = CustomCallbackArgs[0];
+
 type Theme = CustomCallbackArgs[1];
+
 type Keybindings = CustomCallbackArgs[2];
+
 type Done = (result: AskResult) => void;
+
+/** The part of pi's keybindings the form uses; test hosts may pass keybindings without it. */
+const KeybindingMatcherSchema = Type.Object({
+	matches: Type.Function([Type.String(), Type.String()], Type.Boolean()),
+});
+
 interface AskFlowOptions {
 	allowFreeform?: boolean;
 	exec: ExtensionAPI["exec"];
@@ -123,7 +135,8 @@ interface AskFlowController {
 	editor: Editor;
 	finished: boolean;
 	flowOptions: AskFlowOptions;
-	keybindings: Keybindings;
+	/** Pi's keybindings; absent when the host's keybindings cannot match keys. */
+	keybindings: Keybindings | undefined;
 	minimized: boolean;
 	/** Left press seen on a click target; a press/release pair acts like a click. */
 	mousePress?: ClickTarget;
@@ -150,14 +163,17 @@ export async function runAskFlow(
 ): Promise<AskResult> {
 	const store = getAskConfigStore();
 	const { config, notice } = await store.ensureLoaded();
+
 	const flowOptions = {
 		...options,
 		presentSingleAsMulti:
 			options.presentSingleAsMulti ?? config.behaviour.presentSingleAsMulti,
 	};
+
 	if (flowOptions.signal?.aborted || flowOptions.shutdownSignal?.aborted) {
 		return abortedResult(createInitialState(params, flowOptions));
 	}
+
 	if (ctx.mode !== "tui") {
 		return {
 			...toAskResult(createInitialState(params, flowOptions)),
@@ -165,7 +181,9 @@ export async function runAskFlow(
 			cancelReason: "ui_unavailable",
 		};
 	}
+
 	const closeAskGate = openAskGate();
+
 	try {
 		return await withWaitingIndicator(
 			ctx,
@@ -193,15 +211,21 @@ type CustomOptions = Parameters<ExtensionContext["ui"]["custom"]>[1];
 
 /**
  * Asks pi to report itself blocked on a question (OSC 7501) while the form waits, so terminals such as Herdr show
- * that it needs the user. pi before 1.5 neither types nor reads `blocked`, hence the cast.
+ * that it needs the user. pi before 1.5 neither types nor reads `blocked`, so the type adds it.
  */
-function blockedOptions(params: AskParams): CustomOptions {
+type BlockedCustomOptions = NonNullable<CustomOptions> & {
+	blocked: { kind: "question"; message: string };
+};
+
+function blockedOptions(params: AskParams): BlockedCustomOptions {
 	const [first] = params.questions;
+
 	const message =
 		params.questions.length === 1 && first
 			? first.prompt
 			: `${params.questions.length} questions`;
-	return { blocked: { kind: "question", message } } as CustomOptions;
+
+	return { blocked: { kind: "question", message } };
 }
 
 function createAskFlowController(
@@ -229,7 +253,9 @@ function createAskFlowController(
 		settingsOpen: false,
 		finished: false,
 		minimized: false,
-		keybindings,
+		keybindings: Value.Check(KeybindingMatcherSchema, keybindings)
+			? keybindings
+			: undefined,
 		viewport: createAskViewport(tui.terminal?.rows ?? 24),
 		removeAbortListeners: () => {
 			// Replaced after the controller attaches abort listeners.
@@ -267,13 +293,16 @@ function createAskFlowController(
 		params.flowOptions.signal?.removeEventListener("abort", onAbort);
 		params.flowOptions.shutdownSignal?.removeEventListener("abort", onAbort);
 	};
+
 	if (
 		params.flowOptions.signal?.aborted ||
 		params.flowOptions.shutdownSignal?.aborted
 	) {
 		onAbort();
 	}
+
 	syncSelection(controller);
+
 	if (!controller.finished) {
 		notifyCurrentQuestion(controller).catch(() => {
 			// Notification failures are best-effort and must not affect the ask flow.
@@ -282,6 +311,7 @@ function createAskFlowController(
 
 	const component = createAskComponent(controller);
 	controller.component = component;
+
 	return component;
 }
 
@@ -347,6 +377,7 @@ function renderController(
 	width: number
 ): string[] {
 	controller.viewport.rows = availableAskRows(controller, width);
+
 	if (controller.minimized) {
 		return renderMinimizedBar({
 			state: controller.state,
@@ -354,6 +385,7 @@ function renderController(
 			width,
 		});
 	}
+
 	return renderAskScreen({
 		viewport: controller.viewport,
 		config: controller.config,
@@ -376,15 +408,19 @@ function availableAskRows(
 	// contains status, widgets, and footer; all consume rows outside this form.
 	const siblings = controller.tui.children;
 	const component = controller.component;
+
 	if (!component) {
 		return terminalRows;
 	}
+
 	const editorIndex = siblings?.findIndex(
 		(child) => child instanceof Container && child.children.includes(component)
 	);
+
 	if (editorIndex === undefined || editorIndex < 1) {
 		return terminalRows;
 	}
+
 	const dockRows = siblings
 		.slice(1)
 		.reduce(
@@ -392,6 +428,7 @@ function availableAskRows(
 				sum + (index + 1 === editorIndex ? 0 : child.render(width).length),
 			0
 		);
+
 	return Math.max(1, terminalRows - dockRows);
 }
 
@@ -402,25 +439,33 @@ function handleMouse(
 	if (controller.finished) {
 		return;
 	}
+
 	if (event.type === "wheel") {
 		// A wheel over the minimized bar is left to pi, which scrolls the transcript.
 		return controller.minimized ? undefined : handleWheel(controller, event);
 	}
+
 	if (event.button !== "left") {
 		return;
 	}
+
 	const target = getClickTarget(controller, event);
+
 	if (event.type === "press") {
 		controller.mousePress = target;
 		controller.mouseReleaseActed = false;
+
 		return target ? { handled: true } : undefined;
 	}
+
 	if (event.type === "release") {
 		return handleRelease(controller, target);
 	}
+
 	if (event.type === "click") {
 		return handleClick(controller, target);
 	}
+
 	return;
 }
 
@@ -431,11 +476,14 @@ function handleRelease(
 ): { handled: true } | undefined {
 	const pressed = controller.mousePress;
 	controller.mousePress = undefined;
+
 	if (!(pressed && pressed === target)) {
 		return;
 	}
+
 	controller.mouseReleaseActed = true;
 	actOnClick(controller, target);
+
 	return { handled: true };
 }
 
@@ -446,12 +494,16 @@ function handleClick(
 	// pi sends a click after the release of the same gesture.
 	if (controller.mouseReleaseActed) {
 		controller.mouseReleaseActed = false;
+
 		return { handled: true };
 	}
+
 	if (!target) {
 		return;
 	}
+
 	actOnClick(controller, target);
+
 	return { handled: true };
 }
 
@@ -460,8 +512,10 @@ type ClickTarget = "maximize" | "minimize" | "restore";
 function actOnClick(controller: AskFlowController, target: ClickTarget) {
 	if (target === "maximize") {
 		toggleMaximized(controller);
+
 		return;
 	}
+
 	toggleMinimized(controller);
 }
 
@@ -472,16 +526,21 @@ function getClickTarget(
 	if (controller.minimized) {
 		return "restore";
 	}
+
 	const button = controller.viewport.minimizeButton;
+
 	if (!button || event.y !== button.y) {
 		return;
 	}
+
 	if (isWithin(event.x, button)) {
 		return "minimize";
 	}
+
 	if (button.maximize && isWithin(event.x, button.maximize)) {
 		return "maximize";
 	}
+
 	return;
 }
 
@@ -504,15 +563,18 @@ function toggleMinimized(controller: AskFlowController) {
 /** The minimized bar also lowers pi's 3-row editor slot minimum, so no blank rows stay under it. */
 function setMinimized(controller: AskFlowController, minimized: boolean) {
 	controller.minimized = minimized;
+
 	if (minimized && controller.component && !controller.restoreEditorSlot) {
 		controller.restoreEditorSlot = releaseEditorSlotMinimum(
 			controller.tui,
 			controller.component
 		);
 	}
+
 	if (!minimized) {
 		restoreEditorSlot(controller);
 	}
+
 	refresh(controller);
 }
 
@@ -528,21 +590,27 @@ function handleWheel(
 	if (!event.wheelDelta) {
 		return;
 	}
+
 	const target = getWheelTarget(controller, event);
+
 	if (!target) {
 		return;
 	}
+
 	const next = Math.max(
 		0,
 		Math.min(target.maxTop, target.top + event.wheelDelta)
 	);
+
 	if (next === target.top) {
 		return;
 	}
+
 	target.set(next);
 	controller.viewport.anchorBodyTop = undefined;
 	controller.viewport.followFocus = false;
 	refresh(controller);
+
 	return { handled: true };
 }
 
@@ -557,6 +625,7 @@ function getWheelTarget(
 	  }
 	| undefined {
 	const { mouseForm, maxTop } = controller.viewport;
+
 	if (mouseForm && event.y >= 0 && event.y < mouseForm.end && maxTop > 0) {
 		return {
 			top: controller.viewport.scrollTop,
@@ -566,17 +635,22 @@ function getWheelTarget(
 			},
 		};
 	}
+
 	return;
 }
 
 function handleMinimizedInput(controller: AskFlowController, data: string) {
 	const command = getMinimizedInputCommand(controller.config, data);
+
 	if (command === "restore") {
 		toggleMinimized(controller);
+
 		return;
 	}
+
 	if (command === "dismiss") {
 		handleExitFlow(controller, dismissFlow(controller.state));
+
 		// A dirty ask asks for confirmation: restore the form to show it.
 		if (!controller.finished && controller.dismissNotice) {
 			setMinimized(controller, false);
@@ -594,11 +668,9 @@ function resolveInputCommand(
 		data,
 		isEditingView(controller.state) ? controller.editor.getText() : ""
 	);
+
 	// Ask bindings win over pi aliases. In particular, Ctrl+C must dismiss, not cancel.
-	if (
-		command.kind === "ignore" &&
-		typeof controller.keybindings.matches === "function"
-	) {
+	if (command.kind === "ignore" && controller.keybindings) {
 		for (const [binding, alias] of [
 			["tui.select.up", { kind: "moveOption", delta: -1 }],
 			["tui.select.down", { kind: "moveOption", delta: 1 }],
@@ -610,20 +682,25 @@ function resolveInputCommand(
 			}
 		}
 	}
+
 	return command;
 }
 
 function handleControllerInput(controller: AskFlowController, data: string) {
 	if (controller.minimized) {
 		handleMinimizedInput(controller, data);
+
 		return;
 	}
+
 	controller.editor.disableSubmit = !isNativeEditorSubmitEnabled(controller);
 	const command = resolveInputCommand(controller, data);
+
 	if (command.kind !== "maximize" && command.kind !== "minimize") {
 		// Any other key may move the view: the next height toggle anchors on the new view.
 		controller.viewport.anchorBodyTop = undefined;
 	}
+
 	// Arrows at the edges of the view scroll instead of moving focus.
 	if (
 		command.kind === "moveOption" &&
@@ -632,9 +709,11 @@ function handleControllerInput(controller: AskFlowController, data: string) {
 	) {
 		return;
 	}
+
 	if (handleEditorArrowEdge(controller, command, data)) {
 		return;
 	}
+
 	// Page and preview keys scroll on from the current view and minimize keeps
 	// the view; every other key follows focus.
 	if (
@@ -646,18 +725,25 @@ function handleControllerInput(controller: AskFlowController, data: string) {
 	) {
 		controller.viewport.followFocus = true;
 	}
+
 	if (command.kind === "minimize") {
 		toggleMinimized(controller);
+
 		return;
 	}
+
 	if (command.kind === "maximize") {
 		toggleMaximized(controller);
+
 		return;
 	}
+
 	if (isEditingView(controller.state)) {
 		handleEditingCommand(controller, command, data);
+
 		return;
 	}
+
 	handleNavigationCommand(controller, command);
 }
 
@@ -665,9 +751,11 @@ function isNativeEditorSubmitEnabled(controller: AskFlowController): boolean {
 	if (controller.state.view.kind === "input") {
 		return controller.config.keymaps.editor.submit.includes("enter");
 	}
+
 	if (controller.state.view.kind === "note") {
 		return controller.config.keymaps.noteEditor.save.includes("enter");
 	}
+
 	return true;
 }
 
@@ -678,33 +766,47 @@ function handleEditingCommand(
 ) {
 	if (command.kind === "dismiss") {
 		handleExitFlow(controller, dismissFlow(controller.state));
+
 		return;
 	}
+
 	if (command.kind === "showSettings") {
 		showSettingsModal(controller);
+
 		return;
 	}
+
 	if (command.kind === "editMoveTab") {
 		commitSavedEditorNavigation(controller, moveTab, command.delta);
+
 		return;
 	}
+
 	if (command.kind === "editMoveOption") {
 		commitSavedEditorNavigation(controller, moveOption, command.delta);
+
 		return;
 	}
+
 	if (command.kind === "editClose") {
 		closeEditor(controller);
+
 		return;
 	}
+
 	if (command.kind === "editSubmit") {
 		submitEditor(controller, controller.editor.getText());
+
 		return;
 	}
+
 	if (command.kind === "delegateToEditor") {
 		if (isPasteImageKey(controller, data)) {
 			pasteIntoEditor(controller);
+
 			return;
 		}
+
 		controller.editor.handleInput(data);
 		refresh(controller);
 	}
@@ -715,24 +817,26 @@ function handleEditingCommand(
 // the user's pi keybinding.
 function isPasteImageKey(controller: AskFlowController, data: string) {
 	return (
-		typeof controller.keybindings.matches === "function" &&
-		controller.keybindings.matches(data, "app.clipboard.pasteImage")
+		controller.keybindings?.matches(data, "app.clipboard.pasteImage") ?? false
 	);
 }
 
 function pasteIntoEditor(controller: AskFlowController) {
 	const loadClipboard =
 		controller.flowOptions.loadClipboard ?? loadNativeClipboard;
+
 	// The clipboard read is async; skip the insert if the editor closed meanwhile.
 	const target = {
 		insertTextAtCursor(text: string) {
 			if (controller.finished || !isEditingView(controller.state)) {
 				return;
 			}
+
 			controller.editor.insertTextAtCursor(text);
 			refresh(controller);
 		},
 	};
+
 	loadClipboard()
 		.then((clipboard) => pasteFromClipboard(target, clipboard))
 		.catch(() => {
@@ -749,39 +853,48 @@ function handleNavigationCommand(
 			clearReviewShortcutPending(controller);
 			clearQuestionTypeChangePending(controller);
 			commitState(controller, moveTab(controller.state, command.delta));
+
 			return;
 		case "page":
 			clearReviewShortcutPending(controller);
 			clearQuestionTypeChangePending(controller);
 			pageSelection(controller, command.delta);
+
 			return;
 		case "previewScroll":
 			scrollPreview(controller, command.delta);
+
 			return;
 		case "previewPan":
 			panPreview(controller, command.delta);
+
 			return;
 		case "moveOption":
 			clearReviewShortcutPending(controller);
 			clearQuestionTypeChangePending(controller);
 			commitState(controller, moveOption(controller.state, command.delta));
+
 			return;
 		case "toggleMulti":
 			clearReviewShortcutPending(controller);
 			clearQuestionTypeChangePending(controller);
 			handleToggleCurrentOption(controller);
+
 			return;
 		case "changeQuestionType":
 			clearReviewShortcutPending(controller);
 			handleChangeQuestionType(controller);
+
 			return;
 		case "openQuestionNote":
 			clearQuestionTypeChangePending(controller);
 			openQuestionNote(controller);
+
 			return;
 		case "openOptionNote":
 			clearQuestionTypeChangePending(controller);
 			openOptionNote(controller);
+
 			return;
 		case "confirm":
 			clearReviewShortcutPending(controller);
@@ -789,22 +902,27 @@ function handleNavigationCommand(
 			commitState(controller, confirmCurrentSelection(controller.state), {
 				finish: true,
 			});
+
 			return;
 		case "cancel":
 			clearReviewShortcutPending(controller);
 			clearQuestionTypeChangePending(controller);
 			handleExitFlow(controller, cancelFlow(controller.state));
+
 			return;
 		case "numberShortcut":
 			handleNumberShortcut(controller, command.digit);
+
 			return;
 		case "dismiss":
 			clearReviewShortcutPending(controller);
 			clearQuestionTypeChangePending(controller);
 			handleExitFlow(controller, dismissFlow(controller.state));
+
 			return;
 		case "showSettings":
 			showSettingsModal(controller);
+
 			return;
 		default:
 			return;
@@ -818,16 +936,20 @@ function handleNavigationCommand(
  */
 function panPreview(controller: AskFlowController, delta: 1 | -1) {
 	const pan = controller.viewport.previewPan;
+
 	if (!pan || pan.maxOffset === 0) {
 		return;
 	}
+
 	const next = Math.max(
 		0,
 		Math.min(pan.maxOffset, pan.offset + delta * PREVIEW_PAN_STEP)
 	);
+
 	if (next === pan.offset) {
 		return;
 	}
+
 	pan.offset = next;
 	refresh(controller);
 }
@@ -837,9 +959,11 @@ function scrollPreview(controller: AskFlowController, delta: 1 | -1) {
 	const { maxTop, regionRows, scrollTop } = controller.viewport;
 	const step = Math.max(1, Math.floor(regionRows / 2));
 	const next = Math.max(0, Math.min(maxTop, scrollTop + delta * step));
+
 	if (next === scrollTop) {
 		return;
 	}
+
 	controller.viewport.scrollTop = next;
 	controller.viewport.followFocus = false;
 	refresh(controller);
@@ -857,9 +981,11 @@ function scrollAtArrowEdge(
 ): boolean {
 	const { focus, maxTop, optionStarts, regionRows, scrollTop } =
 		controller.viewport;
+
 	const index = isSubmitTab(controller.state)
 		? controller.state.activeSubmitActionIndex
 		: controller.state.activeOptionIndex;
+
 	const top = getArrowScrollTop({
 		direction: delta > 0 ? 1 : -1,
 		focus,
@@ -869,14 +995,17 @@ function scrollAtArrowEdge(
 		regionRows,
 		top: scrollTop,
 	});
+
 	if (top === undefined) {
 		return false;
 	}
+
 	clearReviewShortcutPending(controller);
 	clearQuestionTypeChangePending(controller);
 	controller.viewport.scrollTop = top;
 	controller.viewport.followFocus = false;
 	refresh(controller);
+
 	return true;
 }
 
@@ -893,31 +1022,40 @@ function handleEditorArrowEdge(
 	if (!isEditingView(controller.state)) {
 		return false;
 	}
+
 	const delta = getPlainArrowDelta(data);
+
 	if (delta === undefined) {
 		return false;
 	}
+
 	if (command.kind === "editMoveOption") {
 		return scrollAtArrowEdge(controller, delta);
 	}
+
 	if (command.kind !== "delegateToEditor") {
 		return false;
 	}
+
 	// The cursor's row in the rendered region tells whether the editor moved it.
 	const columns = controller.tui.terminal?.columns ?? 80;
 	renderController(controller, columns);
 	const before = controller.viewport.cursorRow;
 	controller.editor.handleInput(data);
 	renderController(controller, columns);
+
 	if (controller.viewport.cursorRow !== before) {
 		controller.viewport.followFocus = true;
 		refresh(controller);
+
 		return true;
 	}
+
 	if (!scrollAtArrowEdge(controller, delta)) {
 		controller.viewport.followFocus = true;
 		refresh(controller);
 	}
+
 	return true;
 }
 
@@ -925,9 +1063,11 @@ function getPlainArrowDelta(data: string): 1 | -1 | undefined {
 	if (matchesKey(data, "down")) {
 		return 1;
 	}
+
 	if (matchesKey(data, "up")) {
 		return -1;
 	}
+
 	return;
 }
 
@@ -935,6 +1075,7 @@ function handleNumberShortcut(controller: AskFlowController, digit: number) {
 	if (handleReviewShortcutNumber(controller, digit)) {
 		return;
 	}
+
 	clearReviewShortcutPending(controller);
 	clearQuestionTypeChangePending(controller);
 	commitState(controller, applyNumberShortcut(controller.state, digit));
@@ -945,62 +1086,82 @@ function pageSelection(controller: AskFlowController, direction: 1 | -1) {
 	// Measure the same wrapped rows that are displayed.
 	renderController(controller, controller.tui.terminal?.columns ?? 80);
 	const { optionStarts, regionRows, maxTop, scrollTop } = controller.viewport;
+
 	if (maxTop === 0) {
 		return;
 	}
+
 	const nextTop = Math.max(
 		0,
 		Math.min(maxTop, scrollTop + direction * regionRows)
 	);
+
 	controller.viewport.scrollTop = nextTop;
+
 	const inPage = optionStarts
 		.map((start, index) => ({ start, index }))
 		.filter(({ start }) => start >= nextTop && start < nextTop + regionRows);
+
 	const target = direction > 0 ? inPage[0] : inPage.at(-1);
+
 	if (isSubmitTab(controller.state) || !target) {
 		controller.viewport.followFocus = false;
 		refresh(controller);
+
 		return;
 	}
+
 	const selected = controller.state.activeOptionIndex;
 	let state = controller.state;
+
 	for (let step = 0; step < Math.abs(target.index - selected); step++) {
 		state = moveOption(state, target.index > selected ? 1 : -1);
 	}
+
 	commitState(controller, state);
 }
 
 function handleToggleCurrentOption(controller: AskFlowController) {
 	const question = getCurrentQuestion(controller.state);
+
 	if (!question) {
 		return;
 	}
+
 	commitState(controller, toggleCurrentMultiOption(controller.state));
 }
 
 function handleChangeQuestionType(controller: AskFlowController) {
 	const question = getCurrentQuestion(controller.state);
+
 	if (!question || isSubmitTab(controller.state)) {
 		return;
 	}
+
 	const confirmed =
 		controller.pendingQuestionTypeChangeQuestionId === question.id;
+
 	const result = cycleCurrentQuestionType(controller.state, { confirmed });
 	controller.dismissNotice = result.notice;
+
 	if (result.needsConfirmation) {
 		controller.pendingQuestionTypeChangeQuestionId = question.id;
 		refresh(controller);
+
 		return;
 	}
+
 	clearQuestionTypeChangePending(controller);
 	commitState(controller, result.state, { finish: true });
 }
 
 function openQuestionNote(controller: AskFlowController) {
 	const question = getCurrentQuestion(controller.state);
+
 	if (!question || isSubmitTab(controller.state)) {
 		return;
 	}
+
 	commitState(
 		controller,
 		enterQuestionNoteMode(controller.state, question.id),
@@ -1013,6 +1174,7 @@ function openQuestionNote(controller: AskFlowController) {
 function openOptionNote(controller: AskFlowController) {
 	const question = getCurrentQuestion(controller.state);
 	const option = getCurrentOption(controller.state);
+
 	if (
 		!(question && option) ||
 		option.isCustomOption ||
@@ -1020,6 +1182,7 @@ function openOptionNote(controller: AskFlowController) {
 	) {
 		return;
 	}
+
 	commitState(
 		controller,
 		enterOptionNoteMode(controller.state, question.id, option.value),
@@ -1041,17 +1204,21 @@ function commitState(
 	if (nextState.activeTabIndex !== controller.state.activeTabIndex) {
 		clearFooterNotices(controller);
 	}
+
 	controller.suppressAutoInputForSelection = false;
 	const previousTab = controller.state.activeTabIndex;
 	controller.state = nextState;
+
 	if (options.syncSelection !== false) {
 		syncSelection(controller);
 	}
+
 	reportAnswerChange(controller);
 	controller.state = maybeAutoSubmitState(controller.state, controller.config);
 	reportTabChange(controller, previousTab);
 	hydrateEditor(controller);
 	refresh(controller);
+
 	if (options.finish) {
 		maybeFinish(controller);
 	}
@@ -1061,9 +1228,11 @@ function submitEditor(controller: AskFlowController, value: string) {
 	controller.suppressAutoInputForSelection = false;
 	const nextState = submitEditorDraft(controller.state, value);
 	const previousTab = controller.state.activeTabIndex;
+
 	if (nextState.activeTabIndex !== previousTab) {
 		clearFooterNotices(controller);
 	}
+
 	controller.state = nextState;
 	syncSelection(controller);
 	reportAnswerChange(controller);
@@ -1079,6 +1248,7 @@ function reportTabChange(controller: AskFlowController, previousTab: number) {
 	if (controller.state.activeTabIndex === previousTab) {
 		return;
 	}
+
 	Object.assign(controller.viewport, {
 		anchorBodyTop: undefined,
 		bodyTop: undefined,
@@ -1107,12 +1277,16 @@ function closeEditor(controller: AskFlowController) {
 function handleExitFlow(controller: AskFlowController, nextState: AskState) {
 	if (!shouldRequestDismissConfirmation(controller)) {
 		commitState(controller, nextState, { finish: true });
+
 		return;
 	}
+
 	if (shouldDiscardAfterConfirmation(!!controller.dismissNotice)) {
 		commitState(controller, nextState, { finish: true });
+
 		return;
 	}
+
 	controller.dismissNotice = DIRTY_DISMISS_NOTICE;
 	refresh(controller);
 }
@@ -1145,14 +1319,13 @@ function clearQuestionTypeChangePending(controller: AskFlowController) {
 function getActiveReviewShortcutHint(
 	controller: AskFlowController
 ): string | undefined {
-	if (
-		!(
-			isSubmitTab(controller.state) &&
-			controller.config.behaviour.doublePressReviewShortcuts
-		)
-	) {
+	if (!(
+		isSubmitTab(controller.state) &&
+		controller.config.behaviour.doublePressReviewShortcuts
+	)) {
 		return;
 	}
+
 	return getReviewShortcutHint(controller.pendingReviewShortcutActionIndex);
 }
 
@@ -1160,12 +1333,10 @@ function handleReviewShortcutNumber(
 	controller: AskFlowController,
 	digit: number
 ): boolean {
-	if (
-		!(
-			isSubmitTab(controller.state) &&
-			controller.config.behaviour.doublePressReviewShortcuts
-		)
-	) {
+	if (!(
+		isSubmitTab(controller.state) &&
+		controller.config.behaviour.doublePressReviewShortcuts
+	)) {
 		return false;
 	}
 
@@ -1173,18 +1344,22 @@ function handleReviewShortcutNumber(
 		digit,
 		controller.pendingReviewShortcutActionIndex
 	);
+
 	if (resolution.actionIndex === undefined) {
 		return false;
 	}
 
 	controller.pendingReviewShortcutActionIndex = resolution.pendingActionIndex;
+
 	const nextState = resolution.confirmed
 		? applyNumberShortcut(controller.state, digit)
 		: {
 				...controller.state,
 				activeSubmitActionIndex: resolution.actionIndex,
 			};
+
 	commitState(controller, nextState, { finish: resolution.confirmed });
+
 	return true;
 }
 
@@ -1196,6 +1371,7 @@ function showSettingsModal(controller: AskFlowController) {
 	if (controller.settingsOpen) {
 		return;
 	}
+
 	controller.settingsOpen = true;
 	showAskSettings(controller.ctx, () => {
 		setMinimized(controller, true);
@@ -1213,9 +1389,11 @@ async function notifyCurrentQuestion(
 	controller: AskFlowController
 ): Promise<void> {
 	const question = getCurrentQuestion(controller.state);
+
 	if (!question) {
 		return;
 	}
+
 	await notifyQuestionWaiting(
 		controller.config,
 		createQuestionWaitingNotification(question),
@@ -1235,6 +1413,7 @@ function finish(controller: AskFlowController, result: AskResult) {
 	if (controller.finished) {
 		return;
 	}
+
 	controller.finished = true;
 	restoreEditorSlot(controller);
 	controller.removeAbortListeners();
@@ -1253,9 +1432,11 @@ function startRemoteFlow(
 	params: AskFlowParams
 ): RemoteAskFlowHandle | undefined {
 	const remote = params.flowOptions.remote;
+
 	if (!remote) {
 		return;
 	}
+
 	return remote.runtime.startFlow({
 		onAbort: () => finish(controller, abortedResult(controller.state)),
 		source: remote.source,
@@ -1272,10 +1453,13 @@ function submitRemoteResponse(
 	response: RemoteAskResponse
 ): RemoteAskSubmitResolution {
 	const resolution = applyRemoteAskResponse(controller.state, response);
+
 	if (!resolution.ok) {
 		return resolution;
 	}
+
 	commitState(controller, resolution.state, { finish: true });
+
 	return { ok: true };
 }
 
@@ -1287,12 +1471,14 @@ function syncSelection(controller: AskFlowController) {
 	if (controller.suppressAutoInputForSelection) {
 		return;
 	}
+
 	controller.state = syncStateToSelection(controller.state);
 }
 
 function saveEditorState(controller: AskFlowController): AskState {
 	const text = controller.editor.getText();
 	controller.editor.setText("");
+
 	return saveEditorDraft(controller.state, text);
 }
 
@@ -1302,34 +1488,12 @@ function createEditor(
 	cwd: string,
 	commands: SkillCommands
 ) {
-	const editor = new SkillReferenceEditor(withUnboundedEditorHeight(tui), {
+	const editor = new SkillReferenceEditor(createUnboundedEditorTui(tui), {
 		borderColor: (text) => theme.fg("borderMuted", text),
 		selectList: getSelectListTheme(),
 	});
-	editor.setAutocompleteProvider(createAskAutocompleteProvider(cwd, commands));
-	return editor;
-}
 
-// pi-tui's Editor caps its height at 30% of the terminal rows and scrolls
-// inside. The ask form shows every editor line inline and scrolls itself.
-function withUnboundedEditorHeight(tui: Tui): Tui {
-	return new Proxy(tui, {
-		get(target, property) {
-			const value = Reflect.get(target, property, target);
-			if (property === "terminal" && value) {
-				return new Proxy(value, {
-					get(terminal, key) {
-						if (key === "rows") {
-							return Number.MAX_SAFE_INTEGER;
-						}
-						const member = Reflect.get(terminal, key, terminal);
-						return typeof member === "function"
-							? member.bind(terminal)
-							: member;
-					},
-				});
-			}
-			return typeof value === "function" ? value.bind(target) : value;
-		},
-	});
+	editor.setAutocompleteProvider(createAskAutocompleteProvider(cwd, commands));
+
+	return editor;
 }

@@ -33,14 +33,18 @@ export function renderQuestionScreen(context: QuestionRenderContext) {
 	const model = buildQuestionScreenModel(context);
 
 	pushWrappedText(lines, question.prompt, width, theme, "text", " ", " ");
+
 	if (question.type === "multi") {
 		const answer = getAnswer(context.state, question.id);
+
 		const selectedCount =
 			(answer?.selected.length ?? 0) +
 			(answer?.customSelected && answer.customText?.trim() ? 1 : 0);
+
 		const optionCount = context.options.filter(
 			(option) => !option.isCustomOption
 		).length;
+
 		pushWrappedText(
 			lines,
 			`Pick any · ${selectedCount} of ${optionCount} selected`,
@@ -51,10 +55,12 @@ export function renderQuestionScreen(context: QuestionRenderContext) {
 			" "
 		);
 	}
+
 	renderQuestionNote(lines, model.questionNote, context);
 
 	if (model.mode === "preview") {
 		renderPreviewQuestion(context, model);
+
 		return;
 	}
 
@@ -71,9 +77,11 @@ function renderQuestionNote(
 	context: QuestionRenderContext
 ) {
 	lines.push("");
+
 	if (!questionNote) {
 		return;
 	}
+
 	if (questionNote.kind === "editor") {
 		renderEditorWithIndent({
 			lines,
@@ -84,8 +92,10 @@ function renderQuestionNote(
 			placeholder: questionNote.placeholder,
 		});
 		lines.push("");
+
 		return;
 	}
+
 	pushSavedNote({
 		lines,
 		note: questionNote.text,
@@ -103,6 +113,7 @@ function renderStandardOption(
 ) {
 	if (row.isCustom && row.detail?.kind === "editor") {
 		renderInteractiveCustomOption(lines, row, context);
+
 		return;
 	}
 
@@ -139,6 +150,7 @@ function renderPreviewQuestion(
 	// Safety guard only: both layouts wrap every row to the width.
 	const add = (text = "") => lines.push(truncateToWidth(text, width));
 	const introRows = lines.length;
+
 	const onOptionRow =
 		context.onOptionRow &&
 		((index: number, start: number, end: number) =>
@@ -166,6 +178,7 @@ function renderPreviewQuestion(
 	}
 
 	renderOptionDetail(lines, model.selectedOptionDetail, context);
+
 	if (
 		model.previewLayout !== "custom" ||
 		model.selectedOptionDetail?.kind === "editor"
@@ -184,6 +197,7 @@ function renderWidePreviewLayout(
 ) {
 	const leftWidth = measurePreviewLeftWidth(rows, width);
 	const rightWidth = getPreviewRightWidth(leftWidth, width);
+
 	// The box heading shows the focused description, so the list shows labels only.
 	const leftPane = renderPreviewOptionList(
 		rows,
@@ -192,7 +206,9 @@ function renderWidePreviewLayout(
 		onOptionRow,
 		false
 	);
+
 	const rightPane = renderPreviewPaneContent(selectedOption, theme, rightWidth);
+
 	for (const line of mergeColumns(leftPane, rightPane, leftWidth, width)) {
 		add(line);
 	}
@@ -213,15 +229,18 @@ function renderStackedPreviewLayout(
 	// Narrow rows give the margins back to the preview text.
 	const margin = width - 1 >= WIDE_GRAPHEME_CELLS ? " " : "";
 	const rightMargin = width > 8 ? UI_DIMENSIONS.contentRightMargin : 0;
+
 	const preview = renderStackedPreviewContent(
 		selectedOption,
 		theme,
 		width - margin.length - rightMargin,
 		context.previewPanOffset ?? 0
 	);
+
 	for (const line of preview.lines) {
 		add(line ? `${margin}${line}` : "");
 	}
+
 	if (preview.pan) {
 		context.onPreviewPan?.(preview.pan);
 	}
@@ -235,6 +254,7 @@ function renderPreviewOptionList(
 	showDescriptions = true
 ): string[] {
 	const lines: string[] = [];
+
 	for (const row of rows) {
 		const start = lines.length;
 		pushWrappedText(
@@ -255,6 +275,7 @@ function renderPreviewOptionList(
 		);
 		onOptionRow?.(row.index, start, lines.length);
 	}
+
 	return lines;
 }
 
@@ -267,13 +288,16 @@ function renderOptionDetail(
 	if (!detail) {
 		return;
 	}
+
 	const indent = fitIndent(
 		options.indent ?? OPTION_SUBTITLE_INDENT,
 		context.width
 	);
+
 	if (detail.withGap && !options.suppressLeadingGap) {
 		lines.push("");
 	}
+
 	if (detail.kind === "editor") {
 		renderEditorWithIndent({
 			lines,
@@ -283,8 +307,10 @@ function renderOptionDetail(
 			indent,
 			placeholder: detail.placeholder,
 		});
+
 		return;
 	}
+
 	if (detail.kind === "saved-note") {
 		pushSavedNote({
 			lines,
@@ -293,8 +319,10 @@ function renderOptionDetail(
 			theme: context.theme,
 			indent,
 		});
+
 		return;
 	}
+
 	pushWrappedText(
 		lines,
 		detail.text,
@@ -317,11 +345,13 @@ function renderEditorWithIndent(args: {
 	const { lines, editor, width, theme, indent, placeholder } = args;
 	const fitted = fitIndent(indent, width);
 	const room = width - visibleWidth(fitted);
+
 	// Narrow rows give the right margin back to the text.
 	const availableWidth = Math.max(
 		1,
 		room - (room > 8 ? UI_DIMENSIONS.contentRightMargin : 0)
 	);
+
 	renderEditorBlock({
 		lines,
 		// Wrap at the text width inside the background bar, or lines get "...".
@@ -380,13 +410,16 @@ function renderOptionSubtitle(
 				OPTION_SUBTITLE_INDENT
 			);
 		}
+
 		return;
 	}
 
 	const text =
 		theme.fg("warning", UI_TEXT.recommendedMarker) +
 		(description ? theme.fg("muted", ` | ${description}`) : "");
+
 	const indent = fitIndent(OPTION_SUBTITLE_INDENT, width);
+
 	for (const line of wrapTextWithAnsi(
 		text,
 		Math.max(1, width - visibleWidth(indent))

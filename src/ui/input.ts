@@ -40,15 +40,19 @@ export function getInputCommand(
 	editingText = ""
 ): AskInputCommand {
 	const global = getGlobalBindings(config);
+
 	if (matchesBinding(data, global.dismiss)) {
 		return { kind: "dismiss" };
 	}
+
 	if (matchesBinding(data, global.minimize)) {
 		return { kind: "minimize" };
 	}
+
 	if (matchesBinding(data, global.maximize)) {
 		return { kind: "maximize" };
 	}
+
 	if (matchesBinding(data, global.settings) && editingText.length === 0) {
 		return { kind: "showSettings" };
 	}
@@ -56,6 +60,7 @@ export function getInputCommand(
 	if (state.view.kind === "input") {
 		return getAnswerEditorInputCommand(config, data, editingText);
 	}
+
 	if (state.view.kind === "note") {
 		return getNoteEditorInputCommand(config, data, editingText);
 	}
@@ -63,7 +68,7 @@ export function getInputCommand(
 	return getNavigationInputCommand(config, data);
 }
 
-export type MinimizedInputCommand = "restore" | "dismiss" | "ignore";
+type MinimizedInputCommand = "restore" | "dismiss" | "ignore";
 
 /**
  * Keys while the form is minimized. Enter always restores and Esc always does
@@ -77,16 +82,21 @@ export function getMinimizedInputCommand(
 	if (matchesKey(data, "enter")) {
 		return "restore";
 	}
+
 	if (matchesKey(data, "escape")) {
 		return "ignore";
 	}
+
 	const global = getGlobalBindings(config);
+
 	if (matchesBinding(data, global.dismiss)) {
 		return "dismiss";
 	}
+
 	if (matchesBinding(data, global.minimize)) {
 		return "restore";
 	}
+
 	return "ignore";
 }
 
@@ -96,14 +106,17 @@ function getAnswerEditorInputCommand(
 	editingText: string
 ): AskInputCommand {
 	const bindings = getAskContextBindings(config, "editor");
+
 	if (matchesBinding(data, bindings.submit)) {
 		return isNativeEditorSubmit(data)
 			? { kind: "delegateToEditor" }
 			: { kind: "editSubmit" };
 	}
+
 	if (matchesBinding(data, bindings.close)) {
 		return { kind: "editClose" };
 	}
+
 	return getEmptyEditorNavigationCommand(bindings, data, editingText);
 }
 
@@ -113,14 +126,17 @@ function getNoteEditorInputCommand(
 	editingText: string
 ): AskInputCommand {
 	const bindings = getAskContextBindings(config, "noteEditor");
+
 	if (matchesBinding(data, bindings.save)) {
 		return isNativeEditorSubmit(data)
 			? { kind: "delegateToEditor" }
 			: { kind: "editSubmit" };
 	}
+
 	if (matchesBinding(data, bindings.close)) {
 		return { kind: "editClose" };
 	}
+
 	return getEmptyEditorNavigationCommand(bindings, data, editingText);
 }
 
@@ -138,16 +154,20 @@ function getEmptyEditorNavigationCommand(
 		if (matchesBinding(data, bindings.nextTabWhenEmpty)) {
 			return { kind: "editMoveTab", delta: 1 };
 		}
+
 		if (matchesBinding(data, bindings.previousTabWhenEmpty)) {
 			return { kind: "editMoveTab", delta: -1 };
 		}
+
 		if (matchesBinding(data, bindings.previousOptionWhenEmpty)) {
 			return { kind: "editMoveOption", delta: -1 };
 		}
+
 		if (matchesBinding(data, bindings.nextOptionWhenEmpty)) {
 			return { kind: "editMoveOption", delta: 1 };
 		}
 	}
+
 	return { kind: "delegateToEditor" };
 }
 
@@ -160,42 +180,55 @@ function getNavigationInputCommand(
 	data: string
 ): AskInputCommand {
 	const bindings = getAskContextBindings(config, "main");
+
 	if (matchesBinding(data, bindings.nextTab)) {
 		return { kind: "moveTab", delta: 1 };
 	}
+
 	if (matchesBinding(data, bindings.previousTab)) {
 		return { kind: "moveTab", delta: -1 };
 	}
+
 	if (matchesBinding(data, bindings.previousOption)) {
 		return { kind: "moveOption", delta: -1 };
 	}
+
 	if (matchesBinding(data, bindings.nextOption)) {
 		return { kind: "moveOption", delta: 1 };
 	}
+
 	const paging = getPagingCommand(bindings, data);
+
 	if (paging) {
 		return paging;
 	}
+
 	if (matchesBinding(data, bindings.toggle)) {
 		return { kind: "toggleMulti" };
 	}
+
 	if (matchesBinding(data, bindings.changeQuestionType)) {
 		return { kind: "changeQuestionType" };
 	}
+
 	if (matchesBinding(data, bindings.confirm)) {
 		return { kind: "confirm" };
 	}
+
 	if (matchesBinding(data, bindings.cancel)) {
 		return { kind: "cancel" };
 	}
+
 	if (matchesBinding(data, bindings.questionNote)) {
 		return { kind: "openQuestionNote" };
 	}
+
 	if (matchesBinding(data, bindings.optionNote)) {
 		return { kind: "openOptionNote" };
 	}
 
 	const digit = matchesDigitShortcut(data);
+
 	return digit === null
 		? { kind: "ignore" }
 		: { kind: "numberShortcut", digit };
@@ -208,20 +241,26 @@ function getPagingCommand(
 	if (matchesBinding(data, bindings.pageUp)) {
 		return { kind: "page", delta: -1 };
 	}
+
 	if (matchesBinding(data, bindings.pageDown)) {
 		return { kind: "page", delta: 1 };
 	}
+
 	if (matchesBinding(data, bindings.previewUp)) {
 		return { kind: "previewScroll", delta: -1 };
 	}
+
 	if (matchesBinding(data, bindings.previewDown)) {
 		return { kind: "previewScroll", delta: 1 };
 	}
+
 	if (matchesBinding(data, bindings.previewLeft)) {
 		return { kind: "previewPan", delta: -1 };
 	}
+
 	if (matchesBinding(data, bindings.previewRight)) {
 		return { kind: "previewPan", delta: 1 };
 	}
+
 	return;
 }

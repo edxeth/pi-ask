@@ -39,8 +39,8 @@ jobs:
       - name: Install dependencies
         run: pnpm install --frozen-lockfile
 
-      - name: Biome CI
-        run: pnpm check:ci
+      - name: Lint, format and dead-code check
+        run: pnpm check
 
       - name: Typecheck
         run: pnpm typecheck

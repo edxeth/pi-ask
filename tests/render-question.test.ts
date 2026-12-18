@@ -1,6 +1,6 @@
 import assert from "node:assert/strict";
 import test from "node:test";
-import { visibleWidth } from "@earendil-works/pi-tui";
+import { type Editor, type TUI, visibleWidth } from "@earendil-works/pi-tui";
 import { createInitialState } from "../src/state/create.ts";
 import { getRenderableOptions } from "../src/state/selectors.ts";
 import {
@@ -10,12 +10,15 @@ import {
 	saveNote,
 } from "../src/state/transitions.ts";
 import { renderQuestionScreen } from "../src/ui/render-question.ts";
+import type { Theme } from "../src/ui/render-types.ts";
 import { SkillReferenceEditor } from "../src/ui/skill-reference-editor.ts";
 
 function mockTheme(onColor?: (color: string, text: string) => void) {
+	// SAFETY: renderQuestionScreen reads only fg, bg and bold of its theme.
 	return {
 		fg(color: string, text: string) {
 			onColor?.(color, text);
+
 			return onColor ? text : `<${color}>${text}</${color}>`;
 		},
 		bg(color: string, text: string) {
@@ -24,10 +27,11 @@ function mockTheme(onColor?: (color: string, text: string) => void) {
 		bold(text: string) {
 			return text;
 		},
-	} as never;
+	} as Theme;
 }
 
-function mockEditor(text = "", renderedLines?: string[]) {
+function mockEditor(text = "", renderedLines?: string[]): Editor {
+	// SAFETY: renderQuestionScreen reads only getText and render of the editor.
 	return {
 		getText() {
 			return text;
@@ -130,6 +134,7 @@ test("selected custom option keeps its label and renders editor below", () => {
 			},
 		],
 	});
+
 	state = applyNumberShortcut(state, 2);
 
 	const lines: string[] = [];
@@ -175,6 +180,7 @@ test("open question note renders one blank row below the prompt", () => {
 	const promptIndex = lines.findIndex((line) =>
 		line.includes("Pick any extra things to include.")
 	);
+
 	const inputIndex = lines.findIndex((line) => line.includes("Add a note"));
 
 	assert.notEqual(promptIndex, -1);
@@ -226,6 +232,7 @@ test("selected multiline custom option renders full editor block", () => {
 			},
 		],
 	});
+
 	state = applyNumberShortcut(state, 2);
 
 	const lines: string[] = [];
@@ -280,6 +287,7 @@ test("freeform-only question renders label without numbering or pointer and sepa
 	const labelIndex = lines.findIndex((line) =>
 		line.includes("Type your answer:")
 	);
+
 	const inputIndex = lines.findIndex(
 		(line) =>
 			line.includes("Type your answer") && !line.includes("Type your answer:")
@@ -349,6 +357,7 @@ test("preview custom option reuses the normal inline editor", () => {
 			},
 		],
 	});
+
 	state = applyNumberShortcut(state, 2);
 
 	const lines: string[] = [];
@@ -365,9 +374,11 @@ test("preview custom option reuses the normal inline editor", () => {
 	assert(lines.some((line) => line.includes("Type your own")));
 	assert(lines.some((line) => line.includes("Type your answer")));
 	const optionIndex = lines.findIndex((line) => line.includes("Type your own"));
+
 	const inputIndex = lines.findIndex((line) =>
 		line.includes("Type your answer")
 	);
+
 	assert.equal(inputIndex, optionIndex + 1);
 	assert(!lines.some((line) => line.includes("Preview A")));
 });
@@ -386,6 +397,7 @@ function plainQuestionLines(
 		theme: mockTheme(() => undefined),
 		width,
 	});
+
 	return lines;
 }
 
@@ -404,6 +416,7 @@ for (const width of [100, 50]) {
 				},
 			],
 		});
+
 		const lines = plainQuestionLines(state, width);
 		assert.deepEqual(lines.slice(0, 4), [
 			" Pick features",
@@ -431,6 +444,7 @@ for (const width of [100, 50]) {
 				},
 			],
 		});
+
 		state = enterOptionNoteMode(state, "q1", "pg");
 		state = saveNote(state, "Self-host only");
 		const lines = plainQuestionLines(state, width);
@@ -444,13 +458,18 @@ for (const width of [100, 50]) {
 
 function realEditor(text: string) {
 	const identity = (value: string) => value;
+
+	const tui = {
+		requestRender() {
+			/* No screen redraw is needed for the test. */
+		},
+		terminal: { rows: 40 },
+	};
+
 	const editor = new SkillReferenceEditor(
-		{
-			requestRender() {
-				/* No screen redraw is needed for the test. */
-			},
-			terminal: { rows: 40 },
-		} as never,
+		// SAFETY: pi-tui's Editor reads only `terminal.rows` and calls
+		// `requestRender` on its TUI, and the fake provides both.
+		tui as TUI,
 		{
 			borderColor: identity,
 			selectList: {
@@ -462,7 +481,9 @@ function realEditor(text: string) {
 			},
 		}
 	);
+
 	editor.setText(text);
+
 	return editor;
 }
 
@@ -540,6 +561,7 @@ test("saved question note sits one blank row below the prompt", () => {
 			{ id: "q1", prompt: "Pick one", options: [{ value: "a", label: "A" }] },
 		],
 	});
+
 	state = enterQuestionNoteMode(state, "q1");
 	state = saveNote(state, "Keep it short");
 	const lines = plainQuestionLines(state, 80);

@@ -50,6 +50,7 @@ test("focus-follow shows the whole focused block when it fits", () => {
 		regionRows: 5,
 		top: 0,
 	});
+
 	assert.equal(view.top, 10);
 	assert.deepEqual(view.rows, [10, 11, 12, 13, 14]);
 	assert.equal(view.above, 10);
@@ -65,6 +66,7 @@ test("focus-follow puts the label of a tall block at the top", () => {
 		regionRows: 5,
 		top: 2,
 	});
+
 	assert.equal(view.rows[0], 20);
 });
 
@@ -77,6 +79,7 @@ test("suspended focus-follow keeps the wheel position", () => {
 		regionRows: 5,
 		top: 17,
 	});
+
 	assert.equal(view.top, 17);
 });
 
@@ -89,12 +92,14 @@ test("every content row is reachable by scrolling", () => {
 		[13, 13],
 	] as const) {
 		const seen = new Set<number>();
+
 		const { maxTop } = windowScrollRegion({
 			contentRows: total,
 			followFocus: false,
 			regionRows: rows,
 			top: 0,
 		});
+
 		for (let top = 0; top <= maxTop; top++) {
 			for (const row of windowScrollRegion({
 				contentRows: total,
@@ -105,6 +110,7 @@ test("every content row is reachable by scrolling", () => {
 				seen.add(row);
 			}
 		}
+
 		assert.equal(seen.size, total, `${total} rows in ${rows}`);
 	}
 });
@@ -112,6 +118,7 @@ test("every content row is reachable by scrolling", () => {
 // Requirement: long typed answer: label row sticks, cursor line stays visible.
 test("an editor taller than the region keeps its label and the cursor line", () => {
 	const sticky = { start: 4, end: 30, cursorRow: 29 };
+
 	const view = windowScrollRegion({
 		contentRows: 34,
 		focus: sticky,
@@ -120,9 +127,11 @@ test("an editor taller than the region keeps its label and the cursor line", () 
 		sticky,
 		top: 0,
 	});
+
 	assert.equal(view.rows[0], 4);
 	assert.equal(view.rows.length, 6);
 	assert.ok(view.rows.includes(29));
+
 	const early = windowScrollRegion({
 		contentRows: 34,
 		focus: sticky,
@@ -131,6 +140,7 @@ test("an editor taller than the region keeps its label and the cursor line", () 
 		sticky: { ...sticky, cursorRow: 6 },
 		top: view.top,
 	});
+
 	assert.equal(early.rows[0], 4);
 	assert.ok(early.rows.includes(6));
 });
@@ -158,6 +168,7 @@ test("minimized bar degrades by width in the decided order", () => {
 		questions: 6,
 		title: "Billing database migration plan",
 	};
+
 	assert.deepEqual(layoutMinimizedBar({ ...base, width: 120 }), {
 		button: "[+]",
 		text: "Billing database migration plan · 6 questions waiting · 2 answered",
@@ -217,12 +228,14 @@ test("minimize key collisions with pi-ask keymaps are rejected, also in the shif
 	keymaps.main.toggle = ["alt+shift+/"];
 	const result = normalizeConfiguredKeymaps(keymaps);
 	assert.equal(result.ok, false);
-	const missing = structuredClone(DEFAULT_ASK_KEYMAPS) as {
-		global: Partial<typeof DEFAULT_ASK_KEYMAPS.global>;
-	};
-	missing.global.minimize = undefined;
-	missing.global.maximize = undefined;
-	const migrated = normalizeConfiguredKeymaps(missing);
+
+	const defaults = structuredClone(DEFAULT_ASK_KEYMAPS);
+
+	const migrated = normalizeConfiguredKeymaps({
+		...defaults,
+		global: { ...defaults.global, minimize: undefined, maximize: undefined },
+	});
+
 	assert.ok(migrated.ok);
 	assert.deepEqual(migrated.ok && migrated.keymaps.global.minimize, [
 		"alt+?",

@@ -36,7 +36,9 @@ export function getRenderableOptions(
 	if (!question) {
 		return [];
 	}
+
 	const freeformOption = getFreeformOption(question);
+
 	if (freeformOption) {
 		return [
 			{
@@ -47,6 +49,7 @@ export function getRenderableOptions(
 			},
 		];
 	}
+
 	return [...question.options, CUSTOM_OPTION];
 }
 
@@ -56,7 +59,9 @@ function getFreeformOption(
 	if (question.options.length !== 1) {
 		return;
 	}
+
 	const option = question.options[0];
+
 	return option.freeform ? option : undefined;
 }
 

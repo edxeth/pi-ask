@@ -4,7 +4,11 @@ import { tmpdir } from "node:os";
 import { join } from "node:path";
 import test from "node:test";
 import { visibleWidth } from "@earendil-works/pi-tui";
+import { Type } from "typebox";
+import { Value } from "typebox/value";
 import { getArrowScrollTop } from "../src/state/form-layout.ts";
+import type { AskResult } from "../src/types.ts";
+import { execResult } from "./pi-host-fakes.ts";
 
 // DESIGN.md "Arrow keys at the edges": the phone has no Shift key and no
 // wheel, so plain ↑ ↓ and Tab alone reach every line of every tab; drawing
@@ -17,36 +21,64 @@ const WHITESPACE = /\s+/;
 const DRAWING = /[\u2190-\u21FF\u2500-\u259F\u25B2-\u25C0]/;
 const SCROLLBAR_END = /[│┃]$/;
 const PAN_MARKERS = /[‹›]/g;
+
 // A visible piece of a panned drawing line: at least this long to count.
 const MIN_PIECE = 3;
+
 // Presses without a visible change before an edge counts as reached (the
 // review's action focus is only a colour, so up to two presses look the same).
 const STILL_PRESSES = 4;
 const MAX_PRESSES = 200;
 
-interface Fixture {
-	questions: {
-		options: { description?: string; label: string; preview?: string }[];
-		prompt: string;
-		type: string;
-	}[];
-	title: string;
-}
+/** The fields of long-ask.json the walk reads; options have no `value` until the flow opens. */
+const FixtureSchema = Type.Object({
+	questions: Type.Array(
+		Type.Object({
+			options: Type.Array(
+				Type.Object({
+					description: Type.Optional(Type.String()),
+					label: Type.String(),
+					preview: Type.Optional(Type.String()),
+				})
+			),
+			prompt: Type.String(),
+			type: Type.Union([
+				Type.Literal("single"),
+				Type.Literal("multi"),
+				Type.Literal("preview"),
+			]),
+		})
+	),
+	title: Type.String(),
+});
 
 // Default config: the walk must not depend on the user's pi-ask settings.
 const agentDir = mkdtempSync(join(tmpdir(), "pi-ask-reach-"));
+
 process.env.PI_CODING_AGENT_DIR = agentDir;
+
 test.after(() => rmSync(agentDir, { force: true, recursive: true }));
 
-const fixture = JSON.parse(
-	readFileSync(new URL("./fixtures/long-ask.json", import.meta.url), "utf8")
-) as Fixture;
+function readFixture() {
+	const parsed: unknown = JSON.parse(
+		readFileSync(new URL("./fixtures/long-ask.json", import.meta.url), "utf8")
+	);
+
+	assert.ok(
+		Value.Check(FixtureSchema, parsed),
+		"long-ask.json matches FixtureSchema"
+	);
+
+	return parsed;
+}
+
+const fixture = readFixture();
 
 const theme = {
 	fg: (_: string, text: string) => text,
 	bg: (_: string, text: string) => text,
 	bold: (text: string) => text,
-} as never;
+};
 
 /** Measured sizes (DESIGN.md) as [name, columns, available rows]: pi keeps its spacer and 3-row footer. */
 const SIZES = [
@@ -61,30 +93,51 @@ interface FlowComponent {
 	render(width: number): string[];
 }
 
+interface FakeTui {
+	terminal: { columns: number; rows: number };
+	requestRender(): void;
+}
+
+/** The `ctx.ui.custom` factory as these tests call it: TUI and theme fakes, no keybindings. */
+type FlowFactory = (
+	tui: FakeTui,
+	fakeTheme: typeof theme,
+	keybindings: Record<string, never>,
+	done: (result: AskResult) => void
+) => FlowComponent;
+
 async function openFlow(columns: number, rows: number) {
 	const { runAskFlow } = await import("../src/ui/controller.ts");
 	let component: FlowComponent | undefined;
-	const flow = runAskFlow(
-		{
-			cwd: process.cwd(),
-			mode: "tui",
-			ui: {
-				notify() {
-					// Not used by this flow.
-				},
-				custom(factory: (...args: unknown[]) => unknown) {
-					return new Promise((resolve) => {
-						const tui = {
-							terminal: { rows, columns },
-							requestRender() {
-								// The test renders on demand.
-							},
-						};
-						component ??= factory(tui, theme, {}, resolve) as FlowComponent;
-					});
-				},
+
+	const ctx = {
+		cwd: process.cwd(),
+		mode: "tui" as const,
+		ui: {
+			notify() {
+				// Not used by this flow.
 			},
-		} as never,
+			custom(factory: FlowFactory) {
+				return new Promise<AskResult>((resolve) => {
+					const tui: FakeTui = {
+						terminal: { rows, columns },
+						requestRender() {
+							// The test renders on demand.
+						},
+					};
+
+					component ??= factory(tui, theme, {}, resolve);
+				});
+			},
+		},
+	};
+
+	const flow = runAskFlow(
+		// SAFETY: runAskFlow reads only cwd, mode and ui.custom (ui.setStatus is optional).
+		// Its form reads only terminal, children and requestRender of the TUI and fg, bg
+		// and bold of the theme, and schema-checks the keybindings; its factory returns
+		// the ask component, which has handleInput and handleMouse.
+		ctx as never,
 		{
 			...fixture,
 			questions: fixture.questions.map((question, index) => ({
@@ -95,14 +148,17 @@ async function openFlow(columns: number, rows: number) {
 					value: option.label,
 				})),
 			})),
-		} as never,
-		{ exec: async () => ({ stdout: "", stderr: "", code: 0, killed: false }) }
+		},
+		{ exec: async () => execResult({ code: 0, killed: false }) }
 	);
+
 	// The config loads from disk first; wait until the form mounts.
 	for (let tick = 0; tick < 200 && !component; tick++) {
 		await new Promise((resolve) => setTimeout(resolve, 10));
 	}
+
 	assert.ok(component);
+
 	return { component, flow };
 }
 
@@ -114,6 +170,7 @@ async function openFlow(columns: number, rows: number) {
 function answerAll(component: FlowComponent) {
 	for (const question of fixture.questions) {
 		component.handleInput("1");
+
 		if (question.type === "multi") {
 			component.handleInput(TAB);
 		}
@@ -131,6 +188,7 @@ function frameText(lines: string[], width: number, unmark = true): string {
 			visibleWidth(line) === width ? line.replace(SCROLLBAR_END, "") : line
 		)
 		.join("\n");
+
 	return unmark ? text.replace(PAN_MARKERS, " ") : text;
 }
 
@@ -143,6 +201,7 @@ function pressUntilStill(
 ) {
 	let still = 0;
 	let last = component.render(width).join("\n");
+
 	for (let press = 0; press < MAX_PRESSES && still < STILL_PRESSES; press++) {
 		component.handleInput(key);
 		const lines = component.render(width);
@@ -164,47 +223,57 @@ function panAcross(
 	if (!start.some((line) => line.includes("›"))) {
 		return;
 	}
+
 	let steps = 0;
 	let last = start.join("\n");
+
 	for (; steps < MAX_PRESSES; steps++) {
 		component.handleInput(">");
 		const lines = component.render(width);
 		const next = lines.join("\n");
+
 		if (next === last) {
 			break;
 		}
+
 		record(lines);
 		last = next;
 	}
+
 	for (let back = 0; back <= steps; back++) {
 		component.handleInput("<");
 	}
 }
 
-function expectedTokens(): { drawing: string[]; words: Set<string> } {
+function expectedTokens() {
 	const words = new Set<string>(tokens(fixture.title));
 	const drawing: string[] = [];
+
 	for (const question of fixture.questions) {
 		for (const word of tokens(question.prompt)) {
 			words.add(word);
 		}
+
 		for (const option of question.options) {
 			for (const word of tokens(
 				`${option.label} ${option.description ?? ""}`
 			)) {
 				words.add(word);
 			}
+
 			for (const line of (option.preview ?? "").split("\n")) {
 				if (DRAWING.test(line)) {
 					drawing.push(line.trim());
 					continue;
 				}
+
 				for (const token of tokens(line)) {
 					words.add(token);
 				}
 			}
 		}
 	}
+
 	return { drawing, words };
 }
 
@@ -219,10 +288,13 @@ function isDrawingCovered(line: string, pieces: Set<string>): boolean {
 			return true;
 		}
 	}
+
 	const covered = Array.from(line, (char) => char === " ");
 	const chars = Array.from(line);
+
 	for (const piece of pieces) {
 		const pieceChars = Array.from(piece);
+
 		for (let at = 0; at + pieceChars.length <= chars.length; at++) {
 			if (pieceChars.every((char, index) => chars[at + index] === char)) {
 				pieceChars.forEach((_, index) => {
@@ -231,6 +303,7 @@ function isDrawingCovered(line: string, pieces: Set<string>): boolean {
 			}
 		}
 	}
+
 	return covered.every(Boolean);
 }
 
@@ -251,10 +324,12 @@ for (const [name, width, rows] of SIZES) {
 		const pieces = new Set<string>();
 		const reviewSeen = new Set<string>();
 		const tabs = fixture.questions.length + 1;
+
 		for (let tab = 0; tab < tabs; tab++) {
 			if (tab > 0) {
 				component.handleInput(TAB);
 			}
+
 			const record = (lines: string[]) => {
 				for (const line of frameText(lines, width, false).split("\n")) {
 					for (const piece of line.split(PAN_MARKERS)) {
@@ -263,27 +338,35 @@ for (const [name, width, rows] of SIZES) {
 						}
 					}
 				}
+
 				for (const token of tokens(frameText(lines, width))) {
 					seen.add(token);
+
 					// The walk starts on the review tab.
 					if (tab === 0) {
 						reviewSeen.add(token);
 					}
 				}
 			};
+
 			record(component.render(width));
 			pressUntilStill(component, DOWN, width, record);
 			pressUntilStill(component, UP, width, record);
 		}
+
 		const { drawing, words } = expectedTokens();
+
 		const missing = [
 			...[...words].filter((token) => !seen.has(token)),
 			...drawing.filter((line) => !isDrawingCovered(line, pieces)),
 		];
+
 		assert.deepEqual(missing, [], `${name}: unreachable with ↑ ↓ Tab < >`);
+
 		const missingAnswers = [...reviewTokens()].filter(
 			(token) => !reviewSeen.has(token)
 		);
+
 		assert.deepEqual(missingAnswers, [], `${name}: review answers unreachable`);
 		component.handleInput("\u0003");
 		component.handleInput("\u0003");
@@ -298,9 +381,11 @@ for (const [name, width, rows] of SIZES) {
 		const { component, flow } = await openFlow(width, rows);
 		let barRows = 0;
 		const offenders: string[] = [];
+
 		const record = (lines: string[]) => {
 			for (const line of lines) {
 				const cells = Array.from(line);
+
 				if (
 					visibleWidth(line) !== width ||
 					cells.length !== width ||
@@ -308,19 +393,24 @@ for (const [name, width, rows] of SIZES) {
 				) {
 					continue;
 				}
+
 				barRows++;
+
 				if (cells[width - 2] !== " ") {
 					offenders.push(line);
 				}
 			}
 		};
+
 		for (let tab = 0; tab <= fixture.questions.length; tab++) {
 			if (tab > 0) {
 				component.handleInput(TAB);
 			}
+
 			record(component.render(width));
 			pressUntilStill(component, DOWN, width, record);
 		}
+
 		assert(barRows > 0, `${name}: no scrollbar rows`);
 		assert.deepEqual(offenders, [], `${name}: text touches the scrollbar`);
 		component.handleInput("\u0003");

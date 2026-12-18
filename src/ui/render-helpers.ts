@@ -16,6 +16,7 @@ import { WIDE_GRAPHEME_CELLS } from "../state/form-layout.ts";
 import { wrapText } from "../text.ts";
 
 type Theme = ExtensionContext["ui"]["theme"];
+
 type ThemeColor =
 	| "accent"
 	| "muted"
@@ -44,6 +45,11 @@ function getMinTextRoom(width: number): number {
 	);
 }
 
+interface LinePrefixes {
+	continuationPrefix: string;
+	prefix: string;
+}
+
 /**
  * Prefixes that leave the text at least half the row. Past that they lose
  * their padding spaces; a prefix still too wide gets rows of its own.
@@ -53,20 +59,25 @@ function fitPrefixes(
 	width: number,
 	prefix: string,
 	continuationPrefix: string
-): { continuationPrefix: string; prefix: string } {
+): LinePrefixes {
 	const room = (first: string, rest: string) =>
 		width - Math.max(visibleWidth(first), visibleWidth(rest));
+
 	if (room(prefix, continuationPrefix) >= getMinTextRoom(width)) {
 		return { continuationPrefix, prefix };
 	}
+
 	const first = prefix.replace(LEADING_SPACES, "").replace(TRAILING_SPACES, "");
 	const rest = continuationPrefix.trim() === "" ? "" : continuationPrefix;
 	const spaced = first ? `${first} ` : "";
+
 	if (room(spaced, rest) >= getMinTextRoom(width)) {
 		return { continuationPrefix: rest, prefix: spaced };
 	}
+
 	// A label wider than the row gets its own rows; the text follows unprefixed.
 	lines.push(...wrapTextWithAnsi(first, Math.max(1, width)));
+
 	return { continuationPrefix: "", prefix: "" };
 }
 
@@ -88,12 +99,15 @@ export function pushWrappedText(
 		rawPrefix,
 		rawContinuationPrefix
 	);
+
 	// Wrap for the wider prefix, or continuation lines get cut with "...".
 	const availableWidth = Math.max(
 		1,
 		width - Math.max(visibleWidth(prefix), visibleWidth(continuationPrefix))
 	);
+
 	const wrapped = wrapText(text, availableWidth);
+
 	for (let index = 0; index < wrapped.length; index++) {
 		const line = wrapped[index];
 		const currentPrefix = index === 0 ? prefix : continuationPrefix;
@@ -102,6 +116,7 @@ export function pushWrappedText(
 			truncateToWidth(`${currentPrefix}${theme.fg(color, line)}`, width)
 		);
 	}
+
 	if (wrapped.length === 0) {
 		lines.push(truncateToWidth(prefix, width));
 	}
@@ -113,7 +128,7 @@ function getBarPadding(availableWidth: number): number {
 }
 
 /** Text columns inside an editor or input bar of `availableWidth`. */
-export function getEditorTextWidth(availableWidth: number): number {
+function getEditorTextWidth(availableWidth: number): number {
 	return Math.max(1, availableWidth - getBarPadding(availableWidth));
 }
 
@@ -127,7 +142,7 @@ export function getEditorRenderWidth(availableWidth: number): number {
 	return Math.max(getEditorTextWidth(availableWidth), WIDE_GRAPHEME_CELLS + 1);
 }
 
-export function renderInputLine(
+function renderInputLine(
 	line: string,
 	availableWidth: number,
 	theme: Theme,
@@ -138,6 +153,7 @@ export function renderInputLine(
 	// Safety guard only: callers wrap the text to this inner width.
 	const truncated = truncateToWidth(line, innerWidth);
 	const padding = " ".repeat(Math.max(0, innerWidth - visibleWidth(truncated)));
+
 	return theme.bg(
 		"selectedBg",
 		`${side}${theme.fg(color, truncated)}${padding}${side}`
@@ -167,6 +183,7 @@ export function renderEditorBlock(args: {
 		placeholderColor = "muted",
 		isEmpty = false,
 	} = args;
+
 	const innerLines = getEditorContentLines(editorLines);
 
 	if (isEmpty && placeholder) {
@@ -182,6 +199,7 @@ export function renderEditorBlock(args: {
 				)
 			);
 		}
+
 		return;
 	}
 
@@ -189,51 +207,6 @@ export function renderEditorBlock(args: {
 		lines.push(
 			truncateToWidth(
 				`${indent}${renderEditorLine(editorLine, availableWidth, theme)}`,
-				width
-			)
-		);
-	}
-}
-
-export function renderLabeledEditorBlock(args: {
-	lines: string[];
-	label: string;
-	editorLines: string[];
-	width: number;
-	theme: Theme;
-	indent: string;
-	availableWidth: number;
-	placeholder?: string;
-	placeholderColor?: ThemeColor;
-	isEmpty?: boolean;
-}) {
-	const {
-		lines,
-		label,
-		editorLines,
-		width,
-		theme,
-		indent,
-		availableWidth,
-		placeholder,
-		placeholderColor = "muted",
-		isEmpty = false,
-	} = args;
-	const contentLines = getEditorContentLines(editorLines);
-	const labelText = theme.fg("accent", label);
-	const contentIndent = `${indent}${" ".repeat(visibleWidth(label) + 1)}`;
-	const editorWidth = Math.max(1, availableWidth - visibleWidth(label) - 1);
-	const firstLine =
-		isEmpty && placeholder
-			? renderInputLine(placeholder, editorWidth, theme, placeholderColor)
-			: renderEditorLine(contentLines[0] ?? "", editorWidth, theme);
-
-	lines.push(truncateToWidth(`${indent}${labelText} ${firstLine}`, width));
-
-	for (const editorLine of contentLines.slice(1)) {
-		lines.push(
-			truncateToWidth(
-				`${contentIndent}${renderEditorLine(editorLine, availableWidth, theme)}`,
 				width
 			)
 		);
@@ -249,10 +222,13 @@ function getEditorContentLines(editorLines: string[]): string[] {
 	// then any autocomplete rows. The ask editor marks its bottom border; an
 	// unmarked editor has no autocomplete rows, so its last row is the border.
 	const contentLines = editorLines.slice(1);
+
 	const marked = contentLines.findIndex((line) =>
 		line.includes(EDITOR_BOTTOM_BORDER_MARKER)
 	);
+
 	const borderIndex = marked >= 0 ? marked : contentLines.length - 1;
+
 	return contentLines.filter((_, index) => index !== borderIndex);
 }
 
@@ -266,6 +242,7 @@ function renderEditorLine(
 	// pass it (see getEditorRenderWidth), so the cut adds no ellipsis.
 	const truncated = truncateToWidth(line, innerWidth, "");
 	const padding = " ".repeat(Math.max(0, innerWidth - visibleWidth(truncated)));
+
 	return renderPersistentBackground(
 		`${truncated}${padding}`,
 		theme,
@@ -284,6 +261,7 @@ function renderPersistentBackground(
 	const marker = "__PI_BG_MARKER__";
 	const wrappedMarker = theme.bg(background, marker);
 	const markerIndex = wrappedMarker.indexOf(marker);
+
 	if (markerIndex === -1) {
 		return theme.bg(background, `${side}${text}${side}`);
 	}
@@ -292,6 +270,7 @@ function renderPersistentBackground(
 	const suffix = wrappedMarker.slice(markerIndex + marker.length);
 	const ansiReset = "\u001b[0m";
 	const reopenedText = text.split(ansiReset).join(`${ansiReset}${prefix}`);
+
 	return `${prefix}${side}${reopenedText}${side}${suffix}`;
 }
 
@@ -315,6 +294,7 @@ export function renderBox(
 	const top = theme.fg("border", `┌${"─".repeat(ruleWidth)}┐`);
 	const bottom = theme.fg("border", `└${"─".repeat(ruleWidth)}┘`);
 	const lines = [top];
+
 	for (const item of content) {
 		for (const rawLine of item.preserveSpacing
 			? wrapPreviewLine(item.text, textWidth)
@@ -326,12 +306,14 @@ export function renderBox(
 			);
 		}
 	}
+
 	lines.push(bottom);
+
 	return lines;
 }
 
 /** Marks a preview line continued from the row above. */
-export const PREVIEW_CONTINUATION = "↪ ";
+const PREVIEW_CONTINUATION = "↪ ";
 
 /**
  * Wraps one preview line to the width, keeping its spaces so ASCII diagrams
@@ -342,44 +324,56 @@ export const PREVIEW_CONTINUATION = "↪ ";
  */
 export function wrapPreviewLine(line: string, width: number): string[] {
 	const rowWidth = Math.max(1, width);
+
 	if (visibleWidth(line) <= rowWidth) {
 		return [line];
 	}
+
 	// Under 4 columns the continuation mark would leave too little text.
 	const mark = rowWidth >= 4 ? PREVIEW_CONTINUATION : "";
 	const continuationRoom = Math.max(1, rowWidth - visibleWidth(mark));
 	// One pass over the tokens: each row scans only its own cells.
 	const tokens = tokenizePreviewLine(line);
+
 	const widths = tokens.map((token) =>
 		token.escape ? 0 : visibleWidth(token.text)
 	);
+
 	let remaining = widths.reduce((sum, cells) => sum + cells, 0);
 	const rows: string[] = [];
 	let style: string[] = [];
 	let start = 0;
 	let room = rowWidth;
+
 	const pushRow = (cut: number) => {
 		const lead = rows.length === 0 ? "" : `${mark}${style.join("")}`;
 		const part = tokens.slice(start, cut);
+
 		for (const token of part) {
 			style = applySgr(style, token);
 		}
+
 		for (let index = start; index < cut; index++) {
 			remaining -= widths[index] ?? 0;
 		}
+
 		const text = part.map((token) => token.text).join("");
 		rows.push(`${lead}${text}${style.length > 0 ? SGR_RESET : ""}`);
 		start = cut;
 	};
+
 	while (remaining > room) {
 		pushRow(breakPreviewRow(tokens, widths, start, room));
 		room = continuationRoom;
 	}
+
 	pushRow(tokens.length);
+
 	return rows;
 }
 
 const SGR_RESET = "\u001b[0m";
+
 interface PreviewToken {
 	escape: boolean;
 	text: string;
@@ -389,18 +383,23 @@ interface PreviewToken {
 function tokenizePreviewLine(line: string): PreviewToken[] {
 	const tokens: PreviewToken[] = [];
 	let index = 0;
+
 	while (index < line.length) {
 		const escapeAt = line.indexOf("\u001b", index);
 		const textEnd = escapeAt === -1 ? line.length : escapeAt;
+
 		for (const { segment } of GRAPHEMES.segment(line.slice(index, textEnd))) {
 			tokens.push({ escape: false, text: segment });
 		}
+
 		if (escapeAt === -1) {
 			break;
 		}
+
 		index = escapeSequenceEnd(line, escapeAt);
 		tokens.push({ escape: true, text: line.slice(escapeAt, index) });
 	}
+
 	return tokens;
 }
 
@@ -409,26 +408,34 @@ const STRING_ESCAPES = new Set(["]", "_", "P", "^", "X"]);
 /** End of the escape sequence at `start`: a CSI sequence, an OSC/APC/DCS string, or a two-byte escape. */
 function escapeSequenceEnd(line: string, start: number): number {
 	const kind = line[start + 1];
+
 	if (kind === undefined) {
 		return start + 1;
 	}
+
 	if (kind === "[") {
 		let index = start + 2;
+
 		// Parameter and intermediate bytes, then one final byte.
 		while (index < line.length && isCsiBody(line.charCodeAt(index))) {
 			index++;
 		}
+
 		return Math.min(line.length, index + 1);
 	}
+
 	if (!STRING_ESCAPES.has(kind)) {
 		return start + 2;
 	}
+
 	const bell = line.indexOf("\u0007", start + 2);
 	const terminator = line.indexOf("\u001b\\", start + 2);
+
 	const ends = [
 		bell === -1 ? line.length : bell + 1,
 		terminator === -1 ? line.length : terminator + 2,
 	];
+
 	return Math.min(...ends);
 }
 
@@ -439,12 +446,17 @@ function isCsiBody(code: number): boolean {
 /** The SGR sequences still in effect after `token`. */
 function applySgr(style: string[], token: PreviewToken): string[] {
 	const sequence = token.text;
-	if (
-		!(token.escape && sequence.startsWith("\u001b[") && sequence.endsWith("m"))
-	) {
+
+	if (!(
+		token.escape &&
+		sequence.startsWith("\u001b[") &&
+		sequence.endsWith("m")
+	)) {
 		return style;
 	}
+
 	const params = sequence.slice(2, -1);
+
 	return params === "" || params === "0" ? [] : [...style, sequence];
 }
 
@@ -459,25 +471,32 @@ function breakPreviewRow(
 	let fit = start;
 	let afterSpace = 0;
 	let seenText = false;
+
 	for (let index = start; index < tokens.length; index++) {
 		used += widths[index] ?? 0;
+
 		if (used > room) {
 			break;
 		}
+
 		fit = index + 1;
 		const token = tokens[index];
 		const text = token?.escape ? "" : (token?.text ?? "");
+
 		if (text === " " && seenText) {
 			afterSpace = index + 1;
 		}
+
 		seenText ||= text.trim() !== "";
 	}
+
 	const cut = afterSpace > 0 && fit < tokens.length ? afterSpace : fit;
+
 	return Math.max(start + 1, cut);
 }
 
 /** Widest line of a preview, in cells. */
-export function measurePreviewWidth(preview: string | undefined): number {
+function measurePreviewWidth(preview: string | undefined): number {
 	return Math.max(
 		0,
 		...(preview ?? NO_PREVIEW_TEXT)
@@ -513,15 +532,19 @@ export function renderPreviewPaneContent(
 	if (!selectedOption) {
 		return renderBox([{ text: NO_PREVIEW_TEXT, color: "dim" }], width, theme);
 	}
+
 	const content: Array<{
 		text: string;
 		color: ThemeColor;
 		preserveSpacing?: boolean;
 	}> = [{ text: selectedOption.label, color: "accent" }];
+
 	if (selectedOption.description) {
 		content.push({ text: selectedOption.description, color: "muted" });
 	}
+
 	content.push({ text: "", color: "dim" });
+
 	for (const previewLine of (selectedOption.preview ?? NO_PREVIEW_TEXT).split(
 		"\n"
 	)) {
@@ -531,6 +554,7 @@ export function renderPreviewPaneContent(
 			preserveSpacing: true,
 		});
 	}
+
 	return renderBox(content, width, theme);
 }
 
@@ -539,8 +563,8 @@ const DRAWING_CHARACTER = /[\u2190-\u21FF\u2500-\u259F\u25B2-\u25C0]/u;
 
 /** Columns one preview pan key press moves the drawing lines. */
 export const PREVIEW_PAN_STEP = 8;
-export const PAN_MARKER_LEFT = "‹";
-export const PAN_MARKER_RIGHT = "›";
+const PAN_MARKER_LEFT = "‹";
+const PAN_MARKER_RIGHT = "›";
 
 /** A drawing line never wraps; it pans when it is wider than the space. */
 export function isDrawingLine(line: string): boolean {
@@ -548,7 +572,7 @@ export function isDrawingLine(line: string): boolean {
 }
 
 /** Widest drawing line of a preview, in cells; 0 without one. */
-export function measureDrawingWidth(preview: string | undefined): number {
+function measureDrawingWidth(preview: string | undefined): number {
 	return Math.max(
 		0,
 		...(preview ?? "")
@@ -570,19 +594,22 @@ export interface PreviewPanState {
  * column narrower on each side, and the offset is clamped so the widest
  * drawing line's end can be reached.
  */
-export function getPreviewPan(
+function getPreviewPan(
 	preview: string | undefined,
 	textWidth: number,
 	requestedOffset: number
 ): (PreviewPanState & { markers: boolean; viewWidth: number }) | undefined {
 	const widest = measureDrawingWidth(preview);
+
 	if (widest <= textWidth) {
 		return;
 	}
+
 	// Under 3 columns the marker columns go, so the view keeps a column.
 	const markers = textWidth >= 3;
 	const viewWidth = Math.max(1, markers ? textWidth - 2 : textWidth);
 	const maxOffset = Math.max(0, widest - viewWidth);
+
 	return {
 		markers,
 		maxOffset,
@@ -591,16 +618,23 @@ export function getPreviewPan(
 	};
 }
 
+/** One drawing row cut to the view, with the pan marker (or a space) at each side. */
+interface PannedLine {
+	left: string;
+	right: string;
+	text: string;
+}
+
 /**
  * One drawing line in the pan view, between its two marker columns: `‹` when
  * columns are hidden on the left, `›` when the line goes on past the right
  * edge, a space otherwise. A marker never covers a character.
  */
-export function panDrawingLine(
+function panDrawingLine(
 	line: string,
 	offset: number,
 	viewWidth: number
-): { left: string; right: string; text: string } {
+): PannedLine {
 	return {
 		left: offset > 0 ? PAN_MARKER_LEFT : " ",
 		right: visibleWidth(line) > offset + viewWidth ? PAN_MARKER_RIGHT : " ",
@@ -617,13 +651,17 @@ const GRAPHEMES = new Intl.Segmenter(undefined, { granularity: "grapheme" });
 function sliceColumns(line: string, start: number, width: number): string {
 	let column = 0;
 	let text = "";
+
 	for (const { segment } of GRAPHEMES.segment(line)) {
 		const cells = visibleWidth(segment);
+
 		if (column >= start && column + cells <= start + width) {
 			text += " ".repeat(column - start - visibleWidth(text)) + segment;
 		}
+
 		column += cells;
 	}
+
 	return text + " ".repeat(Math.max(0, width - visibleWidth(text)));
 }
 
@@ -642,6 +680,7 @@ function renderStackedPreviewHeading(
 	if (!selectedOption) {
 		return [];
 	}
+
 	return [
 		...wrapText(selectedOption.label, width).map((line) =>
 			theme.fg("accent", line)
@@ -655,6 +694,11 @@ function renderStackedPreviewHeading(
 	];
 }
 
+interface StackedPreviewContent {
+	lines: string[];
+	pan?: PreviewPanState;
+}
+
 export function renderStackedPreviewContent(
 	selectedOption:
 		| {
@@ -666,32 +710,37 @@ export function renderStackedPreviewContent(
 	theme: Theme,
 	width: number,
 	requestedOffset: number
-): { lines: string[]; pan?: PreviewPanState } {
+): StackedPreviewContent {
 	const textWidth = Math.max(1, width);
 	const lines = renderStackedPreviewHeading(selectedOption, theme, textWidth);
 	const preview = selectedOption?.preview;
 	const color: ThemeColor = preview ? "text" : "dim";
 	const pan = getPreviewPan(preview, textWidth, requestedOffset);
+
 	for (const previewLine of (preview ?? NO_PREVIEW_TEXT).split("\n")) {
 		if (!(pan && isDrawingLine(previewLine))) {
 			// A drawing line that does not pan fits the width.
 			const rows = isDrawingLine(previewLine)
 				? [previewLine]
 				: wrapPreviewLine(previewLine, textWidth);
+
 			lines.push(...rows.map((row) => theme.fg(color, row)));
 			continue;
 		}
+
 		const { left, right, text } = panDrawingLine(
 			previewLine,
 			pan.offset,
 			pan.viewWidth
 		);
+
 		lines.push(
 			pan.markers
 				? `${theme.fg("dim", left)}${theme.fg(color, text)}${theme.fg("dim", right)}`
 				: theme.fg(color, text)
 		);
 	}
+
 	return {
 		lines,
 		pan: pan && { maxOffset: pan.maxOffset, offset: pan.offset },
@@ -706,6 +755,7 @@ export function mergeColumns(
 ): string[] {
 	const lines: string[] = [];
 	const rowCount = Math.max(left.length, right.length);
+
 	for (let index = 0; index < rowCount; index++) {
 		const leftLine = left[index] ?? "";
 		const rightLine = right[index] ?? "";
@@ -713,6 +763,7 @@ export function mergeColumns(
 		// Safety guard only: both columns are wrapped to their widths.
 		lines.push(truncateToWidth(`${paddedLeft}  ${rightLine}`, width));
 	}
+
 	return lines;
 }
 
@@ -732,6 +783,7 @@ export function measurePreviewLeftWidth(
 	width: number
 ): number {
 	let widest = 0;
+
 	for (let index = 0; index < options.length; index++) {
 		const option = options[index];
 		widest = Math.max(
@@ -742,10 +794,12 @@ export function measurePreviewLeftWidth(
 	}
 
 	const preferred = widest + 4;
+
 	const maxWidth = Math.min(
 		UI_DIMENSIONS.previewLeftMaxWidth,
 		Math.floor(width * UI_DIMENSIONS.previewLeftRatio)
 	);
+
 	return clamp(
 		preferred,
 		UI_DIMENSIONS.previewLeftMinWidth,
@@ -753,13 +807,14 @@ export function measurePreviewLeftWidth(
 	);
 }
 
-export function getSavedNotePrefixes(
+function getSavedNotePrefixes(
 	theme: Theme,
 	args: { indent: string; label?: string }
 ) {
 	const title = args.label
 		? `${args.label} ${UI_TEXT.questionNoteTitle}`
 		: UI_TEXT.questionNoteTitle;
+
 	return {
 		prefix: `${args.indent}${theme.fg("syntaxString", title)} `,
 		continuationPrefix: `${args.indent}${" ".repeat(visibleWidth(title) + 1)}`,
@@ -775,10 +830,12 @@ export function pushSavedNote(args: {
 	label?: string;
 }) {
 	const { lines, note, width, theme, indent, label } = args;
+
 	const { prefix, continuationPrefix } = getSavedNotePrefixes(theme, {
 		indent,
 		label,
 	});
+
 	pushWrappedText(
 		lines,
 		note,

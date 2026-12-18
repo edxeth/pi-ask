@@ -5,10 +5,13 @@ import { cycleCurrentQuestionType } from "../src/state/question-type.ts";
 
 const DUPLICATE_QUESTION_ID_RE = /duplicate question id "scope"/;
 const DUPLICATE_OPTION_VALUE_RE = /duplicate option value "small"/;
+
 const PREVIEW_REQUIRED_RE =
 	/preview questions require preview text for every option/;
+
 const FREEFORM_UNSUPPORTED_RE =
 	/freeform options are only supported for \/answer forms/;
+
 const FREEFORM_MIXED_RE = /freeform options must be the only option/;
 
 import { toAskResult } from "../src/state/result.ts";
@@ -431,6 +434,7 @@ test("question type hotkey requires confirmation before clearing multi answers",
 	let state = createInitialState(sampleParams(), {
 		presentSingleAsMulti: true,
 	});
+
 	state = toggleCurrentMultiOption(state);
 	state = moveOption(state, 1);
 	state = toggleCurrentMultiOption(state);
@@ -467,6 +471,7 @@ test("confirmed multi-to-single type change preserves custom text and notes", ()
 		},
 		{ presentSingleAsMulti: true }
 	);
+
 	state = toggleCurrentMultiOption(state);
 	state = submitCustomAnswer(
 		{ ...state, view: { kind: "input", questionId: "q1" } },
@@ -931,6 +936,7 @@ test("dismissFlow cancels the tool even from editing modes", () => {
 			{ id: "q", prompt: "Q?", options: [{ value: "a", label: "A" }] },
 		],
 	});
+
 	state = applyNumberShortcut(state, 2);
 	assert.equal(state.view.kind, "input");
 	state = dismissFlow(state);

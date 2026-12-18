@@ -5,9 +5,15 @@ import {
 	type ExtensionContext,
 	getMarkdownTheme,
 	stripFrontmatter,
+	type ToolRenderResultOptions,
 } from "@earendil-works/pi-coding-agent";
 import { Box, Container, Markdown, Spacer, Text } from "@earendil-works/pi-tui";
-import { ASK_ELABORATION_INSTRUCTION } from "./prompt-text.ts";
+import { type Static, Type } from "typebox";
+import { Value } from "typebox/value";
+import {
+	ASK_ELABORATION_INSTRUCTION,
+	type AskToolParamsSchema,
+} from "./prompt-text.ts";
 import { renderResultText } from "./result.ts";
 import {
 	type ResolvedSkill,
@@ -17,12 +23,7 @@ import {
 import { createInitialState } from "./state/create.ts";
 import { collectValidationIssues } from "./state/normalize.ts";
 import { summarizeResult, toAskResult } from "./state/result.ts";
-import type {
-	AskParams,
-	AskQuestionInput,
-	AskResult,
-	AskValidationIssue,
-} from "./types.ts";
+import type { AskParams, AskResult, AskValidationIssue } from "./types.ts";
 
 interface ValidateParamsOptions {
 	allowFreeform?: boolean;
@@ -36,6 +37,7 @@ export function validateParams(
 	| { ok: true; state: ReturnType<typeof createInitialState> }
 	| { ok: false; issues: AskValidationIssue[] } {
 	const issues = collectValidationIssues(params, options);
+
 	if (issues.length > 0) {
 		return { ok: false, issues };
 	}
@@ -58,13 +60,15 @@ export function validateToolParams(
 	options: ValidateParamsOptions
 ): ReturnType<typeof validateParams> {
 	const validation = validateParams(params, options);
-	const missingContext =
-		typeof params.context === "string" && params.context.trim()
-			? []
-			: [{ path: "context", message: BLANK_CONTEXT_MESSAGE }];
+
+	const missingContext = params.context?.trim()
+		? []
+		: [{ path: "context", message: BLANK_CONTEXT_MESSAGE }];
+
 	if (missingContext.length === 0) {
 		return validation;
 	}
+
 	return {
 		ok: false,
 		issues: [...missingContext, ...(validation.ok ? [] : validation.issues)],
@@ -82,7 +86,7 @@ export function invalidPayloadResponse(
 	};
 }
 
-export const ABORTED_ASK_TEXT =
+const ABORTED_ASK_TEXT =
 	"The ask_user form was closed because the run was aborted. No answers were collected.";
 
 export function abortedResponse(params: AskParams) {
@@ -121,6 +125,7 @@ export function successfulResponse(
 		answer.note ?? "",
 		...Object.values(answer.optionNotes ?? {}),
 	]);
+
 	for (const item of result.elaboration?.items ?? []) {
 		texts.push(
 			item.note,
@@ -128,10 +133,13 @@ export function successfulResponse(
 			item.answer?.note ?? ""
 		);
 	}
+
 	const resolvedSkills = result.cancelled
 		? []
 		: resolveSkillReferences(texts, commands);
+
 	const fallbackSkills = deliverSkills(resolvedSkills, events);
+
 	return {
 		content: [
 			{
@@ -157,45 +165,51 @@ function deliverSkills(
 	if (skills.length === 0) {
 		return [];
 	}
+
 	let available = false;
+
+	const onProbeReply: EventHandler = (reply) => {
+		if (Value.Check(ProbeReplySchema, reply) && reply.versions.includes(1)) {
+			available = true;
+		}
+	};
+
 	events?.emit(SKILL_API_CHANNEL, {
 		version: 1,
 		operation: "probe",
-		reply: (reply: unknown) => {
-			if (
-				isReply(reply, "probe") &&
-				reply.available === true &&
-				Array.isArray(reply.versions) &&
-				reply.versions.includes(1)
-			) {
-				available = true;
-			}
-		},
+		reply: onProbeReply,
 	});
 	const delivered = new Set<string>();
+
+	const onDeliverReply: EventHandler = (reply) => {
+		if (!Value.Check(DeliverReplySchema, reply)) {
+			return;
+		}
+
+		for (const outcome of reply.outcomes) {
+			if (Value.Check(DeliveredOutcomeSchema, outcome)) {
+				delivered.add(outcome.name);
+			}
+		}
+	};
+
 	if (available) {
 		events?.emit(SKILL_API_CHANNEL, {
 			version: 1,
 			operation: "deliver",
 			names: skills.map(({ name }) => name),
-			reply: (reply: unknown) => {
-				if (!(isReply(reply, "deliver") && Array.isArray(reply.outcomes))) {
-					return;
-				}
-				for (const outcome of reply.outcomes) {
-					if (isDeliveredOutcome(outcome)) {
-						delivered.add(outcome.name);
-					}
-				}
-			},
+			reply: onDeliverReply,
 		});
 	}
+
 	return skills.flatMap(({ name, path }) => {
 		if (delivered.has(name)) {
 			return [];
 		}
+
 		try {
 			const body = stripFrontmatter(readFileSync(path, "utf-8")).trim();
+
 			return [
 				`<skill name="${name}" location="${path}">\nReferences are relative to ${dirname(path)}.\n\n${body}\n</skill>`,
 			];
@@ -206,30 +220,29 @@ function deliverSkills(
 	});
 }
 
-function isDeliveredOutcome(value: unknown): value is { name: string } {
-	return (
-		value !== null &&
-		typeof value === "object" &&
-		"name" in value &&
-		typeof value.name === "string" &&
-		"status" in value &&
-		(value.status === "delivered" || value.status === "already-resident")
-	);
-}
+/** The pi event-bus handler type: the skill API calls `reply` with data this extension decodes. */
+type EventHandler = Parameters<ExtensionAPI["events"]["on"]>[1];
 
-function isReply(
-	value: unknown,
-	operation: string
-): value is Record<string, unknown> {
-	return (
-		value !== null &&
-		typeof value === "object" &&
-		"version" in value &&
-		value.version === 1 &&
-		"operation" in value &&
-		value.operation === operation
-	);
-}
+const ProbeReplySchema = Type.Object({
+	version: Type.Literal(1),
+	operation: Type.Literal("probe"),
+	available: Type.Literal(true),
+	versions: Type.Array(Type.Unknown()),
+});
+
+const DeliverReplySchema = Type.Object({
+	version: Type.Literal(1),
+	operation: Type.Literal("deliver"),
+	outcomes: Type.Array(Type.Unknown()),
+});
+
+const DeliveredOutcomeSchema = Type.Object({
+	name: Type.String(),
+	status: Type.Union([
+		Type.Literal("delivered"),
+		Type.Literal("already-resident"),
+	]),
+});
 
 type ToolTheme = ExtensionContext["ui"]["theme"];
 
@@ -237,6 +250,8 @@ type ToolTheme = ExtensionContext["ui"]["theme"];
 interface ToolRowState {
 	isError: boolean;
 	isPartial: boolean;
+	/** pi's outputPad setting; hosts from before that setting pass none. */
+	outputPad?: number;
 }
 
 // pi pads tool rows by its outputPad setting. Hosts from before that setting pad by one
@@ -244,9 +259,7 @@ interface ToolRowState {
 const LEGACY_OUTPUT_PAD = 1;
 
 function outputPad(state: ToolRowState): number {
-	return "outputPad" in state && typeof state.outputPad === "number"
-		? state.outputPad
-		: LEGACY_OUTPUT_PAD;
+	return state.outputPad ?? LEGACY_OUTPUT_PAD;
 }
 
 /**
@@ -261,12 +274,15 @@ function finishedRows(
 	...children: Array<Text | Spacer>
 ): Box {
 	const token = state.isError ? "toolErrorBg" : "toolSuccessBg";
+
 	const box = new Box(outputPad(state), 0, (text: string) =>
 		theme.bg(token, text)
 	);
+
 	for (const child of children) {
 		box.addChild(child);
 	}
+
 	return box;
 }
 
@@ -275,43 +291,57 @@ function finishedRows(
  * message, then the header row.
  */
 export function renderAskToolCall(
-	args: unknown,
+	params: AskToolCallArgs,
 	theme: ToolTheme,
 	state: ToolRowState
 ) {
-	const params = args as AskParams;
 	const pad = outputPad(state);
 	const header = askToolCallText(params, theme);
+
 	const headerRows = state.isPartial
 		? new Text(header, pad, 0)
 		: finishedRows(theme, state, new Spacer(1), new Text(header, 0, 0));
-	const context =
-		typeof params.context === "string" ? params.context.trim() : "";
+
+	// pi renders streamed arguments before it validates them.
+	const context = Value.Check(StringSchema, params.context)
+		? params.context.trim()
+		: "";
+
 	if (!context) {
 		return headerRows;
 	}
+
 	const rows = new Container();
 	rows.addChild(new Markdown(context, pad, 0, getMarkdownTheme()));
 	rows.addChild(new Spacer(1));
 	rows.addChild(headerRows);
+
 	return rows;
 }
 
+/** The arguments pi passes to renderCall, possibly partial while the call streams. */
+type AskToolCallArgs = Static<typeof AskToolParamsSchema>;
+
+const StringSchema = Type.String();
+
 /** The header text of an `ask_user` call: the question count and labels. */
-export function askToolCallText(params: AskParams, theme: ToolTheme): string {
+export function askToolCallText(
+	params: AskToolCallArgs,
+	theme: ToolTheme
+): string {
 	const labels = Array.isArray(params.questions)
 		? params.questions
-				.map(
-					(question: AskQuestionInput, index) =>
-						question.label?.trim() || `Q${index + 1}`
-				)
+				.map((question, index) => question.label?.trim() || `Q${index + 1}`)
 				.join(", ")
 		: "";
+
 	let text = theme.fg("toolTitle", theme.bold("ask_user "));
 	text += theme.fg("muted", `${params.questions?.length ?? 0} question(s)`);
+
 	if (labels) {
 		text += theme.fg("dim", ` (${labels})`);
 	}
+
 	return text;
 }
 
@@ -323,11 +353,12 @@ interface AskToolResultView {
 /** The result rows continue the header rows: in the same box once the call has finished. */
 export function renderAskToolResult(
 	result: AskToolResultView,
-	_options: unknown,
+	_options: ToolRenderResultOptions,
 	theme: ToolTheme,
 	state: ToolRowState
 ) {
 	const text = askToolResultText(result, theme);
+
 	return state.isPartial
 		? new Text(text, outputPad(state), 0)
 		: finishedRows(theme, state, new Text(text, 0, 0), new Spacer(1));
@@ -339,11 +370,15 @@ export function askToolResultText(
 	theme: ToolTheme
 ): string {
 	const details = result.details;
+
 	if (!(details && Array.isArray(details.questions))) {
 		const text = result.content[0];
+
 		return text?.type === "text" ? (text.text ?? "") : "";
 	}
+
 	const text = renderResultText(details);
+
 	return details.error || details.cancelled ? theme.fg("warning", text) : text;
 }
 
@@ -382,14 +417,17 @@ function formatNonInteractiveMessage(
 
 	for (const [index, question] of state.questions.entries()) {
 		lines.push(`${index + 1}. ${question.label}: ${question.prompt}`);
+
 		for (const option of question.options) {
 			lines.push(`   - ${option.label} [${option.value}]`);
 		}
+
 		lines.push("   - Type your own [custom]");
 	}
 
 	lines.push(
 		"details.questions contains normalized pending questions. details.answers stays empty until user responds."
 	);
+
 	return lines.join("\n");
 }

@@ -1,0 +1,25 @@
+{
+	"$schema": "./node_modules/oxfmt/configuration_schema.json",
+	"useTabs": true,
+	"printWidth": 80,
+	"trailingComma": "es5",
+	"ignorePatterns": [
+		"**/*.md",
+		"pnpm-workspace.yaml",
+		".agent/**",
+		".agents/**",
+		".claude/**",
+		".codex/**",
+		".continue/**",
+		".cursor/**",
+		".gemini/**",
+		".opencode/**",
+		".pi/**",
+		".roo/**",
+		".windsurf/**",
+		".landmine/**",
+		"tests/fixtures/**/*.json",
+		"scripts/live/fixtures/**",
+		"tools/oxlint/anti-slop/**"
+	]
+}

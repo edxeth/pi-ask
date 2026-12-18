@@ -1,5 +1,6 @@
 import assert from "node:assert/strict";
 import test from "node:test";
+import type { EventBus, ExtensionAPI } from "@earendil-works/pi-coding-agent";
 import { registerAskTool } from "../src/ask-tool.ts";
 import {
 	createRemoteAskRuntime,
@@ -18,30 +19,37 @@ interface Dialog {
 	signal?: AbortSignal;
 	title: string;
 }
+
 function setup(params: AskParams, signal = new AbortController()) {
 	const dialogs: Dialog[] = [];
+
 	const updates: Array<{
 		content: Array<{ text: string }>;
 		details: { answers: Record<string, { values: string[] }> };
 	}> = [];
+
 	const emitted: Array<{ channel: string; data: any }> = [];
 	const listeners = new Map<string, (data: any) => void>();
-	const bus = {
+
+	const bus: EventBus = {
 		emit(channel: string, data: any) {
 			emitted.push({ channel, data });
 			listeners.get(channel)?.(data);
 		},
 		on(channel: string, fn: (data: any) => void) {
 			listeners.set(channel, fn);
+
 			return () => listeners.delete(channel);
 		},
 	};
-	const remote = createRemoteAskRuntime(bus as never);
+
+	const remote = createRemoteAskRuntime(bus);
 	let tool: any;
-	registerAskTool(
+
+	const pi: Pick<ExtensionAPI, "appendEntry" | "getCommands" | "registerTool"> =
 		{
-			registerTool(value: unknown) {
-				tool = value;
+			registerTool(definition) {
+				tool = definition;
 			},
 			appendEntry() {
 				// Session writes do not affect the RPC dialog test.
@@ -49,9 +57,12 @@ function setup(params: AskParams, signal = new AbortController()) {
 			getCommands() {
 				return [];
 			},
-		} as never,
-		remote
-	);
+		};
+
+	// SAFETY: registration calls only registerTool, and the RPC flow only appendEntry and
+	// getCommands; it passes the absent pi.events on, which only skill delivery would read.
+	registerAskTool(pi as ExtensionAPI, remote);
+
 	const ui = {
 		custom() {
 			throw new Error("RPC must not call custom");
@@ -80,6 +91,7 @@ function setup(params: AskParams, signal = new AbortController()) {
 			);
 		},
 	};
+
 	const pending = tool.execute(
 		"rpc-call",
 		{ context: "The RPC client shows this before the dialogs.", ...params },
@@ -91,29 +103,39 @@ function setup(params: AskParams, signal = new AbortController()) {
 			ui,
 		}
 	);
+
 	async function next() {
 		const deadline = Date.now() + 1500;
+
 		while (dialogs.length === 0 && Date.now() < deadline) {
 			await new Promise((resolve) => setTimeout(resolve, 10));
 		}
+
 		const dialog = dialogs.shift();
 		assert(dialog, "expected a dialog");
+
 		return dialog;
 	}
+
 	return { pending, next, emitted, bus, signal, remote, updates };
 }
+
 function dialogOptions(dialog: Dialog): string[] {
 	assert(dialog.options, "expected select options");
+
 	return dialog.options;
 }
+
 function eventData(
 	events: Array<{ channel: string; data: any }>,
 	channel: string
 ): any {
 	const event = events.find((item) => item.channel === channel);
 	assert(event, `expected ${channel}`);
+
 	return event.data;
 }
+
 const one: AskParams = {
 	title: "Choose",
 	questions: [
@@ -194,6 +216,7 @@ test("RPC preview text is visible before choosing, and single custom answer work
 			},
 		],
 	});
+
 	const choice = await flow.next();
 	assert(choice.options?.some((s) => s.includes("fast path")));
 	assert(choice.options?.some((s) => s.includes("safer path")));
@@ -248,6 +271,7 @@ test("RPC goes through each question and abort during input closes the dialog", 
 			{ ...one.questions[0], id: "next", prompt: "Next?" },
 		],
 	};
+
 	const flow = setup(params);
 	const first = await flow.next();
 	first.resolve(dialogOptions(first)[0]);
@@ -305,6 +329,7 @@ test("RPC reports partial answers after each change and stops on submit", async 
 			{ ...one.questions[0], id: "next", label: "Next", prompt: "Next?" },
 		],
 	});
+
 	const first = await flow.next();
 	first.resolve(dialogOptions(first)[0]);
 	const second = await flow.next();

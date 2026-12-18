@@ -28,6 +28,7 @@ test("dirty flow state is true for saved answers or editor drafts", () => {
 			{ id: "q1", prompt: "Question?", options: [{ value: "a", label: "A" }] },
 		],
 	});
+
 	const answered = applyNumberShortcut(base, 1);
 	const noteEditing = enterQuestionNoteMode(base, "q1");
 
@@ -48,6 +49,7 @@ test("confirm dismiss when dirty respects dirty state and config", () => {
 		}),
 		1
 	);
+
 	const disabledConfig = {
 		...DEFAULT_ASK_CONFIG,
 		behaviour: {

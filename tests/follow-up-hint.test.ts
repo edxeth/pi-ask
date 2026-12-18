@@ -1,6 +1,19 @@
 import assert from "node:assert/strict";
 import { spawnSync } from "node:child_process";
 import test from "node:test";
+import { Type } from "typebox";
+import { Value } from "typebox/value";
+
+/** What the probe prints for each case. */
+const ProbeResultsSchema = Type.Record(
+	Type.String(),
+	Type.Object({
+		content: Type.String(),
+		rendered: Type.String(),
+		mode: Type.String(),
+		cancelled: Type.Boolean(),
+	})
+);
 
 // A new process exercises the registered tool.
 const probe = `
@@ -48,6 +61,7 @@ console.log(JSON.stringify(Object.fromEntries(Object.entries(cases).map(([name, 
 
 function run() {
 	const env = { ...process.env };
+
 	const result = spawnSync(
 		process.execPath,
 		["--input-type=module", "--eval", probe],
@@ -58,11 +72,13 @@ function run() {
 			timeout: 10_000,
 		}
 	);
+
 	assert.equal(result.status, 0, result.stderr);
-	return JSON.parse(result.stdout) as Record<
-		string,
-		{ content: string; rendered: string; mode: string; cancelled: boolean }
-	>;
+
+	const results: unknown = JSON.parse(result.stdout);
+	assert.ok(Value.Check(ProbeResultsSchema, results));
+
+	return results;
 }
 
 const answerFirstLine =
@@ -74,6 +90,7 @@ test("elaborate results carry one answer-first instruction without changing othe
 	assert.equal(results.elaborated.mode, "elaborate");
 	assert.ok(results.elaborated.content.includes("User asked to elaborate"));
 	assert.equal(results.elaborated.content.split(answerFirstLine).length, 2);
+
 	for (const kind of [
 		"cancelled",
 		"cancelledElaborate",
@@ -84,5 +101,6 @@ test("elaborate results carry one answer-first instruction without changing othe
 		assert.equal(results[kind].cancelled, true, kind);
 		assert.equal(results[kind].content.includes(answerFirstLine), false, kind);
 	}
+
 	assert.equal(results.elaborated.rendered.includes(answerFirstLine), false);
 });
