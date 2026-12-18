@@ -147,36 +147,42 @@ test("scroll cue counts and thumb", () => {
 
 const measure = (text: string) => [...text].length;
 
-// Requirement: bar drops title, then answered count; wraps only after that, never mid-word.
+// Requirement: [+] leads the bar and stays whole; the bar drops the title, then
+// the answered count, then cuts its text from the end, always on one row.
 test("minimized bar degrades by width in the decided order", () => {
 	const base = {
 		answered: 2,
+		// ASCII-only reference: keep width - 1 characters and add the ellipsis.
+		cut: (text: string, width: number) => `${text.slice(0, width - 1)}…`,
 		measure,
 		questions: 6,
 		title: "Billing database migration plan",
 	};
-	assert.deepEqual(layoutMinimizedBar({ ...base, width: 120 }), [
-		{
-			left: "● Billing database migration plan · 6 questions waiting · 2 answered",
-			right: "[+]",
-		},
-	]);
-	assert.deepEqual(layoutMinimizedBar({ ...base, width: 60 }), [
-		{ left: "● 6 questions waiting · 2 answered", right: "[+]" },
-	]);
-	assert.deepEqual(layoutMinimizedBar({ ...base, width: 30 }), [
-		{ left: "● 6 questions waiting", right: "[+]" },
-	]);
-	const wrapped = layoutMinimizedBar({ ...base, width: 16 });
-	assert.ok(wrapped.length > 1);
-	for (const line of wrapped) {
-		for (const part of [line.left, line.right]) {
-			assert.ok(measure(part) <= 14);
-			for (const word of part.split(" ").filter(Boolean)) {
-				assert.ok("● 6 questions waiting [+]".split(" ").includes(word), word);
-			}
-		}
-	}
+	assert.deepEqual(layoutMinimizedBar({ ...base, width: 120 }), {
+		button: "[+]",
+		text: "Billing database migration plan · 6 questions waiting · 2 answered",
+	});
+	assert.deepEqual(layoutMinimizedBar({ ...base, width: 60 }), {
+		button: "[+]",
+		text: "6 questions waiting · 2 answered",
+	});
+	assert.deepEqual(layoutMinimizedBar({ ...base, width: 30 }), {
+		button: "[+]",
+		text: "6 questions waiting",
+	});
+	// 16 cells: 1 padding each side, [+], a space, 10 cells of text.
+	assert.deepEqual(layoutMinimizedBar({ ...base, width: 16 }), {
+		button: "[+]",
+		text: "6 questio…",
+	});
+	assert.deepEqual(layoutMinimizedBar({ ...base, width: 5 }), {
+		button: "[+]",
+		text: "",
+	});
+	assert.deepEqual(layoutMinimizedBar({ ...base, width: 2 }), {
+		button: "+",
+		text: "",
+	});
 	assert.equal(
 		layoutMinimizedBar({
 			...base,
@@ -184,8 +190,8 @@ test("minimized bar degrades by width in the decided order", () => {
 			questions: 1,
 			title: undefined,
 			width: 80,
-		})[0]?.left,
-		"● 1 question waiting"
+		}).text,
+		"1 question waiting"
 	);
 });
 
