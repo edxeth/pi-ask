@@ -7,7 +7,7 @@ import {
 } from "../../state/result.ts";
 import type { AskState } from "../../types.ts";
 
-export interface ReviewSelectionModel {
+interface ReviewSelectionModel {
 	label: string;
 	note?: string;
 }

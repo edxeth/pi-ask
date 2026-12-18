@@ -16,7 +16,7 @@ import {
 } from "../render-helpers.ts";
 import type { QuestionRenderContext } from "../render-types.ts";
 
-export type QuestionNoteModel =
+type QuestionNoteModel =
 	| { kind: "editor"; placeholder: string }
 	| { kind: "saved"; text: string };
 
@@ -39,7 +39,7 @@ export interface OptionRowModel {
 	selected: boolean;
 }
 
-export interface QuestionScreenModel {
+interface QuestionScreenModel {
 	mode: "preview" | "standard";
 	previewLayout?: "custom" | "stacked" | "wide";
 	questionNote?: QuestionNoteModel;

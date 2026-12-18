@@ -11,7 +11,7 @@ export interface PasteClipboard {
 	getText(): Promise<string | null | undefined>;
 }
 
-export interface PasteTarget {
+interface PasteTarget {
 	insertTextAtCursor(text: string): void;
 }
 

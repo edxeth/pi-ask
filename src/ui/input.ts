@@ -68,7 +68,7 @@ export function getInputCommand(
 	return getNavigationInputCommand(config, data);
 }
 
-export type MinimizedInputCommand = "restore" | "dismiss" | "ignore";
+type MinimizedInputCommand = "restore" | "dismiss" | "ignore";
 
 /**
  * Keys while the form is minimized. Enter always restores and Esc always does

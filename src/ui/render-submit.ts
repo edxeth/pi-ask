@@ -28,9 +28,11 @@ export function renderSubmitScreen(
 	const offset = lines.length;
 	const actionBar = renderActionBar(model, theme, width);
 	lines.push(...actionBar.lines);
+
 	for (const [index, range] of actionBar.ranges.entries()) {
 		onActionRow?.(index, offset + range.start, offset + range.end);
 	}
+
 	lines.push(
 		...renderReviewAnswers(model, theme, width),
 		...renderReviewShortcutHint(reviewShortcutHint, theme, width)
@@ -44,12 +46,15 @@ function renderReviewAnswers(
 	width: number
 ): string[] {
 	const answers: string[] = [""];
+
 	for (const [index, question] of model.questions.entries()) {
 		renderReviewQuestion(answers, question, index, theme, width);
+
 		if (index < model.questions.length - 1) {
 			answers.push("");
 		}
 	}
+
 	return answers;
 }
 
@@ -69,6 +74,7 @@ function renderReviewQuestion(
 		` ${theme.fg("dim", `${index + 1}.`)} `,
 		BLOCK_INDENT
 	);
+
 	// A note-only question stays unanswered, but Elaborate still shows its note.
 	if (question.note) {
 		pushSavedNote({
@@ -79,6 +85,7 @@ function renderReviewQuestion(
 			indent: BLOCK_INDENT,
 		});
 	}
+
 	if (question.unanswered) {
 		pushWrappedText(
 			lines,
@@ -88,6 +95,7 @@ function renderReviewQuestion(
 			"warning",
 			BLOCK_INDENT
 		);
+
 		return;
 	}
 
@@ -101,6 +109,7 @@ function renderReviewQuestion(
 			BLOCK_INDENT,
 			ANSWER_INDENT
 		);
+
 		if (selection.note) {
 			pushSavedNote({
 				lines,
@@ -136,6 +145,17 @@ function renderReviewQuestion(
 	}
 }
 
+/** Rows of one review action, from `start` up to but not including `end`. */
+interface ActionRowRange {
+	end: number;
+	start: number;
+}
+
+interface ActionBar {
+	lines: string[];
+	ranges: ActionRowRange[];
+}
+
 /**
  * All actions on one bar row; too narrow for that, each action starts a row
  * of its own and wraps when its label does not fit. Ranges are per action.
@@ -144,27 +164,34 @@ function renderActionBar(
 	model: ReviewScreenModel,
 	theme: Theme,
 	width: number
-): { lines: string[]; ranges: Array<{ end: number; start: number }> } {
+): ActionBar {
 	const paint = (text: string, selected: boolean) =>
 		selected
 			? theme.bg("selectedBg", theme.fg("accent", text))
 			: theme.fg("muted", text);
+
 	const items = model.actions.map(({ label, selected }, index) =>
 		paint(` ${index + 1} ${label} `, selected)
 	);
+
 	const bar = ` ${items.join(theme.fg("dim", ACTION_SEPARATOR))}`;
+
 	if (visibleWidth(bar) <= width) {
 		return { lines: [bar], ranges: items.map(() => ({ start: 0, end: 1 })) };
 	}
+
 	const lines: string[] = [];
-	const ranges: Array<{ end: number; start: number }> = [];
+	const ranges: ActionRowRange[] = [];
+
 	for (const [index, { label, selected }] of model.actions.entries()) {
 		const start = lines.length;
 		const single = ` ${items[index]}`;
+
 		if (visibleWidth(single) <= width) {
 			lines.push(single);
 		} else {
 			const margin = width >= 2 ? " " : "";
+
 			for (const row of wrapText(
 				`${index + 1} ${label}`,
 				Math.max(1, width - margin.length)
@@ -172,8 +199,10 @@ function renderActionBar(
 				lines.push(`${margin}${paint(row, selected)}`);
 			}
 		}
+
 		ranges.push({ start, end: lines.length });
 	}
+
 	return { lines, ranges };
 }
 
@@ -183,9 +212,11 @@ function renderReviewShortcutHint(
 	width: number
 ): string[] {
 	const lines: string[] = [];
+
 	if (hint) {
 		lines.push("");
 		pushWrappedText(lines, hint, width, theme, "dim", " ", " ");
 	}
+
 	return lines;
 }
