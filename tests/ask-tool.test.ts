@@ -22,7 +22,7 @@ import {
 	holdAskRow,
 	isAskRowLive,
 	noteAskRowRedraw,
-	registerAskRowStreaming,
+	registerAskRowLiveness,
 	releaseAskRow,
 	settleAskRow,
 } from "../src/ask-row-liveness.ts";
@@ -1258,8 +1258,8 @@ test("a finished ask_user call draws the box of pi's default tool shell below it
 });
 
 /**
- * Emits pi's message events to the handlers that `registerAskRowStreaming` adds, with a handler
- * context in the given run mode (pi passes `ctx.mode` to event handlers from 0.99 on).
+ * Emits pi's message and session events to the handlers that `registerAskRowLiveness` adds, with
+ * a handler context in the given run mode (pi passes `ctx.mode` to event handlers from 0.99 on).
  */
 function streamingEvents(mode = "tui") {
 	const handlers = new Map<
@@ -1267,16 +1267,16 @@ function streamingEvents(mode = "tui") {
 		(event: any, ctx: { mode: string }) => void
 	>();
 
-	// SAFETY: registerAskRowStreaming subscribes only to message_update and message_end, whose
-	// handlers this fake stores by name and calls with the events built below and a context
-	// that holds only mode, the one member those handlers read.
+	// SAFETY: registerAskRowLiveness subscribes only to message_update, message_end and
+	// session_shutdown, whose handlers this fake stores by name and calls with the events built
+	// below and a context that holds only mode, the one member those handlers read.
 	const pi: Pick<ExtensionAPI, "on"> = {
 		on(event: string, handler: (event: any, ctx: { mode: string }) => void) {
 			handlers.set(event, handler);
 		},
 	} as Pick<ExtensionAPI, "on">;
 
-	registerAskRowStreaming(pi);
+	registerAskRowLiveness(pi);
 
 	const message = (id: string, stopReason = "toolUse") => ({
 		role: "assistant",
@@ -1306,6 +1306,12 @@ function streamingEvents(mode = "tui") {
 					type: "message_end",
 					message: message(id, stopReason),
 				},
+				{ mode }
+			);
+		},
+		shutdown() {
+			handlers.get("session_shutdown")?.(
+				{ type: "session_shutdown", reason: "quit" },
 				{ mode }
 			);
 		},
@@ -1436,6 +1442,24 @@ test("releasing a row redraws it once and forgets its redraw", () => {
 	holdAskRow("call-released");
 	releaseAskRow("call-released");
 	assert.equal(redraws, 2);
+});
+
+// F7: when a session ends its rows are gone and its asks are closed, so nothing it tracked stays
+// live or redrawable, and the registry does not grow from one session to the next.
+test("ending the session forgets every streaming, running and redrawable row", () => {
+	const events = streamingEvents();
+	let redraws = 0;
+	events.delta("call-ended-session");
+	noteAskRowRedraw("call-ended-session", () => {
+		redraws++;
+	});
+	holdAskRow("call-running-ended-session");
+	events.shutdown();
+	assert.equal(isAskRowLive("call-ended-session"), false);
+	assert.equal(isAskRowLive("call-running-ended-session"), false);
+	holdAskRow("call-ended-session");
+	assert.equal(redraws, 0);
+	settleAskRow("call-ended-session");
 });
 
 // DESIGN.md Transcript rows, Box: a recovered form's row is pending while the form is open and

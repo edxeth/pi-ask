@@ -66,10 +66,10 @@ Terms: **available rows** = terminal rows minus the rows of pi's other dock chil
 
 ## Transcript rows
 
-What an `ask_user` call leaves in pi's chat transcript (round 1, 2026-12-18). It follows pi's other tool rows and pi-subagents' `▸ Launch <name>` rows. It uses only pi theme roles and shows everything in full: nothing is cut, long text wraps.
+What an `ask_user` call leaves in pi's chat transcript (round 1, 2026-12-18). It follows pi's other tool rows and pi-subagents' `▸ Launch <name>` rows. It uses only pi theme roles and shows everything in full: nothing is cut, long text wraps. The one exception is pi-tui's own: a 2-cell character (CJK, emoji) in a box 1 cell wide makes its row 1 cell too wide (owner, after review, 2026-12-18).
 
 - **Context**: the call's `context` stays as it is today: Markdown with the padding of an assistant message, above the box and outside it.
-- **Box**: the rows sit in a box like pi's default tool shell. The box has `outputPad` columns on each side and one tinted blank row above the header and one below the last row. The background is `toolPendingBg` while the call streams or its form is open in this pi process, `toolSuccessBg` once it has a result, and `toolErrorBg` for an error result. A call with no result and no open form (pi's HTML export of the call, or an unresolved call after a restart) has no background, so an export never marks a finished call as running.
+- **Box**: the rows sit in a box like pi's default tool shell. The box has `outputPad` columns on each side and one tinted blank row above the header and one below the last row. The background is `toolPendingBg` while the call streams or its form is open in this pi process, `toolSuccessBg` once it has a result, and `toolErrorBg` for an error result. A row drawn as partial for a call that is not live in this pi process (pi's HTML export, which draws every call as partial, or an unresolved call after a restart) has no background, so an export never marks a finished call as running. An export taken while a call still streams or waits behind another tool shows that call as pending, which it is (after review, 2026-12-18).
 - **Header** (the call slot; it does not depend on the result): `▸ `, then `Ask` in bold `toolTitle`. With a title, the title follows in bold `accent`, then `· 3 questions` in `dim`. Without a title, `3 questions` follows in `muted`. Use `1 question` for one. While the call streams with no questions yet, the header is `▸ Ask` alone. The header shows no question labels. A long title wraps, and its later rows are indented 2 cells.
 - **Answer rows** (round 1, Columns): one row per question, in order.
   - `●` in `success` marks an answered question, `○` in `dim` an unanswered one. The label is in `muted`, padded to the widest label, followed by 2 spaces. The answer is in `text` and starts in one shared answer column. When an answer wraps, its later rows start in that column.
@@ -78,7 +78,7 @@ What an `ask_user` call leaves in pi's chat transcript (round 1, 2026-12-18). It
   - A question note sits on its own row in the answer column: `note ` in `dim`, then the note in `muted`. An option note is `<option> note ` in `dim`, then the note in `muted`, under its answer. Notes also show under an unanswered question.
   - The presentation note, when some questions were shown as multi-select by the user's setting, is the last row: `Some questions were shown as multi-select by your setting.` in `dim`, starting at the box edge.
 - **Stacked fallback**: when `4 + widest label` is more than 40% of the box's inner width, every question takes two rows: `●`/`○` and the label, then the answer indented 2 cells. Notes are indented 2 cells too. At phone width (46 columns) this applies to labels over about 13 cells.
-- **Form open**: when the form of a running call opens, pi-ask reports the empty answers once, so the box lists every question as `waiting` from the start. Each answer change updates the rows, as it does today. A recovered ask (reopened after a restart) is different: its row shows only the header, with the pending background, while its form is open, because its answers return as a user message, not as a result in that row.
+- **Form open**: when the form of a running call opens, pi-ask reports the empty answers once, so the box lists every question as `waiting` from the start. Each answer change updates the rows, as it does today. A recovered ask (reopened after a restart) is different: its row shows only the header, with the pending background, while its form is open, because its answers return as a user message, not as a result in that row (owner, after review, 2026-12-18).
 - **Other endings**: these are one status row under the header, with no answer rows. When a status row wraps, its later rows start after the `✗ ` mark.
   - User cancel: `✗ Cancelled` in `warning`.
   - Aborted run: `✗ Stopped, the run was aborted` in `warning`.
@@ -97,7 +97,7 @@ What an `ask_user` call leaves in pi's chat transcript (round 1, 2026-12-18). It
 - Do give every mouse action a key path: regular mode has no mouse.
 - Don't let the form take more than its height budget, so the chat stays readable.
 - Don't add colours or glyph sets beyond pi's theme roles and its scrollbar glyphs. The transcript rows use the form's `●` `○` marks, pi-subagents' `▸`, and `✗` and `?`, the same as other pi tool rows.
-- Do give every state in the transcript rows a mark or a word, so no state depends on colour alone. While an ask is live, its open form, or the form's minimized bar, sits right below the row and is the non-colour cue; the pending tint is secondary (owner, after review, 2026-12-18).
+- Do give every state in the transcript rows a mark or a word, so no state depends on colour alone. A live ask shows without colour this way: before its form opens (arguments streaming, or the call waiting behind another tool), its row is the header alone, with no answer or status rows, and pi shows its working indicator; once the form opens, the form or its minimized bar below the transcript is the cue. The pending tint is secondary (owner, after review, 2026-12-18).
 
 ## Build decisions
 
@@ -129,7 +129,10 @@ What an `ask_user` call leaves in pi's chat transcript (round 1, 2026-12-18). It
 - component / `ask saved` marker -> Hide it: no visible row, the entry stays (round 1, 2026-12-18)
 - component / `pending ask dismissed` marker -> neutral `Closed · /ask:replay reopens it`, because the entry is also written after an answered recovered ask (build review, 2026-12-18)
 - component / replay hint -> dropped from the `Cancelled` and `Stopped` rows and the `Closed` marker: `/ask:replay` reopens the newest saved ask on the branch, so the hint pointed older rows at the wrong ask (owner, after review, 2026-12-18)
-- component / live versus finished row -> no visual change: while an ask is live its open form or minimized bar sits right below the row and is the non-colour cue; the pending tint is secondary (owner, after review, 2026-12-18)
+- component / live versus finished row -> no visual change: before the form opens, the bare header and pi's working indicator show that the ask is live; after it opens, the form or its minimized bar does; the pending tint is secondary (owner, after review, 2026-12-18)
+- component / reopened ask row -> header only while its form is open, because its answers return as a user message (owner, after review, 2026-12-18)
+- product rule / everything in full, transcript rows -> a 2-cell character (CJK, emoji) in a box 1 cell wide makes its row 1 cell too wide, pi-tui's own limit, accepted (owner, after review, 2026-12-18)
+- component / export of a live call -> an export taken while a call still streams or waits behind another tool shows it as pending; a finished call never does (after review, 2026-12-18)
 - approval / transcript rows build accepted by the owner (build review, 2026-12-18)
 - facts / phone sizes -> measured 46x33, 46x18, 98x10, 69x10 replace the guesses; desktop 109x28 (round 3, 2026-12-15)
 
