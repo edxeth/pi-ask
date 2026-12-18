@@ -12,11 +12,10 @@ import {
 	type Theme,
 	type ToolDefinition,
 	ToolExecutionComponent,
-	type ToolRenderers,
 	type ToolRenderResultOptions,
 } from "@earendil-works/pi-coding-agent";
 import { Text, type TUI, visibleWidth } from "@earendil-works/pi-tui";
-import { Type } from "typebox";
+import { type TSchema, Type } from "typebox";
 import { Value } from "typebox/value";
 import { registerAskTool } from "../src/ask-tool.ts";
 import {
@@ -1143,7 +1142,11 @@ test("a finished ask_user call draws the box of pi's default tool shell below it
 	);
 
 	// The default shell around the plain text rows that ask_user drew before it had context.
-	const referenceRenderers: ToolRenderers = {
+	// pi 1.0 exports this Pick as ToolRenderers; pi 0.99 does not.
+	const referenceRenderers: Pick<
+		ToolDefinition<TSchema, AskResult>,
+		"renderShell" | "renderCall" | "renderResult"
+	> = {
 		renderShell: "default",
 		renderCall: (callArgs, theme) =>
 			// SAFETY: ToolExecutionComponent passes the args given to its constructor, which
