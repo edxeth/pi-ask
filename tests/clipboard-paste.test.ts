@@ -15,6 +15,7 @@ import { runAskFlow } from "../src/ui/controller.ts";
 const PNG_BYTES = Uint8Array.from([
 	0x89, 0x50, 0x4e, 0x47, 0x0d, 0x0a, 0x1a, 0x0a, 1, 2, 3,
 ]);
+
 const JPEG_BYTES = Uint8Array.from([0xff, 0xd8, 0xff, 0xe0, 9, 9]);
 const CTRL_V = "\x16";
 
@@ -30,6 +31,7 @@ function fakeClipboard(
 
 function recorder() {
 	const inserted: string[] = [];
+
 	return {
 		inserted,
 		insertTextAtCursor(text: string) {
@@ -40,6 +42,7 @@ function recorder() {
 
 async function withTempDir(run: (dir: string) => Promise<void>) {
 	const dir = await mkdtemp(join(tmpdir(), "pi-ask-paste-"));
+
 	try {
 		await run(dir);
 	} finally {
@@ -74,6 +77,7 @@ test("without a clipboard image, clipboard text is inserted and no file is writt
 			await pasteFromClipboard(target, fakeClipboard(image, "hello"), dir);
 			assert.deepEqual(target.inserted, ["hello"]);
 		}
+
 		const empty = recorder();
 		await pasteFromClipboard(empty, fakeClipboard(null, null), dir);
 		assert.deepEqual(empty.inserted, []);
@@ -98,8 +102,8 @@ test("loadNativeClipboard resolves without throwing on the installed pi-tui", as
 	const clipboard = await loadNativeClipboard();
 	assert.ok(
 		clipboard === undefined ||
-			(typeof clipboard.getImage === "function" &&
-				typeof clipboard.getText === "function")
+			(clipboard.getImage instanceof Function &&
+				clipboard.getText instanceof Function)
 	);
 });
 
@@ -116,16 +120,21 @@ interface Component {
 async function openNoteFlow(loadClipboard: () => Promise<PasteClipboard>) {
 	getAskConfigStore().setConfig(DEFAULT_ASK_CONFIG);
 	let component: Component | undefined;
+
 	const keybindings = {
 		matches: (data: string, id: string) =>
 			id === "app.clipboard.pasteImage" && data === CTRL_V,
 	};
+
 	const flow = runAskFlow(
+		// SAFETY: runAskFlow reads only cwd, mode and ui.custom (ui.setStatus is optional)
+		// here; its factory returns the ask controller component, and the fake tui, theme
+		// and keybindings it receives carry every member this flow calls.
 		{
 			cwd: process.cwd(),
 			mode: "tui",
 			ui: {
-				custom(factory: (...args: unknown[]) => unknown) {
+				custom(factory: (...args: unknown[]) => NonNullable<typeof component>) {
 					return new Promise((resolve) => {
 						component = factory(
 							{
@@ -137,7 +146,7 @@ async function openNoteFlow(loadClipboard: () => Promise<PasteClipboard>) {
 							theme,
 							keybindings,
 							resolve
-						) as Component;
+						);
 					});
 				},
 			},
@@ -157,9 +166,11 @@ async function openNoteFlow(loadClipboard: () => Promise<PasteClipboard>) {
 			loadClipboard,
 		}
 	);
+
 	await new Promise((resolve) => setImmediate(resolve));
 	assert.ok(component);
 	component.handleInput("n");
+
 	return { component, flow };
 }
 
@@ -174,6 +185,7 @@ async function submitNote(component: Component, flow: Promise<unknown>) {
 	component.handleInput("\r");
 	component.handleInput("\r");
 	const result = await flow;
+
 	return JSON.stringify(result);
 }
 
@@ -181,6 +193,7 @@ test("pasteImage key in the ask note editor inserts clipboard text at the cursor
 	const { component, flow } = await openNoteFlow(async () =>
 		fakeClipboard(null, "PASTED")
 	);
+
 	component.handleInput("a");
 	component.handleInput("b");
 	component.handleInput("\x1b[D");
@@ -192,10 +205,13 @@ test("pasteImage key in the ask note editor inserts clipboard text at the cursor
 
 test("bracketed paste in the ask note editor is unchanged and does not read the clipboard", async () => {
 	let reads = 0;
+
 	const { component, flow } = await openNoteFlow(() => {
 		reads++;
+
 		return Promise.resolve(fakeClipboard(null, "CLIPBOARD"));
 	});
+
 	component.handleInput("\x1b[200~terminal text\x1b[201~");
 	await settle();
 	const result = await submitNote(component, flow);

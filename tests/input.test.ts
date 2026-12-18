@@ -29,7 +29,9 @@ function inputState() {
 			},
 		],
 	});
+
 	state = applyNumberShortcut(state, 2);
+
 	return state;
 }
 
@@ -162,6 +164,7 @@ test("ctrl+c dismisses the flow from both navigation and editing modes", () => {
 			},
 		],
 	});
+
 	const input = inputState();
 	const note = enterQuestionNoteMode(navigation, "q1");
 
@@ -186,6 +189,7 @@ test("question mark opens ask settings outside non-empty editors", () => {
 			},
 		],
 	});
+
 	const input = inputState();
 
 	assert.deepEqual(getInputCommand(navigation, DEFAULT_ASK_CONFIG, "?"), {
@@ -209,6 +213,7 @@ test("question type shortcut uses configured main keymap", () => {
 			},
 		],
 	});
+
 	const config = {
 		...DEFAULT_ASK_CONFIG,
 		keymaps: {
@@ -249,6 +254,7 @@ test("note shortcuts use n for option notes and Shift+N for question notes", () 
 
 test("custom configured editor submit shortcut is used at runtime", () => {
 	const input = inputState();
+
 	const config = {
 		...DEFAULT_ASK_CONFIG,
 		keymaps: {
@@ -283,26 +289,29 @@ test("custom editor submit key controls actual editor submission", async () => {
 			},
 		},
 	};
+
 	getAskConfigStore().setConfig(config);
 	let component: { handleInput(data: string): void } | undefined;
+
 	const resultPromise = runAskFlow(
+		// SAFETY: runAskFlow reads only cwd, mode and ui.custom (ui.setStatus is optional)
+		// here; its factory returns the ask controller component, and the fake tui, theme
+		// and keybindings it receives carry every member this flow calls.
 		{
 			cwd: process.cwd(),
 			mode: "tui",
 			ui: {
-				custom(callback: (...args: unknown[]) => unknown) {
+				custom(
+					callback: (...args: unknown[]) => NonNullable<typeof component>
+				) {
 					return new Promise((resolve) => {
 						const tui = {
 							requestRender() {
 								// Rendering is not needed for this controller input test.
 							},
 						};
-						component = callback(
-							tui,
-							plainTheme(),
-							{},
-							resolve
-						) as typeof component;
+
+						component = callback(tui, plainTheme(), {}, resolve);
 					});
 				},
 			},
@@ -358,8 +367,10 @@ test("ask flow forwards focus and invalidation to its editor", async () => {
 	let invalidateCalls = 0;
 	Editor.prototype.invalidate = function patchedInvalidate(this: Editor) {
 		invalidateCalls += 1;
+
 		return originalInvalidate.call(this);
 	};
+
 	let component:
 		| {
 				focused: boolean;
@@ -370,11 +381,16 @@ test("ask flow forwards focus and invalidation to its editor", async () => {
 
 	try {
 		const resultPromise = runAskFlow(
+			// SAFETY: runAskFlow reads only cwd, mode and ui.custom (ui.setStatus is optional)
+			// here; its factory returns the ask controller component, and the fake tui, theme
+			// and keybindings it receives carry every member this flow calls.
 			{
 				cwd: process.cwd(),
 				mode: "tui",
 				ui: {
-					custom(callback: (...args: unknown[]) => unknown) {
+					custom(
+						callback: (...args: unknown[]) => NonNullable<typeof component>
+					) {
 						return new Promise((resolve) => {
 							component = callback(
 								{
@@ -385,7 +401,7 @@ test("ask flow forwards focus and invalidation to its editor", async () => {
 								plainTheme(),
 								{},
 								resolve
-							) as typeof component;
+							);
 						});
 					},
 				},
@@ -430,6 +446,7 @@ test("custom configured note shortcuts are used at runtime", () => {
 			},
 		],
 	});
+
 	const config = {
 		...DEFAULT_ASK_CONFIG,
 		keymaps: {
@@ -459,15 +476,20 @@ test("review arrows move only between actions and number shortcuts keep action s
 		},
 		notifications: { ...DEFAULT_ASK_CONFIG.notifications, enabled: false },
 	});
+
 	let component:
 		| { render(width: number): string[]; handleInput(data: string): void }
 		| undefined;
+
 	const flow = runAskFlow(
+		// SAFETY: runAskFlow reads only cwd, mode and ui.custom (ui.setStatus is optional)
+		// here; its factory returns the ask controller component, and the fake tui, theme
+		// and keybindings it receives carry every member this flow calls.
 		{
 			cwd: process.cwd(),
 			mode: "tui",
 			ui: {
-				custom(factory: (...args: unknown[]) => unknown) {
+				custom(factory: (...args: unknown[]) => NonNullable<typeof component>) {
 					return new Promise((resolve) => {
 						component = factory(
 							{
@@ -479,7 +501,7 @@ test("review arrows move only between actions and number shortcuts keep action s
 							focusTheme(),
 							{},
 							resolve
-						) as typeof component;
+						);
 					});
 				},
 			},
@@ -502,6 +524,7 @@ test("review arrows move only between actions and number shortcuts keep action s
 		},
 		{ exec: unusedExec }
 	);
+
 	try {
 		await new Promise((resolve) => setImmediate(resolve));
 		assert(component);
@@ -533,15 +556,20 @@ test("ask editor uses pi's muted border theme when custom answer is open", async
 		notifications: { ...DEFAULT_ASK_CONFIG.notifications, enabled: false },
 	});
 	const colors: string[] = [];
+
 	let component:
 		| { render(width: number): string[]; handleInput(data: string): void }
 		| undefined;
+
 	const flow = runAskFlow(
+		// SAFETY: runAskFlow reads only cwd, mode and ui.custom (ui.setStatus is optional)
+		// here; its factory returns the ask controller component, and the fake tui, theme
+		// and keybindings it receives carry every member this flow calls.
 		{
 			cwd: process.cwd(),
 			mode: "tui",
 			ui: {
-				custom(factory: (...args: unknown[]) => unknown) {
+				custom(factory: (...args: unknown[]) => NonNullable<typeof component>) {
 					return new Promise((resolve) => {
 						component = factory(
 							{
@@ -553,6 +581,7 @@ test("ask editor uses pi's muted border theme when custom answer is open", async
 							{
 								fg(color: string, text: string) {
 									colors.push(color);
+
 									return text;
 								},
 								bg(_color: string, text: string) {
@@ -564,7 +593,7 @@ test("ask editor uses pi's muted border theme when custom answer is open", async
 							},
 							{},
 							resolve
-						) as typeof component;
+						);
 					});
 				},
 			},
@@ -576,6 +605,7 @@ test("ask editor uses pi's muted border theme when custom answer is open", async
 		},
 		{ exec: unusedExec }
 	);
+
 	await new Promise((resolve) => setImmediate(resolve));
 	assert.ok(component);
 	component.handleInput("2");

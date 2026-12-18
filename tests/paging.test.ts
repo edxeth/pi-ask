@@ -1,12 +1,18 @@
 import assert from "node:assert/strict";
 import test from "node:test";
-import { TUI_KEYBINDINGS, visibleWidth } from "@earendil-works/pi-tui";
+import {
+	type KeybindingDefinitions,
+	type KeybindingsManager,
+	TUI_KEYBINDINGS,
+	visibleWidth,
+} from "@earendil-works/pi-tui";
 import { DEFAULT_ASK_CONFIG } from "../src/config/defaults.ts";
 import { getKeyVariants } from "../src/constants/keymaps.ts";
 import { createInitialState } from "../src/state/create.ts";
 import { getFormRowBudget } from "../src/state/form-layout.ts";
 import { moveOption, moveTab } from "../src/state/transitions.ts";
 import { FULLSCREEN_TRANSCRIPT_ACTIONS } from "../src/ui/controller.ts";
+import type { AskParams, AskQuestionInput } from "../src/types.ts";
 import { getInputCommand } from "../src/ui/input.ts";
 import { type AskViewport, renderAskScreen } from "../src/ui/render.ts";
 
@@ -14,16 +20,20 @@ const COUNT_ABOVE_IN_REGION = /↑ \d+ [│┃]$/;
 const SETTINGS_COUNT_IN_REGION = /settings\s*↑ \d+ [│┃]$/;
 const PREVIEW_LINE_NUMBER = / line (\d+) /;
 
+// SAFETY: the render paths under test call only fg, bg and bold on the theme.
 const theme = {
 	fg: (_: string, value: string) => value,
 	bg: (_: string, value: string) => value,
 	bold: (value: string) => value,
 } as never;
+
+// SAFETY: renderAskScreen reads only getText and render from the editor.
 const editor = { getText: () => "", render: () => [] } as never;
 const COUNT_BELOW = /↓ (\d+)$/;
 const COUNT_ABOVE = /↑ (\d+)$/;
 const ANY_COUNT = /[↑↓] \d+$/;
 const OPTION_ROW = /^ {1,3}[▶ ] ?\d+\./;
+
 const params = {
 	title: "Demo",
 	questions: [
@@ -68,18 +78,35 @@ function render(
 }
 
 function reviewState(count: number, width?: number) {
-	const questions = Array.from({ length: count }, (_, index) => ({
-		id: `q${index + 1}`,
-		prompt: `Question ${index + 1}`,
-		...(width ? { label: `Question ${index + 1}` } : {}),
-		options: [{ value: "yes", label: "Yes" }],
-	}));
+	const questions = Array.from({ length: count }, (_, index) => {
+		const question: AskQuestionInput = {
+			id: `q${index + 1}`,
+			prompt: `Question ${index + 1}`,
+			options: [{ value: "yes", label: "Yes" }],
+		};
+
+		if (width) {
+			question.label = `Question ${index + 1}`;
+		}
+
+		return question;
+	});
+
 	let state = createInitialState({ title: "Demo", questions });
-	for (const _question of questions) {
+
+	for (let index = 0; index < questions.length; index++) {
 		state = moveTab(state, 1);
 	}
+
 	return state;
 }
+
+/** The TUI fields a test sets on top of the fake terminal. */
+interface FakeTuiExtra {
+	mode?: "fullscreen";
+}
+
+type FakeKeybindings = Partial<Pick<KeybindingsManager, "matches" | "getKeys">>;
 
 interface FlowComponent {
 	handleInput(data: string): void;
@@ -87,20 +114,22 @@ interface FlowComponent {
 }
 
 async function openFlow(
-	flowParams: Parameters<
-		typeof import("../src/ui/controller.ts").runAskFlow
-	>[1],
-	tuiExtra: Record<string, unknown>,
-	keybindings: Record<string, unknown> = {}
+	flowParams: AskParams,
+	tuiExtra: FakeTuiExtra,
+	keybindings: FakeKeybindings = {}
 ) {
 	const { runAskFlow } = await import("../src/ui/controller.ts");
 	let component: FlowComponent | undefined;
+
 	const flow = runAskFlow(
+		// SAFETY: runAskFlow reads only cwd, mode and ui.custom (ui.setStatus is optional)
+		// here; its factory returns the ask controller component, and the fake tui, theme
+		// and keybindings it receives carry every member this flow calls.
 		{
 			cwd: process.cwd(),
 			mode: "tui",
 			ui: {
-				custom(factory: (...args: unknown[]) => unknown) {
+				custom(factory: (...args: unknown[]) => FlowComponent) {
 					return new Promise((resolve) => {
 						component = factory(
 							{
@@ -113,7 +142,7 @@ async function openFlow(
 							theme,
 							keybindings,
 							resolve
-						) as FlowComponent;
+						);
 					});
 				},
 			},
@@ -121,8 +150,10 @@ async function openFlow(
 		flowParams,
 		{ exec: async () => ({ stdout: "", stderr: "", code: 0, killed: false }) }
 	);
+
 	await new Promise((resolve) => setImmediate(resolve));
 	assert.ok(component);
+
 	return { component, flow };
 }
 
@@ -141,9 +172,11 @@ test("an 18-row form pins rule, title with [-], tabs and hint row, follows focus
 	assert.ok(initial.at(-2)?.includes("settings"));
 	assert.match(initial.at(-2) ?? "", COUNT_BELOW);
 	assert.ok(initial.at(-1)?.includes("─"));
+
 	for (let index = 0; index < 16; index++) {
 		state = moveOption(state, 1);
 	}
+
 	const lines = render(state, 80, viewport);
 	assert.equal(lines.length, 18);
 	assert.ok(lines.join("\n").includes("▶ 17. Type your own"));
@@ -155,6 +188,7 @@ test("an 18-row form pins rule, title with [-], tabs and hint row, follows focus
 test("14-column terminals keep every ask line within width; the scrollbar shows and the count sits on the last hint row", () => {
 	const width = 14;
 	const viewport = viewportFor(18);
+
 	const assertWithinWidth = (lines: string[]) => {
 		for (const line of lines) {
 			assert.ok(
@@ -163,13 +197,16 @@ test("14-column terminals keep every ask line within width; the scrollbar shows 
 			);
 		}
 	};
+
 	let state = createInitialState(params);
 	const initial = render(state, width, viewport);
 	assertWithinWidth(initial);
 	assert.ok(initial.some((line) => line.endsWith("┃")));
+
 	for (let index = 0; index < 11; index++) {
 		state = moveOption(state, 1);
 	}
+
 	const scrolled = render(state, width, viewport);
 	assertWithinWidth(scrolled);
 	assert.ok(scrolled.join("\n").includes("▶"));
@@ -193,10 +230,13 @@ test("a wrapped focused option remains fully visible", () => {
 			})),
 		},
 	];
+
 	let state = createInitialState({ questions });
+
 	for (let index = 0; index < 8; index++) {
 		state = moveOption(state, 1);
 	}
+
 	const lines = render(state, 45, viewportFor(36));
 	assert.equal(lines.length, 18);
 	const text = lines.join("\n");
@@ -248,6 +288,7 @@ test("page and preview bindings can be remapped, without changing dismiss", () =
 		kind: "page",
 		delta: 1,
 	});
+
 	const config = {
 		...DEFAULT_ASK_CONFIG,
 		keymaps: {
@@ -255,6 +296,7 @@ test("page and preview bindings can be remapped, without changing dismiss", () =
 			main: { ...DEFAULT_ASK_CONFIG.keymaps.main, pageDown: ["ctrl+j"] },
 		},
 	};
+
 	assert.deepEqual(getInputCommand(state, config, "\n"), {
 		kind: "page",
 		delta: 1,
@@ -280,6 +322,7 @@ test("flow page key scrolls a page, focus lands in the new page, and pi move ali
 			main: { ...DEFAULT_ASK_CONFIG.keymaps.main, pageDown: ["ctrl+n"] },
 		},
 	});
+
 	const { component, flow } = await openFlow(
 		params,
 		{},
@@ -293,6 +336,7 @@ test("flow page key scrolls a page, focus lands in the new page, and pi move ali
 			},
 		}
 	);
+
 	component.render(80);
 	component.handleInput("j");
 	assert.ok(component.render(80).join("\n").includes("▶ 2. Option 2"));
@@ -338,6 +382,7 @@ test("long preview renders at full height and its end is reached by scrolling th
 			},
 		],
 	});
+
 	const whole = renderAskScreen({
 		config: DEFAULT_ASK_CONFIG,
 		state,
@@ -345,10 +390,12 @@ test("long preview renders at full height and its end is reached by scrolling th
 		width: 80,
 		editor,
 	}).join("\n");
+
 	// The stacked preview has no border, so a line can end at the row's end.
 	for (let line = 1; line <= 30; line++) {
 		assert.ok(`${whole}\n`.includes(`line ${line}\n`));
 	}
+
 	assert.ok(!whole.includes("above"));
 	const viewport = viewportFor(36);
 	const short = render(state, 80, viewport);
@@ -366,31 +413,40 @@ test("long preview renders at full height and its end is reached by scrolling th
 test("review page key scrolls to the last answers; a key brings Submit back", async () => {
 	const { getAskConfigStore } = await import("../src/config/store.ts");
 	getAskConfigStore().setConfig(DEFAULT_ASK_CONFIG);
+
 	const questions = Array.from({ length: 12 }, (_, index) => ({
 		id: `q${index + 1}`,
 		prompt: `Question ${index + 1}`,
 		options: [{ value: "yes", label: "Yes" }],
 	}));
+
 	const { component, flow } = await openFlow({ title: "Demo", questions }, {});
-	for (const _question of questions) {
+
+	for (let index = 0; index < questions.length; index++) {
 		component.handleInput("\t");
 	}
+
 	assert.ok(component.render(80).join("\n").includes(" 1 Submit "));
+
 	for (let index = 0; index < 20; index++) {
 		component.handleInput("\x1b[6~");
 	}
+
 	let lines = component.render(80);
 	assert.equal(lines.length, getFormRowBudget(18));
 	assert.ok(lines.some((line) => line.includes(" Q12")));
 	// The unpinned hint rows end the region; the count sits on their last row.
 	assert.ok(lines.some((line) => SETTINGS_COUNT_IN_REGION.test(line)));
+
 	// ↑ scrolls back by half the region while Submit starts above the view.
 	for (let index = 0; index < 20; index++) {
 		if (component.render(80).join("\n").includes(" 1 Submit ")) {
 			break;
 		}
+
 		component.handleInput("\x1b[A");
 	}
+
 	lines = component.render(80);
 	assert.ok(lines.join("\n").includes(" 1 Submit "));
 	component.handleInput("\u0003");
@@ -402,6 +458,7 @@ test("preview keys scroll the form's region by half its height without changing 
 	const { runAskFlow } = await import("../src/ui/controller.ts");
 	const { getAskConfigStore } = await import("../src/config/store.ts");
 	getAskConfigStore().setConfig(DEFAULT_ASK_CONFIG);
+
 	const questions = [
 		{
 			id: "q",
@@ -421,15 +478,20 @@ test("preview keys scroll the form's region by half its height without changing 
 			],
 		},
 	];
+
 	let component:
 		| { render(width: number): string[]; handleInput(data: string): void }
 		| undefined;
+
 	const flow = runAskFlow(
+		// SAFETY: runAskFlow reads only cwd, mode and ui.custom (ui.setStatus is optional)
+		// here; its factory returns the ask controller component, and the fake tui, theme
+		// and keybindings it receives carry every member this flow calls.
 		{
 			cwd: process.cwd(),
 			mode: "tui",
 			ui: {
-				custom(factory: (...args: unknown[]) => unknown) {
+				custom(factory: (...args: unknown[]) => NonNullable<typeof component>) {
 					return new Promise((resolve) => {
 						component = factory(
 							{
@@ -442,7 +504,7 @@ test("preview keys scroll the form's region by half its height without changing 
 							theme,
 							{},
 							resolve
-						) as typeof component;
+						);
 					});
 				},
 			},
@@ -450,13 +512,17 @@ test("preview keys scroll the form's region by half its height without changing 
 		{ questions },
 		{ exec: async () => ({ stdout: "", stderr: "", code: 0, killed: false }) }
 	);
+
 	await new Promise((resolve) => setImmediate(resolve));
 	assert.ok(component);
+
 	const lineNumbers = (frame: string[]) =>
 		frame.flatMap((line) => {
 			const match = PREVIEW_LINE_NUMBER.exec(line);
+
 			return match ? [Number(match[1])] : [];
 		});
+
 	const first = component.render(80);
 	assert.equal(first.length, 24);
 	const top = lineNumbers(first)[0] ?? 0;
@@ -470,9 +536,11 @@ test("preview keys scroll the form's region by half its height without changing 
 	assert.match(next.at(-2) ?? "", ANY_COUNT);
 	component.handleInput("[");
 	assert.deepEqual(lineNumbers(component.render(80)), lineNumbers(first));
+
 	for (let index = 0; index < 100; index++) {
 		component.handleInput("]");
 	}
+
 	const end = component.render(80);
 	assert.ok(lineNumbers(end).includes(30));
 	component.handleInput("[");
@@ -510,6 +578,7 @@ test("ask render takes at most half of the rows left by pi's footer, status, and
 	const { getAskConfigStore } = await import("../src/config/store.ts");
 	const { Container } = await import("@earendil-works/pi-tui");
 	getAskConfigStore().setConfig(DEFAULT_ASK_CONFIG);
+
 	let component:
 		| {
 				render(width: number): string[];
@@ -517,30 +586,38 @@ test("ask render takes at most half of the rows left by pi's footer, status, and
 				invalidate(): void;
 		  }
 		| undefined;
+
 	const editorContainer = new Container();
 	const hostRows = [1, 1, 1, 1];
+
 	const tui = {
 		terminal: { rows: 45, columns: 160 },
 		children: [
 			{ render: () => [] },
 			...hostRows.slice(0, 3).map((_, index) => ({
-				render: () => new Array(hostRows[index]).fill("host"),
+				render: () =>
+					Array.from({ length: hostRows[index] ?? 0 }, () => "host"),
 			})),
 			editorContainer,
-			{ render: () => new Array(hostRows[3]).fill("host") },
+			{ render: () => Array.from({ length: hostRows[3] ?? 0 }, () => "host") },
 		],
 		requestRender() {
 			// The fake renders only when the test requests it.
 		},
 	};
+
 	const flow = runAskFlow(
+		// SAFETY: runAskFlow reads only cwd, mode and ui.custom (ui.setStatus is optional)
+		// here; its factory returns the ask controller component, and the fake tui, theme
+		// and keybindings it receives carry every member this flow calls.
 		{
 			cwd: process.cwd(),
 			mode: "tui",
 			ui: {
-				custom(factory: (...args: unknown[]) => unknown) {
+				custom(factory: (...args: unknown[]) => NonNullable<typeof component>) {
 					return new Promise((resolve) => {
-						component = factory(tui, theme, {}, resolve) as typeof component;
+						component = factory(tui, theme, {}, resolve);
+
 						if (component) {
 							editorContainer.addChild(component);
 						}
@@ -582,9 +659,11 @@ test("ask render takes at most half of the rows left by pi's footer, status, and
 		},
 		{ exec: async () => ({ stdout: "", stderr: "", code: 0, killed: false }) }
 	);
+
 	await new Promise((resolve) => setImmediate(resolve));
 	assert.ok(component);
 	const dock = () => hostRows.reduce((sum, count) => sum + count, 0);
+
 	for (const [rows, width] of [
 		[70, 160],
 		[45, 160],
@@ -599,23 +678,29 @@ test("ask render takes at most half of the rows left by pi's footer, status, and
 			`${width}x${rows} must leave the transcript its half`
 		);
 		assert(lines.at(-1)?.startsWith("─"));
+
 		// Hints are pinned while the pinned rows leave half the form to the
 		// region; otherwise they are the region's last lines, reached by scrolling.
 		if (!lines.slice(-4).join("\n").includes("settings")) {
 			for (let index = 0; index < 60; index++) {
 				component.handleInput("]");
 			}
+
 			assert(component.render(width).join("\n").includes("settings"));
+
 			for (let index = 0; index < 60; index++) {
 				component.handleInput("[");
 			}
 		}
 	}
+
 	// The preview's last line stays reachable with its own scroll key.
 	tui.terminal.rows = 70;
+
 	for (let index = 0; index < 60; index++) {
 		component.handleInput("]");
 	}
+
 	assert(component.render(160).some((line) => line.includes("line 40")));
 	// A widget can change size while the ask stays open.
 	hostRows[0] = 2;
@@ -631,11 +716,13 @@ test("ask render takes at most half of the rows left by pi's footer, status, and
 test("in fullscreen, Shift+Down scrolls the form while PageUp/PageDown stay with pi", async () => {
 	const { getAskConfigStore } = await import("../src/config/store.ts");
 	getAskConfigStore().setConfig(DEFAULT_ASK_CONFIG);
+
 	const { component, flow } = await openFlow(
 		params,
 		{ mode: "fullscreen" },
 		{ matches: () => false, getKeys: () => [] }
 	);
+
 	assert.ok(component.render(80).join("\n").includes("1. Option 1"));
 	component.handleInput("\x1b[1;2B");
 	const scrolled = component.render(80).join("\n");
@@ -649,15 +736,16 @@ test("default minimize key collides with no pi-tui default key, fullscreen trans
 	const minimize = getKeyVariants(
 		DEFAULT_ASK_CONFIG.keymaps.global.minimize[0] ?? ""
 	);
-	const definitions = TUI_KEYBINDINGS as Record<
-		string,
-		{ defaultKeys: string | string[] }
-	>;
+
+	const definitions: KeybindingDefinitions = TUI_KEYBINDINGS;
+
 	for (const action of FULLSCREEN_TRANSCRIPT_ACTIONS) {
 		assert.ok(definitions[action], `pi-tui defines ${action}`);
 	}
+
 	for (const [action, { defaultKeys }] of Object.entries(definitions)) {
 		const keys = Array.isArray(defaultKeys) ? defaultKeys : [defaultKeys];
+
 		for (const key of keys) {
 			assert.ok(!minimize.includes(key.toLowerCase()), `${action} uses ${key}`);
 		}
@@ -683,18 +771,22 @@ test("a scrolling prompt shows first when the ask opens and when a tab opens", a
 	const { getAskConfigStore } = await import("../src/config/store.ts");
 	getAskConfigStore().setConfig(DEFAULT_ASK_CONFIG);
 	const longPrompt = `Start of prompt. ${"Context words that wrap. ".repeat(12)}`;
+
 	const question = (id: string) => ({
 		id,
 		prompt: longPrompt,
 		options: params.questions[0]?.options ?? [],
 	});
+
 	const { component, flow } = await openFlow(
 		{ title: "Demo", questions: [question("a"), question("b")] },
 		{}
 	);
+
 	assert.ok(component.render(40).join("\n").includes("Start of prompt."));
 	// ↓ scrolls while option 1 ends below the view, then moves focus.
 	let presses = 0;
+
 	while (
 		!component.render(40).join("\n").includes("▶ 2. Option 2") &&
 		presses < 20
@@ -702,6 +794,7 @@ test("a scrolling prompt shows first when the ask opens and when a tab opens", a
 		component.handleInput("\x1b[B");
 		presses++;
 	}
+
 	assert.ok(presses > 1);
 	assert.ok(component.render(40).join("\n").includes("▶ 2. Option 2"));
 	component.handleInput("\t");

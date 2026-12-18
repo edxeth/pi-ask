@@ -4,11 +4,21 @@ import { tmpdir } from "node:os";
 import { join } from "node:path";
 import test from "node:test";
 import { createEventBus } from "@earendil-works/pi-coding-agent";
+import { Type } from "typebox";
+import { Value } from "typebox/value";
 import { createAskAutocompleteProvider } from "../src/ui/autocomplete.ts";
+
+/** The skill API request fields this fake provider reads. */
+const SkillRequestSchema = Type.Object({
+	operation: Type.String(),
+	query: Type.Optional(Type.String()),
+	reply: Type.Function([Type.Unknown()], Type.Void()),
+});
 
 const SKILL_MENU_ITEM = /skill:tdd/;
 const BRAINSTORM_MENU_ITEM = /skill:brainstorm/;
 const USER_STORY_MENU_ITEM = /skill:user-story/;
+
 const skills = [
 	{
 		name: "skill:tdd",
@@ -41,6 +51,7 @@ test("ask autocomplete explicitly triggers on file mention marker", () => {
 
 test("bare slash lists registered skills at the start and after a space, not mid-word", async () => {
 	const provider = createAskAutocompleteProvider(process.cwd(), skills);
+
 	for (const [lines, line, col] of [
 		[["/"], 0, 1],
 		[["Please /"], 0, 8],
@@ -49,20 +60,24 @@ test("bare slash lists registered skills at the start and after a space, not mid
 		const suggestions = await provider.getSuggestions([...lines], line, col, {
 			signal: new AbortController().signal,
 		});
+
 		assert.deepEqual(
 			suggestions?.items.map((item) => item.value),
 			["skill:tdd", "skill:other"]
 		);
 		assert.equal(suggestions?.prefix, "/");
 	}
+
 	const noSkill = await provider.getSuggestions(["word/"], 0, 5, {
 		signal: new AbortController().signal,
 	});
+
 	assert.equal(noSkill, null);
 });
 
 test("@ file mentions retain pi's file completion", async () => {
 	const provider = createAskAutocompleteProvider(process.cwd(), skills);
+
 	const suggestions = await provider.getSuggestions(
 		["See @package.json"],
 		0,
@@ -71,6 +86,7 @@ test("@ file mentions retain pi's file completion", async () => {
 			signal: new AbortController().signal,
 		}
 	);
+
 	assert.ok(suggestions);
 	assert.equal(suggestions.prefix, "@package.json");
 	assert.ok(suggestions.items.length > 0);
@@ -100,11 +116,14 @@ test("ask editor offers pi skill commands after /skill: mid-note and completes a
 			},
 		},
 	]);
+
 	const lines = ["Please use /skill:td after this"];
 	const col = "Please use /skill:td".length;
+
 	const suggestions = await provider.getSuggestions(lines, 0, col, {
 		signal: new AbortController().signal,
 	});
+
 	assert.deepEqual(suggestions?.items, [
 		{ value: "skill:tdd", label: "skill:tdd", description: "Test first" },
 	]);
@@ -136,12 +155,10 @@ test("better-skills ranking is used when available; absent API retains pi rankin
 		["skill:tdd", "skill:other"]
 	);
 	const queries: string[] = [];
-	events.on("pi-better-skills:request", (request: unknown) => {
-		const message = request as {
-			operation: string;
-			query?: string;
-			reply: (value: unknown) => void;
-		};
+	events.on("pi-better-skills:request", (request) => {
+		assert.ok(Value.Check(SkillRequestSchema, request));
+		const message = request;
+
 		if (message.operation === "probe") {
 			message.reply({
 				version: 1,
@@ -168,12 +185,14 @@ test("better-skills ranking is used when available; absent API retains pi rankin
 		suggestions?.items.map((item) => item.value),
 		["skill:other", "skill:tdd"]
 	);
+
 	const matched = await provider.getSuggestions(
 		["Use /skill:td"],
 		0,
 		13,
 		options
 	);
+
 	assert.equal(queries.at(-1), "skill:td");
 	assert.deepEqual(
 		matched?.items.map((item) => item.value),
@@ -185,11 +204,10 @@ test("unsupported provider versions use registered skill suggestions", async () 
 	const events = createEventBus();
 	let suggestionsRequested = 0;
 	let probes = 0;
-	events.on("pi-better-skills:request", (request: unknown) => {
-		const message = request as {
-			operation: string;
-			reply: (value: unknown) => void;
-		};
+	events.on("pi-better-skills:request", (request) => {
+		assert.ok(Value.Check(SkillRequestSchema, request));
+		const message = request;
+
 		if (message.operation === "probe") {
 			probes++;
 			message.reply({
@@ -203,9 +221,11 @@ test("unsupported provider versions use registered skill suggestions", async () 
 		}
 	});
 	const provider = createAskAutocompleteProvider(process.cwd(), skills, events);
+
 	const result = await provider.getSuggestions(["/"], 0, 1, {
 		signal: new AbortController().signal,
 	});
+
 	assert.equal(probes, 1);
 	assert.equal(suggestionsRequested, 0);
 	assert.deepEqual(
@@ -215,11 +235,13 @@ test("unsupported provider versions use registered skill suggestions", async () 
 });
 
 async function createEditor(commands = skills) {
-	const { SkillReferenceEditor } = await import(
-		"../src/ui/skill-reference-editor.ts"
-	);
+	const { SkillReferenceEditor } =
+		await import("../src/ui/skill-reference-editor.ts");
+
 	const identity = (text: string) => text;
+
 	const editor = new SkillReferenceEditor(
+		// SAFETY: pi-tui's Editor reads only requestRender and terminal.rows from its TUI.
 		{
 			requestRender() {
 				/* No screen redraw is needed for the test. */
@@ -237,9 +259,11 @@ async function createEditor(commands = skills) {
 			},
 		}
 	);
+
 	editor.setAutocompleteProvider(
 		createAskAutocompleteProvider(process.cwd(), commands)
 	);
+
 	return editor;
 }
 
@@ -252,8 +276,10 @@ async function waitForFileMenu(
 		if (editor.isShowingAutocomplete()) {
 			return;
 		}
+
 		await new Promise((resolve) => setTimeout(resolve, 25));
 	}
+
 	assert.fail("File mention menu did not open");
 }
 
@@ -265,13 +291,16 @@ test("Enter submits literal slash text while the skill list is open", async () =
 		const editor = await createEditor([
 			{ ...skills[0], name: `skill:${skill}` },
 		]);
+
 		let submitted: string | undefined;
 		editor.onSubmit = (value) => {
 			submitted = value;
 		};
+
 		for (const char of text) {
 			editor.handleInput(char);
 		}
+
 		await waitForMenu();
 		assert.match(editor.render(80).join("\n"), new RegExp(`skill:${skill}`));
 		editor.handleInput("\r");
@@ -285,9 +314,11 @@ test("Enter submits a typed skill reference after trailing space, not a cwd sugg
 	editor.onSubmit = (value) => {
 		submitted = value;
 	};
+
 	for (const char of "red /skill:tdd ") {
 		editor.handleInput(char);
 	}
+
 	await waitForMenu();
 	assert.equal(editor.getText(), "red /skill:tdd ");
 	editor.handleInput("\r");
@@ -301,13 +332,17 @@ test("Enter cancels a stale skill list immediately after typing a trailing space
 	editor.onSubmit = (value) => {
 		submitted = value;
 	};
+
 	for (const char of "red /skill:td") {
 		editor.handleInput(char);
 	}
+
 	await waitForMenu();
+
 	for (const char of "d ") {
 		editor.handleInput(char);
 	}
+
 	editor.handleInput("\r");
 	assert.equal(submitted, "red /skill:tdd");
 });
@@ -318,6 +353,7 @@ test("Enter retains pi's file selection for an explicit Tab list and @ mention",
 	editor.onSubmit = (value) => {
 		submitted = value;
 	};
+
 	// Two entries share the prefix, so Tab opens a list on every platform.
 	const root = mkdtempSync(join(tmpdir(), "pi-ask-paths-"));
 	mkdirSync(join(root, "alpha-one"));
@@ -338,9 +374,11 @@ test("Enter retains pi's file selection for an explicit Tab list and @ mention",
 	mentionEditor.onSubmit = (value) => {
 		mentionSubmitted = value;
 	};
+
 	for (const char of "see @package") {
 		mentionEditor.handleInput(char);
 	}
+
 	await waitForFileMenu(mentionEditor);
 	mentionEditor.handleInput("\r");
 	assert.equal(mentionSubmitted, undefined);
@@ -351,9 +389,11 @@ test("Tab accepts the highlighted skill, and falls back to paths without a skill
 	const editor = await createEditor([
 		{ ...skills[0], name: "skill:brainstorm" },
 	]);
+
 	for (const char of "a /b") {
 		editor.handleInput(char);
 	}
+
 	await waitForMenu();
 	assert.match(editor.render(80).join("\n"), BRAINSTORM_MENU_ITEM);
 	editor.handleInput("\t");
@@ -372,9 +412,11 @@ test("see /us with an open skill list accepts its highlighted skill on Tab", asy
 	const editor = await createEditor([
 		{ ...skills[0], name: "skill:user-story" },
 	]);
+
 	for (const char of "see /us") {
 		editor.handleInput(char);
 	}
+
 	await waitForMenu();
 	assert.match(editor.render(80).join("\n"), USER_STORY_MENU_ITEM);
 	editor.handleInput("\t");
@@ -385,10 +427,12 @@ test("forced Tab at see /us uses file paths when no skill menu is open", async (
 	const provider = createAskAutocompleteProvider(process.cwd(), [
 		{ ...skills[0], name: "skill:user-story" },
 	]);
+
 	const suggestions = await provider.getSuggestions(["see /us"], 0, 7, {
 		signal: new AbortController().signal,
 		force: true,
 	});
+
 	assert.ok(suggestions);
 	assert.equal(suggestions.prefix, "/us");
 	assert.ok(suggestions.items.every((item) => item.value.startsWith("/")));
@@ -400,9 +444,11 @@ test("Enter keeps a partially typed /skill: reference literal when its list is o
 	editor.onSubmit = (value) => {
 		submitted = value;
 	};
+
 	for (const char of "/skill:tm") {
 		editor.handleInput(char);
 	}
+
 	await waitForMenu();
 	editor.handleInput("\r");
 	assert.equal(submitted, "/skill:tm");
@@ -410,11 +456,14 @@ test("Enter keeps a partially typed /skill: reference literal when its list is o
 
 test("skill menu opens after prose and on a later line in the embedded editor", async () => {
 	const editor = await createEditor([skills[0]]);
+
 	for (const initial of ["", "Use ", "First line\nUse "]) {
 		editor.setText(initial);
+
 		for (const char of "/") {
 			editor.handleInput(char);
 		}
+
 		await new Promise((resolve) => setTimeout(resolve, 20));
 		assert.match(editor.render(80).join("\n"), SKILL_MENU_ITEM);
 		editor.handleInput("\t");
