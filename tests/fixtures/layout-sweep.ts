@@ -12,7 +12,8 @@ import { SkillReferenceEditor } from "../../src/ui/skill-reference-editor.ts";
  * Deterministic sweep in place of a property test (no property-testing
  * library is approved): widths 2-60 (see WIDTHS), form heights 1-20, every scroll
  * offset. Invariants: no line wider than the terminal, no frame over its row
- * budget, and every token of the fixture shown in some frame. Tokens are
+ * budget, and every token of the fixture shown in some frame (the cut
+ * header title excepted). Tokens are
  * distinct two-cell CJK graphemes, so a token is never a prefix of another
  * and is never split across rows.
  */
@@ -71,7 +72,8 @@ export function fixtures(): Fixture[] {
 			],
 		}),
 		footerNotice: `${ascii(3, "n")} ${notice.join(" ")}`,
-		tokens: [...title, ...prompt, ...labels, ...descriptions, ...notice],
+		// The title is header text, cut to one row by design, so its tokens need not all show.
+		tokens: [...prompt, ...labels, ...descriptions, ...notice],
 	};
 	const previewTokens = tokens(6);
 	const ansiPreview = previewTokens

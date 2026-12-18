@@ -1,4 +1,4 @@
-import { visibleWidth } from "@earendil-works/pi-tui";
+import { truncateToWidth, visibleWidth } from "@earendil-works/pi-tui";
 import {
 	getMinimizedBarPadding,
 	layoutMinimizedBar,
@@ -14,22 +14,26 @@ export function renderMinimizedBar(args: {
 	width: number;
 }): string[] {
 	const { state, theme, width } = args;
-	const lines = layoutMinimizedBar({
+	const { button, text } = layoutMinimizedBar({
 		answered: state.questions.filter((question) =>
 			isQuestionAnswered(state, question.id)
 		).length,
+		cut: (line, room) => truncateToWidth(line, room, "…"),
 		measure: visibleWidth,
 		questions: state.questions.length,
 		title: state.title,
 		width,
 	});
 	const pad = " ".repeat(getMinimizedBarPadding(width));
-	return lines.map(({ left, right }) => {
-		const gap = Math.max(
-			0,
-			width - 2 * pad.length - visibleWidth(left) - visibleWidth(right)
-		);
-		const text = `${pad}${theme.fg("accent", left)}${" ".repeat(gap)}${theme.fg("text", right)}${pad}`;
-		return theme.bg("selectedBg", text);
-	});
+	const label = text ? ` ${theme.fg("accent", text)}` : "";
+	const gap = Math.max(
+		0,
+		width - 2 * pad.length - visibleWidth(button) - visibleWidth(label)
+	);
+	return [
+		theme.bg(
+			"selectedBg",
+			`${pad}${theme.fg("text", button)}${label}${" ".repeat(gap)}${pad}`
+		),
+	];
 }

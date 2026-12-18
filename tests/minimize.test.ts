@@ -92,12 +92,15 @@ test("click on the minimize button minimizes; click on the bar restores", async 
 	const { component, flow } = await openFlow();
 	const expanded = component.render(80);
 	const { x, y } = buttonCell(expanded);
-	assert.equal(click(component, 0, y), undefined);
+	// The title beside the button is not a click target.
+	assert.equal(
+		click(component, (expanded[y] ?? "").indexOf("Demo"), y),
+		undefined
+	);
 	assert.deepEqual(click(component, x, y), { handled: true });
 	const bar = component.render(80);
 	assert.equal(bar.length, 1);
-	assert.ok(bar[0]?.includes("● Demo · 2 questions waiting"));
-	assert.ok(bar[0]?.includes("[+]"));
+	assert.ok(bar[0]?.includes("[+] Demo · 2 questions waiting"));
 	assert.deepEqual(click(component, 3, 0), { handled: true });
 	assert.deepEqual(component.render(80), expanded);
 	component.handleInput("\u0003");
@@ -255,11 +258,16 @@ test("full height: key and [^] toggle every available row, and restore keeps it"
 	component.handleInput("\t");
 	const half = component.render(80);
 	assert.equal(half.length, 10);
-	assert.ok(half.some((line) => line.includes("[^] [-]")));
+	// [-] leads the header row and the toggle sits alone at its right end.
+	assert.ok(
+		half.some((line) => line.startsWith("[-] Demo") && line.endsWith(" [^]"))
+	);
 	component.handleInput(ALT_M);
 	const full = component.render(80);
 	assert.equal(full.length, 17);
-	assert.ok(full.some((line) => line.includes("[v] [-]")));
+	assert.ok(
+		full.some((line) => line.startsWith("[-] Demo") && line.endsWith(" [v]"))
+	);
 	component.handleInput(ALT_QUESTION);
 	assert.equal(component.render(80).length, 1);
 	component.handleInput("\r");

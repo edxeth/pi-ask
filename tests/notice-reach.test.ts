@@ -301,13 +301,14 @@ test("↑ after ↓ scrolled past an open editor scrolls back to it", async () =
 	await finish(component, flow);
 });
 
-// Layout F18: real arrows through the controller reach every distinct title token at short heights.
+// Layout F18: real arrows through the controller reach every notice token at short heights; the
+// pinned header keeps the title's start on one row.
 for (const [columns, rows] of [
 	[46, 18],
 	[20, 18],
 	[46, 3],
 ] as const) {
-	test(`plain arrows reach every word of a long title and a long notice at ${columns}x${rows}`, async () => {
+	test(`plain arrows reach every word of a long notice beside a long title at ${columns}x${rows}`, async () => {
 		const title = tokens(90, "t");
 		const notice = tokens(40, "n");
 		const label = tokens(30, "l");
@@ -329,7 +330,9 @@ for (const [columns, rows] of [
 			notice.join(" ")
 		);
 		const seen = walkWithArrows(component, columns, 200);
-		const missing = [...title, ...notice].filter((word) => !seen.has(word));
+		const missing = [title[0] ?? "", ...notice].filter(
+			(word) => !seen.has(word)
+		);
 		assert.deepEqual(missing, [], `${columns}x${rows}: unreachable words`);
 		await finish(component, flow);
 	});
@@ -367,7 +370,7 @@ for (const [columns, rows] of [
 		};
 		const { component, flow } = await startFlow(params, rows, columns);
 		const seen = walkWithArrows(component, columns, 60);
-		const missing = ["Title", "Pick", "Alpha", "Beta", ...descriptions].filter(
+		const missing = ["Pick", "Alpha", "Beta", ...descriptions].filter(
 			(word) => !seen.has(word)
 		);
 		assert.deepEqual(missing, [], `${columns}x${rows}: unreachable words`);

@@ -21,6 +21,8 @@ const emptyEditor = { getText: () => "", render: () => [] } as never;
 const words = (count: number, word: string) =>
 	Array.from({ length: count }, (_, index) => `${word}${index}`).join(" ");
 const BAR_GLYPHS = /[│┃]/g;
+/** The style reset pi-tui's cut puts around its ellipsis. */
+const STYLE_RESET = "\u001b[0m";
 const WHITESPACE = /\s+/;
 /** Distinct tokens: none is a prefix or substring of another (`t1z` is not inside `t10z`). */
 const tokens = (count: number, stem: string) =>
@@ -120,10 +122,9 @@ const type = (component: { handleInput(data: string): void }, text: string) => {
 	}
 };
 
-// F1: the form never renders more rows than its budget, and nothing is cut.
-// Rendering completeness over direct scroll offsets; reachability with real
-// arrows is covered in notice-reach.test.ts (layout F18).
-test("a long title stays within the height budget and every title word renders at some scroll offset", () => {
+// F1: the form never renders more rows than its budget. The header title is
+// the one text that is cut: one row, [-] first, cut from the end, [^] whole.
+test("a long title stays within the height budget on one header row cut from the end", () => {
 	const title = tokens(90, "t").join(" ");
 	const state = createInitialState({
 		title,
@@ -139,11 +140,15 @@ test("a long title stays within the height budget and every title word renders a
 	const { frames } = allFrames(state, 46, 18);
 	for (const frame of frames) {
 		assert.ok(frame.length <= getFormRowBudget(18), `${frame.length} rows`);
-		assert.ok(frame.some((line) => line.includes("[-]")));
-	}
-	const seen = wordSet(frames);
-	for (const token of tokens(90, "t")) {
-		assert.ok(seen.has(token), `${token} missing`);
+		// pi-tui's cut adds style resets around the ellipsis.
+		const header = frame
+			.map((line) => line.replaceAll(STYLE_RESET, ""))
+			.find((line) => line.startsWith("[-] "));
+		assert.ok(header, JSON.stringify(frame));
+		assert.ok(header.startsWith("[-] t0z t1z"), header);
+		assert.ok(header.endsWith("… [^]"), header);
+		assert.equal(visibleWidth(header), 46);
+		assert.ok(!frame.join(" ").includes("t89z"));
 	}
 });
 
@@ -317,7 +322,7 @@ test("a typed line of box-drawing characters stays visible in the editor", async
 	await flow;
 });
 
-// F4: at every width of 2 or more nothing is cut and no line is wider than the width.
+// F4: at every width of 2 or more nothing but the header title is cut and no line is wider than the width.
 test("narrow widths wrap every text and never truncate", () => {
 	const state = createInitialState({
 		title: "Title",
@@ -345,8 +350,10 @@ test("narrow widths wrap every text and never truncate", () => {
 				visibleWidth(line) <= width,
 				`width ${width}: ${JSON.stringify(line)}`
 			);
+			// The header row starts with [-] (a bare - under 3 cells); its title may be cut.
+			const header = line.startsWith("-") || line.startsWith("[-]");
 			assert.ok(
-				!(line.includes("...") || line.includes("…")),
+				header || !(line.includes("...") || line.includes("…")),
 				`width ${width}: ${JSON.stringify(line)}`
 			);
 		}
@@ -357,7 +364,6 @@ test("narrow widths wrap every text and never truncate", () => {
 			"Alpha",
 			"Beta",
 			"Pick",
-			"Title",
 		]) {
 			assert.ok(compact.includes(needle), `width ${width}: ${needle} missing`);
 		}
@@ -425,33 +431,31 @@ test("narrow widths keep review, preview, notices and scrolling forms within the
 	}
 });
 
-// F5: the minimized bar never emits a line wider than the terminal.
-test("the minimized bar fits every width, breaking words that cannot fit", () => {
+// F5: the minimized bar is one row at every width, never wider than the
+// terminal, with the restore button whole at its start.
+test("the minimized bar fits every width on one row with [+] first", () => {
 	const state = createInitialState({
 		questions: [
 			{ id: "q", prompt: "Pick", options: [{ value: "a", label: "A" }] },
 		],
 	});
-	for (const width of [2, 3, 4, 5, 6, 8, 10, 12]) {
+	for (const width of [2, 3, 4, 5, 6, 8, 10, 12, 24]) {
 		const lines = renderMinimizedBar({
 			state,
 			theme,
 			width,
 		});
-		for (const line of lines) {
-			assert.ok(
-				visibleWidth(line) <= width,
-				`width ${width}: ${JSON.stringify(line)}`
-			);
-		}
-		const compact = lines.join("").replace(/\s/g, "");
-		assert.ok(
-			compact.includes("questionwaiting") ||
-				compact.includes("1questionwaiting"),
-			`width ${width}: ${compact}`
-		);
-		assert.ok(compact.includes("[+]"), `width ${width}: ${compact}`);
+		assert.equal(lines.length, 1, `width ${width}: ${JSON.stringify(lines)}`);
+		const line = lines[0] ?? "";
+		assert.equal(visibleWidth(line), width, `width ${width}: ${line}`);
+		const button = width >= 5 ? "[+]" : "+";
+		assert.ok(line.trimStart().startsWith(button), `width ${width}: ${line}`);
 	}
+	assert.ok(
+		renderMinimizedBar({ state, theme, width: 24 })[0]?.includes(
+			"[+] 1 question waiting"
+		)
+	);
 });
 
 // F8: submitting a custom answer that moves to the next tab opens it at the top.

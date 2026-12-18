@@ -232,6 +232,8 @@ export function getScrollCount(above: number, below: number): string {
 
 export interface MinimizedBarInput {
 	answered: number;
+	/** Cuts text from the end to at most `width` cells, ending in `…`. */
+	cut: (text: string, width: number) => string;
 	/** Measures terminal cells. */
 	measure: (text: string) => number;
 	questions: number;
@@ -240,108 +242,40 @@ export interface MinimizedBarInput {
 }
 
 export interface MinimizedBarLine {
-	left: string;
-	right: string;
+	/** `[+]` at the start of the bar, a bare `+` under 3 cells. */
+	button: string;
+	text: string;
 }
 
 /** The minimized bar's restore button, the expanded form's `[-]` turned to `[+]`. */
 export const RESTORE_BUTTON = "[+]";
 
 /**
- * Lines of the minimized bar. Parts drop in this order as the width shrinks:
- * the title, then the answered count; only then the
- * bar wraps word by word; a word wider than the bar breaks across rows, so
- * no row is wider than the terminal. Bars under 3 cells drop the side padding.
+ * The minimized bar's one row: `[+]` first, then the text. Parts drop in
+ * this order as the width shrinks: the title, then the answered count; then
+ * the text is cut from the end, so the button stays whole. Bars under 3 cells
+ * drop the side padding.
  */
-export function layoutMinimizedBar(
-	input: MinimizedBarInput
-): MinimizedBarLine[] {
+export function layoutMinimizedBar(input: MinimizedBarInput): MinimizedBarLine {
 	const waiting = `${input.questions} question${input.questions === 1 ? "" : "s"} waiting`;
 	const answered = input.answered > 0 ? `${input.answered} answered` : "";
-	const title = input.title?.trim() ?? "";
-	const left = (parts: string[]) => `● ${parts.filter(Boolean).join(" · ")}`;
-	const candidates: MinimizedBarLine[] = [
-		{ left: left([title, waiting, answered]), right: RESTORE_BUTTON },
-		{ left: left([waiting, answered]), right: RESTORE_BUTTON },
-		{ left: left([waiting]), right: RESTORE_BUTTON },
-	];
-	for (const candidate of candidates) {
-		// One cell of padding on each side and at least one cell between.
-		if (
-			input.measure(candidate.left) + input.measure(candidate.right) + 3 <=
-			input.width
-		) {
-			return [candidate];
-		}
+	const title = input.title?.replace(/\s+/g, " ").trim() ?? "";
+	const inner = input.width - 2 * getMinimizedBarPadding(input.width);
+	const button = inner >= input.measure(RESTORE_BUTTON) ? RESTORE_BUTTON : "+";
+	const room = inner - input.measure(button) - 1;
+	const candidates = [
+		[title, waiting, answered],
+		[waiting, answered],
+		[waiting],
+	].map((parts) => parts.filter(Boolean).join(" · "));
+	const text = candidates.find((candidate) => input.measure(candidate) <= room);
+	if (text !== undefined) {
+		return { button, text };
 	}
-	const inner = Math.max(
-		1,
-		input.width - 2 * getMinimizedBarPadding(input.width)
-	);
-	return [
-		...wrapWords(left([waiting]), inner, input.measure).map((line) => ({
-			left: line,
-			right: "",
-		})),
-		...wrapWords(RESTORE_BUTTON, inner, input.measure).map((line) => ({
-			left: "",
-			right: line,
-		})),
-	];
+	return { button, text: room >= 1 ? input.cut(waiting, room) : "" };
 }
 
 /** Side padding of the minimized bar, in cells. */
 export function getMinimizedBarPadding(width: number): number {
 	return width >= 3 ? 1 : 0;
-}
-
-/** Splits a word wider than `width` into pieces that fit, one grapheme at a time. */
-function breakWord(
-	word: string,
-	width: number,
-	measure: (text: string) => number
-): string[] {
-	if (measure(word) <= width) {
-		return [word];
-	}
-	const pieces: string[] = [];
-	let current = "";
-	for (const { segment } of GRAPHEMES.segment(word)) {
-		if (current && measure(current + segment) > width) {
-			pieces.push(current);
-			current = "";
-		}
-		current += segment;
-	}
-	if (current) {
-		pieces.push(current);
-	}
-	return pieces;
-}
-
-const GRAPHEMES = new Intl.Segmenter(undefined, { granularity: "grapheme" });
-
-function wrapWords(
-	text: string,
-	width: number,
-	measure: (text: string) => number
-): string[] {
-	const lines: string[] = [];
-	let current = "";
-	const words = text
-		.split(" ")
-		.flatMap((word) => breakWord(word, width, measure));
-	for (const word of words) {
-		const next = current ? `${current} ${word}` : word;
-		if (current && measure(next) > width) {
-			lines.push(current);
-			current = word;
-		} else {
-			current = next;
-		}
-	}
-	if (current) {
-		lines.push(current);
-	}
-	return lines;
 }

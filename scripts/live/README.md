@@ -51,7 +51,7 @@ scripts/live/qhc kill phone; scripts/live/qhc rm phone
 
 ```sh
 LIVE="${PI_ASK_LIVE_DIR:-${TMPDIR:-/tmp}/pi-ask-live}"
-printf '\033[<0;44;18M\033[<0;44;18m' > "$LIVE/fifo/phone.fifo"   # click [-] at column 44, row 18
+printf '\033[<0;2;18M\033[<0;2;18m' > "$LIVE/fifo/phone.fifo"   # click [-] at column 2, row 18 (it starts the header row)
 ```
 
 ## Fixtures and the session generator
