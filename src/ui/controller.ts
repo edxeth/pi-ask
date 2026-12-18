@@ -616,7 +616,7 @@ function getTapTarget(
  */
 function isAwaitingConfirmation(controller: AskFlowController): boolean {
 	return (
-		controller.dismissNotice === DIRTY_DISMISS_NOTICE ||
+		isDirtyDismissPending(controller) ||
 		controller.pendingReviewShortcutActionIndex !== undefined ||
 		controller.pendingQuestionTypeChangeQuestionId !== undefined
 	);
@@ -1373,7 +1373,7 @@ function handleExitFlow(controller: AskFlowController, nextState: AskState) {
 		return;
 	}
 
-	if (shouldDiscardAfterConfirmation(!!controller.dismissNotice)) {
+	if (shouldDiscardAfterConfirmation(isDirtyDismissPending(controller))) {
 		commitState(controller, nextState, { finish: true });
 
 		return;
@@ -1381,6 +1381,14 @@ function handleExitFlow(controller: AskFlowController, nextState: AskState) {
 
 	controller.dismissNotice = DIRTY_DISMISS_NOTICE;
 	refresh(controller);
+}
+
+/**
+ * The unsaved-answers warning shows, so the next cancel or dismiss discards.
+ * Another notice, such as the one after a question-type change, is not it.
+ */
+function isDirtyDismissPending(controller: AskFlowController): boolean {
+	return controller.dismissNotice === DIRTY_DISMISS_NOTICE;
 }
 
 function shouldRequestDismissConfirmation(
