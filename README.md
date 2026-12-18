@@ -103,7 +103,7 @@ Run the four gates before you commit:
 ```bash
 pnpm test
 pnpm typecheck
-pnpm run check:ci
+pnpm check
 pnpm run check:pi-floor
 ```
 

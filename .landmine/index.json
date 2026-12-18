@@ -1,0 +1,5296 @@
+{
+  "schema": 1,
+  "generator": "landmines@0.2.2",
+  "generatedAt": "2026-12-18T09:58:45.118Z",
+  "lockfiles": [
+    "pnpm-lock.yaml"
+  ],
+  "packages": [
+    {
+      "ecosystem": "npm",
+      "name": "@commitlint/cli",
+      "version": "19.8.1",
+      "dev": true,
+      "status": "ok",
+      "searchHits": 0,
+      "verified": 0,
+      "landmines": 0,
+      "dropped": {
+        "unverified": 0,
+        "unaffected": 0,
+        "incidental": 0
+      },
+      "fetchedAt": "2026-12-18T09:58:35.880Z",
+      "repo": "conventional-changelog/commitlint",
+      "repoDirectory": "@commitlint/cli"
+    },
+    {
+      "ecosystem": "npm",
+      "name": "@commitlint/config-conventional",
+      "version": "19.8.1",
+      "dev": true,
+      "status": "ok",
+      "searchHits": 0,
+      "verified": 0,
+      "landmines": 0,
+      "dropped": {
+        "unverified": 0,
+        "unaffected": 0,
+        "incidental": 0
+      },
+      "fetchedAt": "2026-12-18T09:58:35.973Z",
+      "repo": "conventional-changelog/commitlint",
+      "repoDirectory": "@commitlint/config-conventional"
+    },
+    {
+      "ecosystem": "npm",
+      "name": "@earendil-works/pi-ai",
+      "version": "1.0.2",
+      "dev": true,
+      "status": "ok",
+      "searchHits": 4,
+      "verified": 3,
+      "landmines": 3,
+      "dropped": {
+        "unverified": 1,
+        "unaffected": 0,
+        "incidental": 0
+      },
+      "fetchedAt": "2026-12-18T09:58:35.975Z",
+      "repo": "earendil-works/pi",
+      "repoDirectory": "packages/ai"
+    },
+    {
+      "ecosystem": "npm",
+      "name": "@earendil-works/pi-coding-agent",
+      "version": "1.0.2",
+      "dev": true,
+      "status": "ok",
+      "searchHits": 4,
+      "verified": 3,
+      "landmines": 3,
+      "dropped": {
+        "unverified": 1,
+        "unaffected": 0,
+        "incidental": 0
+      },
+      "fetchedAt": "2026-12-18T09:58:35.976Z",
+      "repo": "earendil-works/pi",
+      "repoDirectory": "packages/coding-agent"
+    },
+    {
+      "ecosystem": "npm",
+      "name": "@earendil-works/pi-tui",
+      "version": "1.0.2",
+      "dev": true,
+      "status": "ok",
+      "searchHits": 4,
+      "verified": 3,
+      "landmines": 3,
+      "dropped": {
+        "unverified": 1,
+        "unaffected": 0,
+        "incidental": 0
+      },
+      "fetchedAt": "2026-12-18T09:58:37.848Z",
+      "repo": "earendil-works/pi",
+      "repoDirectory": "packages/tui"
+    },
+    {
+      "ecosystem": "npm",
+      "name": "@oxlint/plugins",
+      "version": "1.98.0",
+      "dev": true,
+      "status": "ok",
+      "searchHits": 13,
+      "verified": 13,
+      "landmines": 10,
+      "dropped": {
+        "unverified": 0,
+        "unaffected": 0,
+        "incidental": 3
+      },
+      "fetchedAt": "2026-12-18T09:58:37.850Z",
+      "repo": "oxc-project/oxc",
+      "repoDirectory": "npm/oxlint-plugins"
+    },
+    {
+      "ecosystem": "npm",
+      "name": "@types/node",
+      "version": "25.6.0",
+      "dev": true,
+      "status": "skipped",
+      "searchHits": 0,
+      "verified": 0,
+      "landmines": 0,
+      "dropped": {
+        "unverified": 0,
+        "unaffected": 0,
+        "incidental": 0
+      },
+      "fetchedAt": "2026-12-18T09:58:38.529Z",
+      "detail": "type definitions (DefinitelyTyped)"
+    },
+    {
+      "ecosystem": "npm",
+      "name": "commitizen",
+      "version": "4.3.1",
+      "dev": true,
+      "status": "ok",
+      "searchHits": 1,
+      "verified": 1,
+      "landmines": 1,
+      "dropped": {
+        "unverified": 0,
+        "unaffected": 0,
+        "incidental": 0
+      },
+      "fetchedAt": "2026-12-18T09:58:38.529Z",
+      "repo": "commitizen/cz-cli"
+    },
+    {
+      "ecosystem": "npm",
+      "name": "cz-conventional-changelog",
+      "version": "3.3.0",
+      "dev": true,
+      "status": "ok",
+      "searchHits": 1,
+      "verified": 1,
+      "landmines": 1,
+      "dropped": {
+        "unverified": 0,
+        "unaffected": 0,
+        "incidental": 0
+      },
+      "fetchedAt": "2026-12-18T09:58:38.531Z",
+      "repo": "commitizen/cz-conventional-changelog"
+    },
+    {
+      "ecosystem": "npm",
+      "name": "fallow",
+      "version": "3.58.0",
+      "dev": true,
+      "status": "ok",
+      "searchHits": 4,
+      "verified": 4,
+      "landmines": 3,
+      "dropped": {
+        "unverified": 0,
+        "unaffected": 0,
+        "incidental": 1
+      },
+      "fetchedAt": "2026-12-18T09:58:39.074Z",
+      "repo": "fallow-rs/fallow"
+    },
+    {
+      "ecosystem": "npm",
+      "name": "landmines",
+      "version": "0.2.2",
+      "dev": true,
+      "status": "ok",
+      "searchHits": 0,
+      "verified": 0,
+      "landmines": 0,
+      "dropped": {
+        "unverified": 0,
+        "unaffected": 0,
+        "incidental": 0
+      },
+      "fetchedAt": "2026-12-18T09:58:39.875Z",
+      "repo": "devanshranjan10/landmines"
+    },
+    {
+      "ecosystem": "npm",
+      "name": "lefthook",
+      "version": "2.1.6",
+      "dev": true,
+      "status": "ok",
+      "searchHits": 1,
+      "verified": 1,
+      "landmines": 1,
+      "dropped": {
+        "unverified": 0,
+        "unaffected": 0,
+        "incidental": 0
+      },
+      "fetchedAt": "2026-12-18T09:58:40.519Z",
+      "repo": "evilmartians/lefthook"
+    },
+    {
+      "ecosystem": "npm",
+      "name": "oxfmt",
+      "version": "0.83.0",
+      "dev": true,
+      "status": "ok",
+      "searchHits": 0,
+      "verified": 0,
+      "landmines": 0,
+      "dropped": {
+        "unverified": 0,
+        "unaffected": 0,
+        "incidental": 0
+      },
+      "fetchedAt": "2026-12-18T09:58:40.848Z",
+      "repo": "oxc-project/oxc",
+      "repoDirectory": "npm/oxfmt"
+    },
+    {
+      "ecosystem": "npm",
+      "name": "oxlint",
+      "version": "1.98.0",
+      "dev": true,
+      "status": "ok",
+      "searchHits": 13,
+      "verified": 13,
+      "landmines": 13,
+      "dropped": {
+        "unverified": 0,
+        "unaffected": 0,
+        "incidental": 0
+      },
+      "fetchedAt": "2026-12-18T09:58:41.438Z",
+      "repo": "oxc-project/oxc",
+      "repoDirectory": "npm/oxlint"
+    },
+    {
+      "ecosystem": "npm",
+      "name": "typebox",
+      "version": "1.3.27",
+      "dev": true,
+      "status": "ok",
+      "searchHits": 0,
+      "verified": 0,
+      "landmines": 0,
+      "dropped": {
+        "unverified": 0,
+        "unaffected": 0,
+        "incidental": 0
+      },
+      "fetchedAt": "2026-12-18T09:58:41.717Z",
+      "repo": "sinclairzx81/typebox"
+    },
+    {
+      "ecosystem": "npm",
+      "name": "typescript",
+      "version": "6.0.2",
+      "dev": true,
+      "status": "ok",
+      "searchHits": 24,
+      "verified": 24,
+      "landmines": 18,
+      "dropped": {
+        "unverified": 0,
+        "unaffected": 0,
+        "incidental": 6
+      },
+      "fetchedAt": "2026-12-18T09:58:42.177Z",
+      "repo": "microsoft/TypeScript"
+    }
+  ],
+  "landmines": [
+    {
+      "id": "earendil-works/pi#8643",
+      "ecosystem": "npm",
+      "package": "@earendil-works/pi-ai",
+      "version": "1.0.2",
+      "issue": {
+        "number": 8643,
+        "title": "Bedrock: OpenAI models reject images nested in toolResult.content",
+        "url": "https://github.com/earendil-works/pi/issues/8643",
+        "createdAt": "2026-08-25T18:07:32Z",
+        "updatedAt": "2026-12-17T20:20:24Z",
+        "author": "YuvalSarel1",
+        "labels": [],
+        "reactions": 12,
+        "comments": 20
+      },
+      "evidence": {
+        "strength": "medium",
+        "where": "comment",
+        "kind": "adjacent",
+        "quote": "Still reproduces on pi **1.0.2** with `us.openai.gpt-6.1-sol`: an image attached to the user message works, an image returned by `read` fails with the same Vali",
+        "by": "yoni-monday"
+      },
+      "symbols": [
+        {
+          "name": "content",
+          "score": 1,
+          "sources": [
+            "title",
+            "span"
+          ]
+        },
+        {
+          "name": "OpenAI",
+          "score": 1,
+          "sources": [
+            "title"
+          ]
+        },
+        {
+          "name": "toolResult",
+          "score": 1,
+          "sources": [
+            "title",
+            "span"
+          ]
+        },
+        {
+          "name": "toolResult.content",
+          "score": 1,
+          "sources": [
+            "title",
+            "span"
+          ]
+        },
+        {
+          "name": "openai",
+          "score": 0.7,
+          "sources": [
+            "span"
+          ]
+        },
+        {
+          "name": "us.openai",
+          "score": 0.7,
+          "sources": [
+            "span"
+          ]
+        },
+        {
+          "name": "read",
+          "score": 0.24,
+          "sources": [
+            "span"
+          ]
+        },
+        {
+          "name": "us",
+          "score": 0.24,
+          "sources": [
+            "span"
+          ]
+        }
+      ],
+      "workaround": {
+        "kind": "workaround",
+        "author": "PepijnSenders",
+        "association": "NONE",
+        "url": "https://github.com/earendil-works/pi/issues/8643#issuecomment-6385404234",
+        "createdAt": "2026-10-24T14:28:56Z",
+        "reactions": 0,
+        "excerpt": "same with kimi k3 on bedrock, but through `anthropic-messages` (gateway in front of bedrock), not `bedrock-converse`. so gating on model id in the bedrock provider won't catch it.\n\n400, image inside `tool_result`:\n```json\n{ \"role\": \"user\", \"content\": [\n  { \"type\": \"tool_result\", \"tool_use_id\": \"t1\", \"content\": [\n    { \"type\": \"image\", \"source\": { \"...\": \"...\" } } ] } ] }\n```\n…",
+        "signals": [
+          "reports it worked",
+          "has code"
+        ]
+      }
+    },
+    {
+      "id": "earendil-works/pi#10623",
+      "ecosystem": "npm",
+      "package": "@earendil-works/pi-ai",
+      "version": "1.0.2",
+      "issue": {
+        "number": 10623,
+        "title": "`pi -p` silently uses another model when an extension provider's catalog is stale; `pi update --models` skips extension catalogs",
+        "url": "https://github.com/earendil-works/pi/issues/10623",
+        "createdAt": "2026-10-07T17:49:32Z",
+        "updatedAt": "2026-10-21T02:37:16Z",
+        "author": "pwguler",
+        "labels": [],
+        "reactions": 0,
+        "comments": 3
+      },
+      "evidence": {
+        "strength": "medium",
+        "where": "body",
+        "kind": "plain",
+        "quote": "1.0.4, repro run on it (Linux, Node 24.20.0). First seen on 1.0.1 and 1.0.2 on three hosts, Linux and macOS."
+      },
+      "symbols": [
+        {
+          "name": "stale",
+          "score": 1,
+          "sources": [
+            "span",
+            "title"
+          ]
+        },
+        {
+          "name": "anthropic",
+          "score": 0.7,
+          "sources": [
+            "span"
+          ]
+        },
+        {
+          "name": "api_key",
+          "score": 0.7,
+          "sources": [
+            "span"
+          ]
+        },
+        {
+          "name": "core",
+          "score": 0.7,
+          "sources": [
+            "span"
+          ]
+        },
+        {
+          "name": "createAgentSessionServices",
+          "score": 0.7,
+          "sources": [
+            "span"
+          ]
+        },
+        {
+          "name": "defaultModel",
+          "score": 0.7,
+          "sources": [
+            "span"
+          ]
+        },
+        {
+          "name": "defaultProvider",
+          "score": 0.7,
+          "sources": [
+            "span"
+          ]
+        },
+        {
+          "name": "docs",
+          "score": 0.7,
+          "sources": [
+            "span"
+          ]
+        },
+        {
+          "name": "findInitialModel",
+          "score": 0.7,
+          "sources": [
+            "span"
+          ]
+        },
+        {
+          "name": "model_change",
+          "score": 0.7,
+          "sources": [
+            "span"
+          ]
+        },
+        {
+          "name": "modelRuntime",
+          "score": 0.7,
+          "sources": [
+            "span"
+          ]
+        },
+        {
+          "name": "modelRuntime.refresh",
+          "score": 0.7,
+          "sources": [
+            "span"
+          ]
+        },
+        {
+          "name": "opencode",
+          "score": 0.7,
+          "sources": [
+            "span"
+          ]
+        },
+        {
+          "name": "packages",
+          "score": 0.7,
+          "sources": [
+            "span"
+          ]
+        },
+        {
+          "name": "pengepul",
+          "score": 0.7,
+          "sources": [
+            "span"
+          ]
+        },
+        {
+          "name": "PI_CODING_AGENT_DIR",
+          "score": 0.7,
+          "sources": [
+            "span"
+          ]
+        },
+        {
+          "name": "refresh",
+          "score": 0.7,
+          "sources": [
+            "span"
+          ]
+        },
+        {
+          "name": "refreshModelCatalogs",
+          "score": 0.7,
+          "sources": [
+            "span"
+          ]
+        },
+        {
+          "name": "refreshModels",
+          "score": 0.7,
+          "sources": [
+            "span"
+          ]
+        },
+        {
+          "name": "json",
+          "score": 0.24,
+          "sources": [
+            "span"
+          ]
+        },
+        {
+          "name": "ok",
+          "score": 0.24,
+          "sources": [
+            "span"
+          ]
+        },
+        {
+          "name": "src",
+          "score": 0.24,
+          "sources": [
+            "span"
+          ]
+        },
+        {
+          "name": "ts",
+          "score": 0.24,
+          "sources": [
+            "span"
+          ]
+        },
+        {
+          "name": "createProvider",
+          "score": 0.2,
+          "sources": [
+            "import"
+          ]
+        },
+        {
+          "name": "openAICompletionsApi",
+          "score": 0.2,
+          "sources": [
+            "import"
+          ]
+        }
+      ]
+    },
+    {
+      "id": "earendil-works/pi#10287",
+      "ecosystem": "npm",
+      "package": "@earendil-works/pi-ai",
+      "version": "1.0.2",
+      "issue": {
+        "number": 10287,
+        "title": "`getContextUsage()` massively overestimates context after retryable network error",
+        "url": "https://github.com/earendil-works/pi/issues/10287",
+        "createdAt": "2026-10-01T08:12:11Z",
+        "updatedAt": "2026-12-11T07:50:26Z",
+        "author": "WodenJay",
+        "labels": [
+          "bug"
+        ],
+        "reactions": 3,
+        "comments": 10
+      },
+      "evidence": {
+        "strength": "weak",
+        "where": "comment",
+        "kind": "adjacent",
+        "quote": "Independently reproduced on Pi 1.0.2 with billion-context-pi 0.1.83 by replaying the local session through the installed `buildSessionProjection()` and `estimat",
+        "by": "xiaozhu1337",
+        "notes": [
+          "monorepo issue that never names @earendil-works/pi-ai"
+        ]
+      },
+      "symbols": [
+        {
+          "name": "getContextUsage",
+          "score": 1,
+          "sources": [
+            "title",
+            "span"
+          ]
+        },
+        {
+          "name": "_omitRecoveryAttempt",
+          "score": 0.7,
+          "sources": [
+            "span"
+          ]
+        },
+        {
+          "name": "context_edit",
+          "score": 0.7,
+          "sources": [
+            "span"
+          ]
+        },
+        {
+          "name": "estimateProjectedContextTokens",
+          "score": 0.7,
+          "sources": [
+            "span"
+          ]
+        },
+        {
+          "name": "replacement",
+          "score": 0.7,
+          "sources": [
+            "span"
+          ]
+        }
+      ]
+    },
+    {
+      "id": "earendil-works/pi#8643",
+      "ecosystem": "npm",
+      "package": "@earendil-works/pi-coding-agent",
+      "version": "1.0.2",
+      "issue": {
+        "number": 8643,
+        "title": "Bedrock: OpenAI models reject images nested in toolResult.content",
+        "url": "https://github.com/earendil-works/pi/issues/8643",
+        "createdAt": "2026-08-25T18:07:32Z",
+        "updatedAt": "2026-12-17T20:20:24Z",
+        "author": "YuvalSarel1",
+        "labels": [],
+        "reactions": 12,
+        "comments": 20
+      },
+      "evidence": {
+        "strength": "weak",
+        "where": "comment",
+        "kind": "adjacent",
+        "quote": "Still reproduces on pi **1.0.2** with `us.openai.gpt-6.1-sol`: an image attached to the user message works, an image returned by `read` fails with the same Vali",
+        "by": "yoni-monday",
+        "notes": [
+          "monorepo issue that never names @earendil-works/pi-coding-agent"
+        ]
+      },
+      "symbols": [
+        {
+          "name": "content",
+          "score": 1,
+          "sources": [
+            "title",
+            "span"
+          ]
+        },
+        {
+          "name": "OpenAI",
+          "score": 1,
+          "sources": [
+            "title"
+          ]
+        },
+        {
+          "name": "toolResult",
+          "score": 1,
+          "sources": [
+            "title",
+            "span"
+          ]
+        },
+        {
+          "name": "toolResult.content",
+          "score": 1,
+          "sources": [
+            "title",
+            "span"
+          ]
+        },
+        {
+          "name": "openai",
+          "score": 0.7,
+          "sources": [
+            "span"
+          ]
+        },
+        {
+          "name": "us.openai",
+          "score": 0.7,
+          "sources": [
+            "span"
+          ]
+        },
+        {
+          "name": "read",
+          "score": 0.24,
+          "sources": [
+            "span"
+          ]
+        },
+        {
+          "name": "us",
+          "score": 0.24,
+          "sources": [
+            "span"
+          ]
+        }
+      ],
+      "workaround": {
+        "kind": "workaround",
+        "author": "PepijnSenders",
+        "association": "NONE",
+        "url": "https://github.com/earendil-works/pi/issues/8643#issuecomment-6385404234",
+        "createdAt": "2026-10-24T14:28:56Z",
+        "reactions": 0,
+        "excerpt": "same with kimi k3 on bedrock, but through `anthropic-messages` (gateway in front of bedrock), not `bedrock-converse`. so gating on model id in the bedrock provider won't catch it.\n\n400, image inside `tool_result`:\n```json\n{ \"role\": \"user\", \"content\": [\n  { \"type\": \"tool_result\", \"tool_use_id\": \"t1\", \"content\": [\n    { \"type\": \"image\", \"source\": { \"...\": \"...\" } } ] } ] }\n```\n…",
+        "signals": [
+          "reports it worked",
+          "has code"
+        ]
+      }
+    },
+    {
+      "id": "earendil-works/pi#10287",
+      "ecosystem": "npm",
+      "package": "@earendil-works/pi-coding-agent",
+      "version": "1.0.2",
+      "issue": {
+        "number": 10287,
+        "title": "`getContextUsage()` massively overestimates context after retryable network error",
+        "url": "https://github.com/earendil-works/pi/issues/10287",
+        "createdAt": "2026-10-01T08:12:11Z",
+        "updatedAt": "2026-12-11T07:50:26Z",
+        "author": "WodenJay",
+        "labels": [
+          "bug"
+        ],
+        "reactions": 3,
+        "comments": 10
+      },
+      "evidence": {
+        "strength": "weak",
+        "where": "comment",
+        "kind": "adjacent",
+        "quote": "Independently reproduced on Pi 1.0.2 with billion-context-pi 0.1.83 by replaying the local session through the installed `buildSessionProjection()` and `estimat",
+        "by": "xiaozhu1337",
+        "notes": [
+          "monorepo issue that never names @earendil-works/pi-coding-agent"
+        ]
+      },
+      "symbols": [
+        {
+          "name": "getContextUsage",
+          "score": 1,
+          "sources": [
+            "title",
+            "span"
+          ]
+        },
+        {
+          "name": "_omitRecoveryAttempt",
+          "score": 0.7,
+          "sources": [
+            "span"
+          ]
+        },
+        {
+          "name": "context_edit",
+          "score": 0.7,
+          "sources": [
+            "span"
+          ]
+        },
+        {
+          "name": "estimateProjectedContextTokens",
+          "score": 0.7,
+          "sources": [
+            "span"
+          ]
+        },
+        {
+          "name": "replacement",
+          "score": 0.7,
+          "sources": [
+            "span"
+          ]
+        }
+      ]
+    },
+    {
+      "id": "earendil-works/pi#10623",
+      "ecosystem": "npm",
+      "package": "@earendil-works/pi-coding-agent",
+      "version": "1.0.2",
+      "issue": {
+        "number": 10623,
+        "title": "`pi -p` silently uses another model when an extension provider's catalog is stale; `pi update --models` skips extension catalogs",
+        "url": "https://github.com/earendil-works/pi/issues/10623",
+        "createdAt": "2026-10-07T17:49:32Z",
+        "updatedAt": "2026-10-21T02:37:16Z",
+        "author": "pwguler",
+        "labels": [],
+        "reactions": 0,
+        "comments": 3
+      },
+      "evidence": {
+        "strength": "weak",
+        "where": "body",
+        "kind": "plain",
+        "quote": "1.0.4, repro run on it (Linux, Node 24.20.0). First seen on 1.0.1 and 1.0.2 on three hosts, Linux and macOS.",
+        "notes": [
+          "monorepo issue that never names @earendil-works/pi-coding-agent"
+        ]
+      },
+      "symbols": [
+        {
+          "name": "stale",
+          "score": 1,
+          "sources": [
+            "span",
+            "title"
+          ]
+        },
+        {
+          "name": "anthropic",
+          "score": 0.7,
+          "sources": [
+            "span"
+          ]
+        },
+        {
+          "name": "api_key",
+          "score": 0.7,
+          "sources": [
+            "span"
+          ]
+        },
+        {
+          "name": "core",
+          "score": 0.7,
+          "sources": [
+            "span"
+          ]
+        },
+        {
+          "name": "createAgentSessionServices",
+          "score": 0.7,
+          "sources": [
+            "span"
+          ]
+        },
+        {
+          "name": "defaultModel",
+          "score": 0.7,
+          "sources": [
+            "span"
+          ]
+        },
+        {
+          "name": "defaultProvider",
+          "score": 0.7,
+          "sources": [
+            "span"
+          ]
+        },
+        {
+          "name": "docs",
+          "score": 0.7,
+          "sources": [
+            "span"
+          ]
+        },
+        {
+          "name": "findInitialModel",
+          "score": 0.7,
+          "sources": [
+            "span"
+          ]
+        },
+        {
+          "name": "model_change",
+          "score": 0.7,
+          "sources": [
+            "span"
+          ]
+        },
+        {
+          "name": "modelRuntime",
+          "score": 0.7,
+          "sources": [
+            "span"
+          ]
+        },
+        {
+          "name": "modelRuntime.refresh",
+          "score": 0.7,
+          "sources": [
+            "span"
+          ]
+        },
+        {
+          "name": "opencode",
+          "score": 0.7,
+          "sources": [
+            "span"
+          ]
+        },
+        {
+          "name": "packages",
+          "score": 0.7,
+          "sources": [
+            "span"
+          ]
+        },
+        {
+          "name": "pengepul",
+          "score": 0.7,
+          "sources": [
+            "span"
+          ]
+        },
+        {
+          "name": "PI_CODING_AGENT_DIR",
+          "score": 0.7,
+          "sources": [
+            "span"
+          ]
+        },
+        {
+          "name": "refresh",
+          "score": 0.7,
+          "sources": [
+            "span"
+          ]
+        },
+        {
+          "name": "refreshModelCatalogs",
+          "score": 0.7,
+          "sources": [
+            "span"
+          ]
+        },
+        {
+          "name": "refreshModels",
+          "score": 0.7,
+          "sources": [
+            "span"
+          ]
+        },
+        {
+          "name": "json",
+          "score": 0.24,
+          "sources": [
+            "span"
+          ]
+        },
+        {
+          "name": "ok",
+          "score": 0.24,
+          "sources": [
+            "span"
+          ]
+        },
+        {
+          "name": "src",
+          "score": 0.24,
+          "sources": [
+            "span"
+          ]
+        },
+        {
+          "name": "ts",
+          "score": 0.24,
+          "sources": [
+            "span"
+          ]
+        }
+      ]
+    },
+    {
+      "id": "earendil-works/pi#8643",
+      "ecosystem": "npm",
+      "package": "@earendil-works/pi-tui",
+      "version": "1.0.2",
+      "issue": {
+        "number": 8643,
+        "title": "Bedrock: OpenAI models reject images nested in toolResult.content",
+        "url": "https://github.com/earendil-works/pi/issues/8643",
+        "createdAt": "2026-08-25T18:07:32Z",
+        "updatedAt": "2026-12-17T20:20:24Z",
+        "author": "YuvalSarel1",
+        "labels": [],
+        "reactions": 12,
+        "comments": 20
+      },
+      "evidence": {
+        "strength": "weak",
+        "where": "comment",
+        "kind": "adjacent",
+        "quote": "Still reproduces on pi **1.0.2** with `us.openai.gpt-6.1-sol`: an image attached to the user message works, an image returned by `read` fails with the same Vali",
+        "by": "yoni-monday",
+        "notes": [
+          "monorepo issue that never names @earendil-works/pi-tui"
+        ]
+      },
+      "symbols": [
+        {
+          "name": "content",
+          "score": 1,
+          "sources": [
+            "title",
+            "span"
+          ]
+        },
+        {
+          "name": "OpenAI",
+          "score": 1,
+          "sources": [
+            "title"
+          ]
+        },
+        {
+          "name": "toolResult",
+          "score": 1,
+          "sources": [
+            "title",
+            "span"
+          ]
+        },
+        {
+          "name": "toolResult.content",
+          "score": 1,
+          "sources": [
+            "title",
+            "span"
+          ]
+        },
+        {
+          "name": "openai",
+          "score": 0.7,
+          "sources": [
+            "span"
+          ]
+        },
+        {
+          "name": "us.openai",
+          "score": 0.7,
+          "sources": [
+            "span"
+          ]
+        },
+        {
+          "name": "read",
+          "score": 0.24,
+          "sources": [
+            "span"
+          ]
+        },
+        {
+          "name": "us",
+          "score": 0.24,
+          "sources": [
+            "span"
+          ]
+        }
+      ],
+      "workaround": {
+        "kind": "workaround",
+        "author": "PepijnSenders",
+        "association": "NONE",
+        "url": "https://github.com/earendil-works/pi/issues/8643#issuecomment-6385404234",
+        "createdAt": "2026-10-24T14:28:56Z",
+        "reactions": 0,
+        "excerpt": "same with kimi k3 on bedrock, but through `anthropic-messages` (gateway in front of bedrock), not `bedrock-converse`. so gating on model id in the bedrock provider won't catch it.\n\n400, image inside `tool_result`:\n```json\n{ \"role\": \"user\", \"content\": [\n  { \"type\": \"tool_result\", \"tool_use_id\": \"t1\", \"content\": [\n    { \"type\": \"image\", \"source\": { \"...\": \"...\" } } ] } ] }\n```\n…",
+        "signals": [
+          "reports it worked",
+          "has code"
+        ]
+      }
+    },
+    {
+      "id": "earendil-works/pi#10287",
+      "ecosystem": "npm",
+      "package": "@earendil-works/pi-tui",
+      "version": "1.0.2",
+      "issue": {
+        "number": 10287,
+        "title": "`getContextUsage()` massively overestimates context after retryable network error",
+        "url": "https://github.com/earendil-works/pi/issues/10287",
+        "createdAt": "2026-10-01T08:12:11Z",
+        "updatedAt": "2026-12-11T07:50:26Z",
+        "author": "WodenJay",
+        "labels": [
+          "bug"
+        ],
+        "reactions": 3,
+        "comments": 10
+      },
+      "evidence": {
+        "strength": "weak",
+        "where": "comment",
+        "kind": "adjacent",
+        "quote": "Independently reproduced on Pi 1.0.2 with billion-context-pi 0.1.83 by replaying the local session through the installed `buildSessionProjection()` and `estimat",
+        "by": "xiaozhu1337",
+        "notes": [
+          "monorepo issue that never names @earendil-works/pi-tui"
+        ]
+      },
+      "symbols": [
+        {
+          "name": "getContextUsage",
+          "score": 1,
+          "sources": [
+            "title",
+            "span"
+          ]
+        },
+        {
+          "name": "_omitRecoveryAttempt",
+          "score": 0.7,
+          "sources": [
+            "span"
+          ]
+        },
+        {
+          "name": "context_edit",
+          "score": 0.7,
+          "sources": [
+            "span"
+          ]
+        },
+        {
+          "name": "estimateProjectedContextTokens",
+          "score": 0.7,
+          "sources": [
+            "span"
+          ]
+        },
+        {
+          "name": "replacement",
+          "score": 0.7,
+          "sources": [
+            "span"
+          ]
+        }
+      ]
+    },
+    {
+      "id": "earendil-works/pi#10623",
+      "ecosystem": "npm",
+      "package": "@earendil-works/pi-tui",
+      "version": "1.0.2",
+      "issue": {
+        "number": 10623,
+        "title": "`pi -p` silently uses another model when an extension provider's catalog is stale; `pi update --models` skips extension catalogs",
+        "url": "https://github.com/earendil-works/pi/issues/10623",
+        "createdAt": "2026-10-07T17:49:32Z",
+        "updatedAt": "2026-10-21T02:37:16Z",
+        "author": "pwguler",
+        "labels": [],
+        "reactions": 0,
+        "comments": 3
+      },
+      "evidence": {
+        "strength": "weak",
+        "where": "body",
+        "kind": "plain",
+        "quote": "1.0.4, repro run on it (Linux, Node 24.20.0). First seen on 1.0.1 and 1.0.2 on three hosts, Linux and macOS.",
+        "notes": [
+          "monorepo issue that never names @earendil-works/pi-tui"
+        ]
+      },
+      "symbols": [
+        {
+          "name": "stale",
+          "score": 1,
+          "sources": [
+            "span",
+            "title"
+          ]
+        },
+        {
+          "name": "anthropic",
+          "score": 0.7,
+          "sources": [
+            "span"
+          ]
+        },
+        {
+          "name": "api_key",
+          "score": 0.7,
+          "sources": [
+            "span"
+          ]
+        },
+        {
+          "name": "core",
+          "score": 0.7,
+          "sources": [
+            "span"
+          ]
+        },
+        {
+          "name": "createAgentSessionServices",
+          "score": 0.7,
+          "sources": [
+            "span"
+          ]
+        },
+        {
+          "name": "defaultModel",
+          "score": 0.7,
+          "sources": [
+            "span"
+          ]
+        },
+        {
+          "name": "defaultProvider",
+          "score": 0.7,
+          "sources": [
+            "span"
+          ]
+        },
+        {
+          "name": "docs",
+          "score": 0.7,
+          "sources": [
+            "span"
+          ]
+        },
+        {
+          "name": "findInitialModel",
+          "score": 0.7,
+          "sources": [
+            "span"
+          ]
+        },
+        {
+          "name": "model_change",
+          "score": 0.7,
+          "sources": [
+            "span"
+          ]
+        },
+        {
+          "name": "modelRuntime",
+          "score": 0.7,
+          "sources": [
+            "span"
+          ]
+        },
+        {
+          "name": "modelRuntime.refresh",
+          "score": 0.7,
+          "sources": [
+            "span"
+          ]
+        },
+        {
+          "name": "opencode",
+          "score": 0.7,
+          "sources": [
+            "span"
+          ]
+        },
+        {
+          "name": "packages",
+          "score": 0.7,
+          "sources": [
+            "span"
+          ]
+        },
+        {
+          "name": "pengepul",
+          "score": 0.7,
+          "sources": [
+            "span"
+          ]
+        },
+        {
+          "name": "PI_CODING_AGENT_DIR",
+          "score": 0.7,
+          "sources": [
+            "span"
+          ]
+        },
+        {
+          "name": "refresh",
+          "score": 0.7,
+          "sources": [
+            "span"
+          ]
+        },
+        {
+          "name": "refreshModelCatalogs",
+          "score": 0.7,
+          "sources": [
+            "span"
+          ]
+        },
+        {
+          "name": "refreshModels",
+          "score": 0.7,
+          "sources": [
+            "span"
+          ]
+        },
+        {
+          "name": "json",
+          "score": 0.24,
+          "sources": [
+            "span"
+          ]
+        },
+        {
+          "name": "ok",
+          "score": 0.24,
+          "sources": [
+            "span"
+          ]
+        },
+        {
+          "name": "src",
+          "score": 0.24,
+          "sources": [
+            "span"
+          ]
+        },
+        {
+          "name": "ts",
+          "score": 0.24,
+          "sources": [
+            "span"
+          ]
+        }
+      ]
+    },
+    {
+      "id": "oxc-project/oxc#31360",
+      "ecosystem": "npm",
+      "package": "@oxlint/plugins",
+      "version": "1.98.0",
+      "issue": {
+        "number": 31360,
+        "title": "linter: `no-unused-private-class-members` reporting false positives for Typescript private members",
+        "url": "https://github.com/oxc-project/oxc/issues/31360",
+        "createdAt": "2026-12-14T17:07:40Z",
+        "updatedAt": "2026-12-14T17:27:49Z",
+        "author": "johnnybenson",
+        "labels": [
+          "A-linter",
+          "triage: fix verified",
+          "- P3"
+        ],
+        "reactions": 1,
+        "comments": 1
+      },
+      "evidence": {
+        "strength": "medium",
+        "where": "body",
+        "kind": "template",
+        "quote": "What version of Oxlint are you using? 1.98.0",
+        "notes": [
+          "monorepo issue that never names @oxlint/plugins"
+        ]
+      },
+      "symbols": [],
+      "workaround": {
+        "kind": "workaround",
+        "author": "oxc-captain",
+        "association": "CONTRIBUTOR",
+        "url": "https://github.com/oxc-project/oxc/issues/31360#issuecomment-7707858524",
+        "createdAt": "2026-12-14T17:27:38Z",
+        "reactions": 0,
+        "excerpt": "- **Reproduced:** Yes\n- **Exploration:** Yes — [View branch](https://github.com/oxc-project/oxc/compare/triagebot/fix-31360?expand=1)\n- **Unit Test:** Yes — `crates/oxc_linter/src/rules/eslint/no_unused_private_class_members.rs` (inline `Tester` pass/fail cases in the rule's `#[test] fn test()`)\n- **Priority:** **Priority P3: Narrow or low-impact issue.** The false positive only triggers on the narrow pattern of TypeScript `private` members accessed through dynamic computed keys (`this[key]`, template literals, concatenations), it only produces a lint diagnostic with no runtime impact, and there is a trivial workaround (disable the rule or use an inline `oxlint-disable`).\n\nThe rule's\n…",
+        "signals": [
+          "says workaround",
+          "has code"
+        ]
+      }
+    },
+    {
+      "id": "oxc-project/oxc#31459",
+      "ecosystem": "npm",
+      "package": "@oxlint/plugins",
+      "version": "1.98.0",
+      "issue": {
+        "number": 31459,
+        "title": "linter: import/no-cycle reports type-only `export type * from` re-exports, even with ignoreTypes",
+        "url": "https://github.com/oxc-project/oxc/issues/31459",
+        "createdAt": "2026-12-16T02:07:18Z",
+        "updatedAt": "2026-12-16T02:21:24Z",
+        "author": "osnoser1",
+        "labels": [
+          "A-linter",
+          "triage: fix verified",
+          "- P3"
+        ],
+        "reactions": 0,
+        "comments": 1
+      },
+      "evidence": {
+        "strength": "medium",
+        "where": "comment",
+        "kind": "template",
+        "quote": "- Tool: local dev build via `cargo run -p oxlint` (crate version 1.98.0)",
+        "by": "oxc-captain"
+      },
+      "symbols": [
+        {
+          "name": "ignoreTypes",
+          "score": 1,
+          "sources": [
+            "title",
+            "span"
+          ]
+        }
+      ],
+      "workaround": {
+        "kind": "workaround",
+        "author": "oxc-captain",
+        "association": "CONTRIBUTOR",
+        "url": "https://github.com/oxc-project/oxc/issues/31459#issuecomment-7756847172",
+        "createdAt": "2026-12-16T02:21:16Z",
+        "reactions": 0,
+        "excerpt": "- **Reproduced:** Yes\n- **Exploration:** Yes — [View branch](https://github.com/oxc-project/oxc/compare/triagebot/fix-31459?expand=1)\n- **Unit Test:** Yes — `crates/oxc_linter/src/rules/import/no_cycle.rs` (inline `Tester` cases, plus fixture `crates/oxc_linter/fixtures/import/cycles/typescript/ts-types-star-re-exporting-type.ts` and the `import_no_cycle` snapshot)\n- **Priority:** **P3: Narrow or low-impact issue.** A confirmed false positive, but it only affects `import/no-cycle` users whose modules cycle through the `export type * from` form (TypeScript 5.0+), and the reporter's workaround — rewriting as `export type { X } from` — is simple and emits identical JavaScript.\n\nThe type-only\n…",
+        "signals": [
+          "says workaround",
+          "has code"
+        ]
+      }
+    },
+    {
+      "id": "oxc-project/oxc#31538",
+      "ecosystem": "npm",
+      "package": "@oxlint/plugins",
+      "version": "1.98.0",
+      "issue": {
+        "number": 31538,
+        "title": "linter: `no-unused-private-class-members` false positive when a TypeScript private member is read through a typed `this` in a non-arrow function",
+        "url": "https://github.com/oxc-project/oxc/issues/31538",
+        "createdAt": "2026-12-17T04:43:53Z",
+        "updatedAt": "2026-12-17T05:00:14Z",
+        "author": "johnjiang",
+        "labels": [
+          "A-linter",
+          "triage: fix verified",
+          "- P3"
+        ],
+        "reactions": 0,
+        "comments": 1
+      },
+      "evidence": {
+        "strength": "medium",
+        "where": "body",
+        "kind": "template",
+        "quote": "What version of Oxlint are you using? 1.98.0",
+        "notes": [
+          "monorepo issue that never names @oxlint/plugins"
+        ]
+      },
+      "symbols": [
+        {
+          "name": "TypeScript",
+          "score": 1,
+          "sources": [
+            "title"
+          ]
+        },
+        {
+          "name": "this.used",
+          "score": 0.7,
+          "sources": [
+            "span"
+          ]
+        },
+        {
+          "name": "used",
+          "score": 0.7,
+          "sources": [
+            "span"
+          ]
+        },
+        {
+          "name": "key",
+          "score": 0.24,
+          "sources": [
+            "span"
+          ]
+        },
+        {
+          "name": "name",
+          "score": 0.24,
+          "sources": [
+            "span"
+          ]
+        }
+      ],
+      "workaround": {
+        "kind": "workaround",
+        "author": "oxc-captain",
+        "association": "CONTRIBUTOR",
+        "url": "https://github.com/oxc-project/oxc/issues/31538#issuecomment-7795690224",
+        "createdAt": "2026-12-17T05:00:04Z",
+        "reactions": 0,
+        "excerpt": "- **Reproduced:** Yes\n- **Exploration:** Yes — [View branch](https://github.com/oxc-project/oxc/compare/triagebot/fix-31538?expand=1)\n- **Unit Test:** Yes — inline `Tester` pass cases in `crates/oxc_linter/src/rules/eslint/no_unused_private_class_members.rs` (issue reproduction, `function*`, `async function*`, and untyped nested-function variants)\n- **Priority P3: Narrow or low-impact issue.** This is a false positive in a single lint rule affecting only TypeScript `private` members read through a typed `this` in nested non-arrow functions — a fairly narrow pattern. Users can work around it by using arrow functions or disabling the rule, though generators (which have no arrow form) have no\n…",
+        "signals": [
+          "says workaround",
+          "has code"
+        ]
+      }
+    },
+    {
+      "id": "oxc-project/oxc#31547",
+      "ecosystem": "npm",
+      "package": "@oxlint/plugins",
+      "version": "1.98.0",
+      "issue": {
+        "number": 31547,
+        "title": "linter: `no-unused-private-class-members` false positive when a TypeScript private member is read through a member-expression receiver (`this.parent.m()`)",
+        "url": "https://github.com/oxc-project/oxc/issues/31547",
+        "createdAt": "2026-12-17T08:37:21Z",
+        "updatedAt": "2026-12-17T08:55:38Z",
+        "author": "Smrtnyk",
+        "labels": [
+          "A-linter",
+          "triage: fix verified",
+          "- P2"
+        ],
+        "reactions": 0,
+        "comments": 1
+      },
+      "evidence": {
+        "strength": "medium",
+        "where": "body",
+        "kind": "template",
+        "quote": "What version of Oxlint are you using? 1.98.0 (also the latest on npm today)",
+        "notes": [
+          "monorepo issue that never names @oxlint/plugins"
+        ]
+      },
+      "symbols": [
+        {
+          "name": "parent",
+          "score": 1,
+          "sources": [
+            "title"
+          ]
+        },
+        {
+          "name": "this.parent",
+          "score": 1,
+          "sources": [
+            "title"
+          ]
+        },
+        {
+          "name": "TypeScript",
+          "score": 1,
+          "sources": [
+            "title"
+          ]
+        },
+        {
+          "name": "next",
+          "score": 0.24,
+          "sources": [
+            "span"
+          ]
+        },
+        {
+          "name": "o.next",
+          "score": 0.24,
+          "sources": [
+            "span"
+          ]
+        },
+        {
+          "name": "this.next",
+          "score": 0.24,
+          "sources": [
+            "span"
+          ]
+        },
+        {
+          "name": "tsc",
+          "score": 0.24,
+          "sources": [
+            "span"
+          ]
+        }
+      ],
+      "workaround": {
+        "kind": "workaround",
+        "author": "oxc-captain",
+        "association": "CONTRIBUTOR",
+        "url": "https://github.com/oxc-project/oxc/issues/31547#issuecomment-7800634035",
+        "createdAt": "2026-12-17T08:55:28Z",
+        "reactions": 0,
+        "excerpt": "- **Reproduced:** Yes\n- **Exploration:** Yes — [View branch](https://github.com/oxc-project/oxc/compare/triagebot/fix-31547?expand=1)\n- **Unit Test:** Yes — inline `Tester` pass/fail cases in `crates/oxc_linter/src/rules/eslint/no_unused_private_class_members.rs` (plus its updated snapshot)\n- **Priority:** **Priority P2: Has Workaround.** This is a confirmed false positive in a `recommended` correctness rule that produces a wrong error and can break CI runs that use `--deny`, so it warrants normal priority — though users can suppress it by disabling the rule or renaming/annotating members.\n\nThe rule's `resolve_receiver` in\n…",
+        "signals": [
+          "says workaround",
+          "suggests a fix",
+          "has code"
+        ]
+      }
+    },
+    {
+      "id": "oxc-project/oxc#31566",
+      "ecosystem": "npm",
+      "package": "@oxlint/plugins",
+      "version": "1.98.0",
+      "issue": {
+        "number": 31566,
+        "title": "linter/lsp: run: \"onSave\" is ignored when the client uses pull diagnostics (lints on every edit)",
+        "url": "https://github.com/oxc-project/oxc/issues/31566",
+        "createdAt": "2026-12-17T14:54:09Z",
+        "updatedAt": "2026-12-17T15:19:28Z",
+        "author": "PolyFlyx-EFerry",
+        "labels": [
+          "A-linter",
+          "A-editor",
+          "triage: fix verified",
+          "- P2"
+        ],
+        "reactions": 0,
+        "comments": 1
+      },
+      "evidence": {
+        "strength": "medium",
+        "where": "comment",
+        "kind": "template",
+        "quote": "- Server version reported by `--version`: 1.98.0 (repository build; issue reported on release 1.94.0)",
+        "by": "oxc-captain"
+      },
+      "symbols": [
+        {
+          "name": "diagnostics",
+          "score": 1,
+          "sources": [
+            "span",
+            "title"
+          ]
+        },
+        {
+          "name": "onSave",
+          "score": 1,
+          "sources": [
+            "title",
+            "span"
+          ]
+        },
+        {
+          "name": "cancelRequest",
+          "score": 0.7,
+          "sources": [
+            "span"
+          ]
+        },
+        {
+          "name": "diagnostic",
+          "score": 0.7,
+          "sources": [
+            "span"
+          ]
+        },
+        {
+          "name": "diagnosticProvider",
+          "score": 0.7,
+          "sources": [
+            "span"
+          ]
+        },
+        {
+          "name": "diagnosticPullOptions",
+          "score": 0.7,
+          "sources": [
+            "span"
+          ]
+        },
+        {
+          "name": "diagnostics.lsp_pull_diagnostics",
+          "score": 0.7,
+          "sources": [
+            "span"
+          ]
+        },
+        {
+          "name": "diagnostics.refreshSupport",
+          "score": 0.7,
+          "sources": [
+            "span"
+          ]
+        },
+        {
+          "name": "did_change",
+          "score": 0.7,
+          "sources": [
+            "span"
+          ]
+        },
+        {
+          "name": "did_save",
+          "score": 0.7,
+          "sources": [
+            "span"
+          ]
+        },
+        {
+          "name": "enabled",
+          "score": 0.7,
+          "sources": [
+            "span"
+          ]
+        },
+        {
+          "name": "lint.run",
+          "score": 0.7,
+          "sources": [
+            "span"
+          ]
+        },
+        {
+          "name": "lsp_pull_diagnostics",
+          "score": 0.7,
+          "sources": [
+            "span"
+          ]
+        },
+        {
+          "name": "lsp_pull_diagnostics.enabled",
+          "score": 0.7,
+          "sources": [
+            "span"
+          ]
+        },
+        {
+          "name": "onChange",
+          "score": 0.7,
+          "sources": [
+            "span"
+          ]
+        },
+        {
+          "name": "OnSave",
+          "score": 0.7,
+          "sources": [
+            "span"
+          ]
+        },
+        {
+          "name": "onType",
+          "score": 0.7,
+          "sources": [
+            "span"
+          ]
+        },
+        {
+          "name": "OnType",
+          "score": 0.7,
+          "sources": [
+            "span"
+          ]
+        },
+        {
+          "name": "refresh",
+          "score": 0.7,
+          "sources": [
+            "span"
+          ]
+        },
+        {
+          "name": "refreshSupport",
+          "score": 0.7,
+          "sources": [
+            "span"
+          ]
+        },
+        {
+          "name": "resultId",
+          "score": 0.7,
+          "sources": [
+            "span"
+          ]
+        },
+        {
+          "name": "run_diagnostic_on_change",
+          "score": 0.7,
+          "sources": [
+            "span"
+          ]
+        },
+        {
+          "name": "run_diagnostic_on_save",
+          "score": 0.7,
+          "sources": [
+            "span"
+          ]
+        },
+        {
+          "name": "runTrigger",
+          "score": 0.7,
+          "sources": [
+            "span"
+          ]
+        },
+        {
+          "name": "shouldRequestDiagnostics",
+          "score": 0.7,
+          "sources": [
+            "span"
+          ]
+        },
+        {
+          "name": "textDocument",
+          "score": 0.7,
+          "sources": [
+            "span"
+          ]
+        },
+        {
+          "name": "textDocument.diagnostic",
+          "score": 0.7,
+          "sources": [
+            "span"
+          ]
+        },
+        {
+          "name": "this.runTrigger",
+          "score": 0.7,
+          "sources": [
+            "span"
+          ]
+        },
+        {
+          "name": "typeAware",
+          "score": 0.7,
+          "sources": [
+            "span"
+          ]
+        },
+        {
+          "name": "unchanged",
+          "score": 0.7,
+          "sources": [
+            "span"
+          ]
+        },
+        {
+          "name": "workspace",
+          "score": 0.7,
+          "sources": [
+            "span"
+          ]
+        },
+        {
+          "name": "workspace.diagnostics",
+          "score": 0.7,
+          "sources": [
+            "span"
+          ]
+        },
+        {
+          "name": "run",
+          "score": 0.35,
+          "sources": [
+            "span",
+            "title"
+          ]
+        },
+        {
+          "name": "lint",
+          "score": 0.24,
+          "sources": [
+            "span"
+          ]
+        },
+        {
+          "name": "self.run",
+          "score": 0.24,
+          "sources": [
+            "span"
+          ]
+        },
+        {
+          "name": "zed",
+          "score": 0.24,
+          "sources": [
+            "span"
+          ]
+        }
+      ],
+      "workaround": {
+        "kind": "workaround",
+        "author": "PolyFlyx-EFerry",
+        "association": "NONE",
+        "url": "https://github.com/oxc-project/oxc/issues/31566",
+        "createdAt": "2026-12-17T14:54:09Z",
+        "reactions": 0,
+        "excerpt": "### Workaround\n\nTurn off pull diagnostics in the client (Zed: `\"diagnostics\": { \"lsp_pull_diagnostics\": { \"enabled\": false } }`). The server then falls back to push mode and respects `onSave`. This setting affects every language server, not just oxlint.\n\n### Related\n\n- #29100: outdated lints are never cancelled (`$/cancelRequest` is ignored), so lints triggered on every edit pile up. That issue suggests `\"run\": \"onSave\"` as a workaround, but because of this bug it has no effect for clients that pull diagnostics, including Zed's default setup and the #29100 repro client.\n- #27736: the language server starts a new tsgolint process for every lint, which makes this bug expensive with\n…",
+        "signals": [
+          "says workaround",
+          "suggests a fix",
+          "has code"
+        ]
+      }
+    },
+    {
+      "id": "oxc-project/oxc#31572",
+      "ecosystem": "npm",
+      "package": "@oxlint/plugins",
+      "version": "1.98.0",
+      "issue": {
+        "number": 31572,
+        "title": "linter: block eslint-disable comments don't disable rules that report on the comment itself",
+        "url": "https://github.com/oxc-project/oxc/issues/31572",
+        "createdAt": "2026-12-17T16:47:56Z",
+        "updatedAt": "2026-12-17T17:21:20Z",
+        "author": "mattlewis92",
+        "labels": [
+          "A-linter",
+          "triage: fix verified",
+          "- P3"
+        ],
+        "reactions": 0,
+        "comments": 1
+      },
+      "evidence": {
+        "strength": "medium",
+        "where": "body",
+        "kind": "template",
+        "quote": "What version of Oxlint are you using? 1.98.0",
+        "notes": [
+          "monorepo issue that never names @oxlint/plugins"
+        ]
+      },
+      "symbols": [
+        {
+          "name": "comment_span",
+          "score": 0.7,
+          "sources": [
+            "span"
+          ]
+        },
+        {
+          "name": "comment_span.end",
+          "score": 0.7,
+          "sources": [
+            "span"
+          ]
+        },
+        {
+          "name": "crates",
+          "score": 0.7,
+          "sources": [
+            "span"
+          ]
+        },
+        {
+          "name": "disable_directives",
+          "score": 0.7,
+          "sources": [
+            "span"
+          ]
+        },
+        {
+          "name": "disable_directives.rs",
+          "score": 0.7,
+          "sources": [
+            "span"
+          ]
+        },
+        {
+          "name": "DisableDirectivesBuilder",
+          "score": 0.7,
+          "sources": [
+            "span"
+          ]
+        },
+        {
+          "name": "oxc_linter",
+          "score": 0.7,
+          "sources": [
+            "span"
+          ]
+        },
+        {
+          "name": "end",
+          "score": 0.24,
+          "sources": [
+            "span"
+          ]
+        },
+        {
+          "name": "rs",
+          "score": 0.24,
+          "sources": [
+            "span"
+          ]
+        },
+        {
+          "name": "src",
+          "score": 0.24,
+          "sources": [
+            "span"
+          ]
+        }
+      ],
+      "workaround": {
+        "kind": "workaround",
+        "author": "oxc-captain",
+        "association": "CONTRIBUTOR",
+        "url": "https://github.com/oxc-project/oxc/issues/31572#issuecomment-7814430097",
+        "createdAt": "2026-12-17T17:21:00Z",
+        "reactions": 0,
+        "excerpt": "- **Reproduced:** Yes\n- **Exploration:** Yes — [View branch](https://github.com/oxc-project/oxc/compare/triagebot/fix-31572?expand=1)\n- **Unit Test:** Yes — `crates/oxc_linter/src/disable_directives.rs` (three new inline tests in `mod tests`)\n- **Priority:** **Priority P3: Narrow or low-impact issue.** The divergence only surfaces when a rule reports a diagnostic inside its own `eslint-disable` comment — a self-referential pattern that today mainly arises with JS plugins like `eslint-comments/no-restricted-disable`, and there are easy workarounds (e.g. `eslint-disable-next-line`, which already matches ESLint).\n\nThe root cause is in `DisableDirectivesBuilder::build`\n…",
+        "signals": [
+          "says workaround",
+          "has code"
+        ]
+      }
+    },
+    {
+      "id": "oxc-project/oxc#17390",
+      "ecosystem": "npm",
+      "package": "@oxlint/plugins",
+      "version": "1.98.0",
+      "issue": {
+        "number": 17390,
+        "title": "Support `Linter` API",
+        "url": "https://github.com/oxc-project/oxc/issues/17390",
+        "createdAt": "2025-12-27T14:56:50Z",
+        "updatedAt": "2026-12-14T20:22:49Z",
+        "author": "kazupon",
+        "labels": [
+          "A-linter"
+        ],
+        "reactions": 8,
+        "comments": 8
+      },
+      "evidence": {
+        "strength": "weak",
+        "where": "comment",
+        "kind": "plain",
+        "quote": "com/oxc-project/oxc/blob/30535c8ce65b/apps/oxlint/src-js/package/rule_tester.ts#L504-L509)). Its internal `lint()` already does the rest: it parses the source i",
+        "by": "jasonkuhrt",
+        "notes": [
+          "monorepo issue that never names @oxlint/plugins"
+        ]
+      },
+      "symbols": [
+        {
+          "name": "Linter",
+          "score": 1,
+          "sources": [
+            "title",
+            "span"
+          ]
+        },
+        {
+          "name": "RuleTester",
+          "score": 0.7,
+          "sources": [
+            "span"
+          ]
+        }
+      ]
+    },
+    {
+      "id": "oxc-project/oxc#31375",
+      "ecosystem": "npm",
+      "package": "@oxlint/plugins",
+      "version": "1.98.0",
+      "issue": {
+        "number": 31375,
+        "title": "linter: autofix \"eslint/sort-keys\" within line-separted groups",
+        "url": "https://github.com/oxc-project/oxc/issues/31375",
+        "createdAt": "2026-12-14T19:25:00Z",
+        "updatedAt": "2026-12-14T19:51:39Z",
+        "author": "clearmoss",
+        "labels": [
+          "A-linter",
+          "triage: fix verified",
+          "- P3"
+        ],
+        "reactions": 0,
+        "comments": 1
+      },
+      "evidence": {
+        "strength": "weak",
+        "where": "comment",
+        "kind": "template",
+        "quote": "- Build: `cargo build -p oxlint` (dev profile), CLI reports `Version: 1.98.0`",
+        "by": "oxc-captain",
+        "notes": [
+          "monorepo issue that never names @oxlint/plugins"
+        ]
+      },
+      "symbols": [
+        {
+          "name": "allowLineSeparatedGroups",
+          "score": 0.7,
+          "sources": [
+            "span"
+          ]
+        }
+      ],
+      "workaround": {
+        "kind": "workaround",
+        "author": "oxc-captain",
+        "association": "CONTRIBUTOR",
+        "url": "https://github.com/oxc-project/oxc/issues/31375#issuecomment-7711871638",
+        "createdAt": "2026-12-14T19:51:26Z",
+        "reactions": 0,
+        "excerpt": "- **Reproduced:** Yes\n- **Exploration:** Yes — [View branch](https://github.com/oxc-project/oxc/compare/triagebot/fix-31375?expand=1)\n- **Unit Test:** Yes — `test_line_separated_groups_fix` in `crates/oxc_linter/src/rules/eslint/sort_keys.rs`, plus new pass/fail regressions and an updated snapshot\n- **Priority:** **Priority P3: Narrow or low-impact issue.** This affects only the autofix of a single lint rule option (`eslint/sort-keys` with `allowLineSeparatedGroups: true`); detection works correctly, no correctness or data issue is involved, and a workaround exists (removing the blank line or disabling the option, though both sacrifice the grouping).\n\nThe rule's detection\n…",
+        "signals": [
+          "says workaround",
+          "suggests a fix",
+          "has code"
+        ]
+      }
+    },
+    {
+      "id": "oxc-project/oxc#31470",
+      "ecosystem": "npm",
+      "package": "@oxlint/plugins",
+      "version": "1.98.0",
+      "issue": {
+        "number": 31470,
+        "title": "linter: `vitest/prefer-strict-equal` does not report for `expect.poll`",
+        "url": "https://github.com/oxc-project/oxc/issues/31470",
+        "createdAt": "2026-12-16T09:14:53Z",
+        "updatedAt": "2026-12-16T09:32:42Z",
+        "author": "sapphi-red",
+        "labels": [
+          "A-linter",
+          "triage: fix verified",
+          "- P3"
+        ],
+        "reactions": 0,
+        "comments": 1
+      },
+      "evidence": {
+        "strength": "weak",
+        "where": "comment",
+        "kind": "template",
+        "quote": "`Version: 1.98.0` (dev build).",
+        "by": "oxc-captain",
+        "notes": [
+          "monorepo issue that never names @oxlint/plugins"
+        ]
+      },
+      "symbols": [
+        {
+          "name": "expect",
+          "score": 1,
+          "sources": [
+            "title",
+            "span"
+          ]
+        },
+        {
+          "name": "expect.poll",
+          "score": 1,
+          "sources": [
+            "title",
+            "span"
+          ]
+        },
+        {
+          "name": "poll",
+          "score": 1,
+          "sources": [
+            "title",
+            "span"
+          ]
+        },
+        {
+          "name": "vitest",
+          "score": 1,
+          "sources": [
+            "title"
+          ]
+        },
+        {
+          "name": "expect.toEqual",
+          "score": 0.7,
+          "sources": [
+            "span"
+          ]
+        },
+        {
+          "name": "toEqual",
+          "score": 0.7,
+          "sources": [
+            "span"
+          ]
+        }
+      ],
+      "workaround": {
+        "kind": "workaround",
+        "author": "oxc-captain",
+        "association": "CONTRIBUTOR",
+        "url": "https://github.com/oxc-project/oxc/issues/31470#issuecomment-7765847075",
+        "createdAt": "2026-12-16T09:32:30Z",
+        "reactions": 0,
+        "excerpt": "- **Reproduced:** Yes\n- **Exploration:** Yes — [View branch](https://github.com/oxc-project/oxc/compare/triagebot/fix-31470?expand=1)\n- **Unit Test:** Yes — regression cases added to the inline `Tester` in `crates/oxc_linter/src/rules/vitest/prefer_strict_equal.rs`\n- **Priority:** **P3: Narrow or low-impact issue.** This is a lint false negative (missed diagnostics) affecting only assertions wrapped in Vitest's `expect.poll`/`expect.soft`/`expect.element` API calls, across the ~26 rules built on the shared jest matcher parser. It doesn't corrupt code or affect correctness of user programs, and the direct `expect(...).toEqual(...)` form still works, but it silently diverges from upstream\n…",
+        "signals": [
+          "suggests an alternative",
+          "suggests a fix",
+          "has code"
+        ]
+      }
+    },
+    {
+      "id": "oxc-project/oxc#31599",
+      "ecosystem": "npm",
+      "package": "@oxlint/plugins",
+      "version": "1.98.0",
+      "issue": {
+        "number": 31599,
+        "title": "linter/lsp: source.fixAll.oxc on save returns nothing when the save changes the document first (e.g. EditorConfig final newline)",
+        "url": "https://github.com/oxc-project/oxc/issues/31599",
+        "createdAt": "2026-12-18T07:51:11Z",
+        "updatedAt": "2026-12-18T08:09:43Z",
+        "author": "difosfor",
+        "labels": [
+          "A-linter",
+          "A-editor",
+          "triage: fix verified",
+          "- P2"
+        ],
+        "reactions": 0,
+        "comments": 1
+      },
+      "evidence": {
+        "strength": "weak",
+        "where": "body",
+        "kind": "plain",
+        "quote": "1.98.0 (via Vite+ 1.11.0, VS Code oxc extension 1.64.2)",
+        "notes": [
+          "monorepo issue that never names @oxlint/plugins"
+        ]
+      },
+      "symbols": [
+        {
+          "name": "EditorConfig",
+          "score": 1,
+          "sources": [
+            "title"
+          ]
+        },
+        {
+          "name": "fixAll",
+          "score": 1,
+          "sources": [
+            "title"
+          ]
+        },
+        {
+          "name": "source",
+          "score": 1,
+          "sources": [
+            "title"
+          ]
+        },
+        {
+          "name": "source.fixAll",
+          "score": 1,
+          "sources": [
+            "title"
+          ]
+        }
+      ],
+      "workaround": {
+        "kind": "workaround",
+        "author": "oxc-captain",
+        "association": "CONTRIBUTOR",
+        "url": "https://github.com/oxc-project/oxc/issues/31599#issuecomment-7834484035",
+        "createdAt": "2026-12-18T08:09:23Z",
+        "reactions": 0,
+        "excerpt": "- **Reproduced:** Yes\n- **Exploration:** Yes — [View branch](https://github.com/oxc-project/oxc/compare/triagebot/fix-31599?expand=1)\n- **Unit Test:** Yes — `test_code_action_fix_all_after_document_change` in `apps/oxlint/src/lsp/server_linter.rs`\n- **Priority:** **Priority P2: Has Workaround.** This silently breaks the advertised `source.fixAll.oxc` on-save autofix for all pull-diagnostics clients whenever a save participant (e.g. EditorConfig's final newline) edits the document first, which is a common setup; the workaround — pressing save a second time — is non-obvious to users, but it keeps this from being higher priority.\n\nThe root cause is an interaction between two intentional\n…",
+        "signals": [
+          "says workaround",
+          "suggests a fix",
+          "has code"
+        ]
+      }
+    },
+    {
+      "id": "commitizen/cz-cli#1007",
+      "ecosystem": "npm",
+      "package": "commitizen",
+      "version": "4.3.1",
+      "issue": {
+        "number": 1007,
+        "title": "tmp allows arbitrary temporary file / directory write via symbolic link `dir` parameter",
+        "url": "https://github.com/commitizen/cz-cli/issues/1007",
+        "createdAt": "2025-08-08T04:21:14Z",
+        "updatedAt": "2025-08-11T00:17:15Z",
+        "author": "nbouvrette",
+        "labels": [],
+        "reactions": 9,
+        "comments": 2
+      },
+      "evidence": {
+        "strength": "strong",
+        "where": "body",
+        "kind": "adjacent",
+        "quote": "├─┬ commitizen@4.3.1"
+      },
+      "symbols": [
+        {
+          "name": "inquire",
+          "score": 0.7,
+          "sources": [
+            "span"
+          ]
+        },
+        {
+          "name": "inquirer",
+          "score": 0.7,
+          "sources": [
+            "span"
+          ]
+        },
+        {
+          "name": "dir",
+          "score": 0.35,
+          "sources": [
+            "title"
+          ]
+        }
+      ],
+      "workaround": {
+        "kind": "workaround",
+        "author": "micchickenburger",
+        "association": "NONE",
+        "url": "https://github.com/commitizen/cz-cli/issues/1007#issuecomment-3172993005",
+        "createdAt": "2025-08-11T00:17:15Z",
+        "reactions": 8,
+        "excerpt": "`npm audit` can't be used because commitizen is pinned to the vulnerable version: https://github.com/commitizen/cz-cli/blob/master/package.json#L84",
+        "signals": [
+          "suggests pinning a version",
+          "8 reactions"
+        ]
+      }
+    },
+    {
+      "id": "commitizen/cz-conventional-changelog#193",
+      "ecosystem": "npm",
+      "package": "cz-conventional-changelog",
+      "version": "3.3.0",
+      "issue": {
+        "number": 193,
+        "title": "Vulnerability warnings with ansi-regex and minimist",
+        "url": "https://github.com/commitizen/cz-conventional-changelog/issues/193",
+        "createdAt": "2022-04-28T19:54:21Z",
+        "updatedAt": "2022-07-26T04:21:59Z",
+        "author": "Blackbaud-SteveBrush",
+        "labels": [],
+        "reactions": 25,
+        "comments": 11
+      },
+      "evidence": {
+        "strength": "medium",
+        "where": "body",
+        "kind": "plain",
+        "quote": "I'm seeing a few vulnerability warnings after installing `3.3.0`, namely with `ansi-regex` and `minimist`."
+      },
+      "symbols": [
+        {
+          "name": "minimist",
+          "score": 1,
+          "sources": [
+            "span",
+            "title"
+          ]
+        }
+      ],
+      "workaround": {
+        "kind": "workaround",
+        "author": "travi",
+        "association": "CONTRIBUTOR",
+        "url": "https://github.com/commitizen/cz-conventional-changelog/issues/193#issuecomment-1194925887",
+        "createdAt": "2022-07-26T02:39:48Z",
+        "reactions": 0,
+        "excerpt": "that statement was meant to clarify that i do think it is worthwhile for the change to be made in this project, even though there is a valid work around now available. \n\nregardless of whether i was a maintainer or not, please consider the service that maintainers of OSS provide for free in their spare time. being confrontational or acting entitled to their service can actively discourage them from spending effort on the tasks you would like to have completed, or even end up burning them out further than they may already be. i find `commitizen` to be an important project and would hate to see it end completely.",
+        "signals": [
+          "says workaround"
+        ]
+      }
+    },
+    {
+      "id": "fallow-rs/fallow#6902",
+      "ecosystem": "npm",
+      "package": "fallow",
+      "version": "3.58.0",
+      "issue": {
+        "number": 6902,
+        "title": "banned-effect: effect/String.repeat is classified as a process effect",
+        "url": "https://github.com/fallow-rs/fallow/issues/6902",
+        "createdAt": "2026-12-17T11:33:57Z",
+        "updatedAt": "2026-12-18T06:01:44Z",
+        "author": "BartWaardenburg",
+        "labels": [
+          "bug",
+          "type:correctness",
+          "priority:medium"
+        ],
+        "reactions": 0,
+        "comments": 0
+      },
+      "evidence": {
+        "strength": "strong",
+        "where": "body",
+        "kind": "adjacent",
+        "quote": "Verified on `fallow 3.58.0` (and earlier on `3.52.0` and `3.56.0`)."
+      },
+      "symbols": [
+        {
+          "name": "effect",
+          "score": 1,
+          "sources": [
+            "span",
+            "title"
+          ]
+        },
+        {
+          "name": "process",
+          "score": 1,
+          "sources": [
+            "span",
+            "title"
+          ]
+        },
+        {
+          "name": "repeat",
+          "score": 1,
+          "sources": [
+            "title",
+            "span"
+          ]
+        },
+        {
+          "name": "String.repeat",
+          "score": 1,
+          "sources": [
+            "title",
+            "span"
+          ]
+        },
+        {
+          "name": "child_process",
+          "score": 0.7,
+          "sources": [
+            "span"
+          ]
+        },
+        {
+          "name": "String",
+          "score": 0.35,
+          "sources": [
+            "title",
+            "span"
+          ]
+        },
+        {
+          "name": "node",
+          "score": 0.24,
+          "sources": [
+            "span"
+          ]
+        }
+      ]
+    },
+    {
+      "id": "fallow-rs/fallow#6923",
+      "ecosystem": "npm",
+      "package": "fallow",
+      "version": "3.58.0",
+      "issue": {
+        "number": 6923,
+        "title": "mutation: Bun runner, a strict child fails with `ENOENT reading \".../.fallow-mutation.<name>\"` when an instrumented file imports an instrumented file in a subfolder (3.58.0)",
+        "url": "https://github.com/fallow-rs/fallow/issues/6923",
+        "createdAt": "2026-12-18T00:45:47Z",
+        "updatedAt": "2026-12-18T06:01:34Z",
+        "author": "ismoiliy98",
+        "labels": [
+          "bug",
+          "priority:high",
+          "area:mutation"
+        ],
+        "reactions": 0,
+        "comments": 0
+      },
+      "evidence": {
+        "strength": "strong",
+        "where": "body",
+        "kind": "adjacent",
+        "quote": "fallow 3.58.0, Bun 1.4.5, macOS arm64."
+      },
+      "symbols": [
+        {
+          "name": "strict",
+          "score": 1,
+          "sources": [
+            "span",
+            "title"
+          ]
+        },
+        {
+          "name": "baseline_failures",
+          "score": 0.7,
+          "sources": [
+            "span"
+          ]
+        },
+        {
+          "name": "copy",
+          "score": 0.7,
+          "sources": [
+            "span"
+          ]
+        },
+        {
+          "name": "copyFileSync",
+          "score": 0.7,
+          "sources": [
+            "span"
+          ]
+        },
+        {
+          "name": "createMirror",
+          "score": 0.7,
+          "sources": [
+            "span"
+          ]
+        },
+        {
+          "name": "mirror",
+          "score": 0.7,
+          "sources": [
+            "span"
+          ]
+        },
+        {
+          "name": "objectLoader",
+          "score": 0.7,
+          "sources": [
+            "span"
+          ]
+        },
+        {
+          "name": "overlay",
+          "score": 0.7,
+          "sources": [
+            "span"
+          ]
+        },
+        {
+          "name": "overlayPath",
+          "score": 0.7,
+          "sources": [
+            "span"
+          ]
+        },
+        {
+          "name": "project",
+          "score": 0.7,
+          "sources": [
+            "span"
+          ]
+        },
+        {
+          "name": "realDir",
+          "score": 0.7,
+          "sources": [
+            "span"
+          ]
+        },
+        {
+          "name": "runtime",
+          "score": 0.7,
+          "sources": [
+            "span"
+          ]
+        },
+        {
+          "name": "serveBunOverlay",
+          "score": 0.7,
+          "sources": [
+            "span"
+          ]
+        },
+        {
+          "name": "message",
+          "score": 0.24,
+          "sources": [
+            "span"
+          ]
+        },
+        {
+          "name": "mjs",
+          "score": 0.24,
+          "sources": [
+            "span"
+          ]
+        },
+        {
+          "name": "require",
+          "score": 0.24,
+          "sources": [
+            "span"
+          ]
+        },
+        {
+          "name": "src",
+          "score": 0.24,
+          "sources": [
+            "span"
+          ]
+        },
+        {
+          "name": "sub",
+          "score": 0.24,
+          "sources": [
+            "span"
+          ]
+        }
+      ]
+    },
+    {
+      "id": "fallow-rs/fallow#6399",
+      "ecosystem": "npm",
+      "package": "fallow",
+      "version": "3.58.0",
+      "issue": {
+        "number": 6399,
+        "title": "Next major: gate default rule severities on measured precision",
+        "url": "https://github.com/fallow-rs/fallow/issues/6399",
+        "createdAt": "2026-12-14T07:25:00Z",
+        "updatedAt": "2026-12-15T18:36:33Z",
+        "author": "BartWaardenburg",
+        "labels": [
+          "enhancement",
+          "area:config",
+          "type:correctness",
+          "priority:high",
+          "status:major-version"
+        ],
+        "reactions": 0,
+        "comments": 1
+      },
+      "evidence": {
+        "strength": "medium",
+        "where": "body",
+        "kind": "plain",
+        "quote": "Measured on `v3.58.0`:"
+      },
+      "symbols": [
+        {
+          "name": "benchmarks",
+          "score": 0.7,
+          "sources": [
+            "span"
+          ]
+        },
+        {
+          "name": "crates",
+          "score": 0.7,
+          "sources": [
+            "span"
+          ]
+        },
+        {
+          "name": "rules",
+          "score": 0.7,
+          "sources": [
+            "span"
+          ]
+        },
+        {
+          "name": "rules.rs",
+          "score": 0.7,
+          "sources": [
+            "span"
+          ]
+        },
+        {
+          "name": "config",
+          "score": 0.24,
+          "sources": [
+            "span"
+          ]
+        },
+        {
+          "name": "error",
+          "score": 0.24,
+          "sources": [
+            "span"
+          ]
+        },
+        {
+          "name": "json",
+          "score": 0.24,
+          "sources": [
+            "span"
+          ]
+        },
+        {
+          "name": "md",
+          "score": 0.24,
+          "sources": [
+            "span"
+          ]
+        },
+        {
+          "name": "off",
+          "score": 0.24,
+          "sources": [
+            "span"
+          ]
+        },
+        {
+          "name": "rs",
+          "score": 0.24,
+          "sources": [
+            "span"
+          ]
+        },
+        {
+          "name": "src",
+          "score": 0.24,
+          "sources": [
+            "span"
+          ]
+        },
+        {
+          "name": "v3",
+          "score": 0.24,
+          "sources": [
+            "span"
+          ]
+        },
+        {
+          "name": "warn",
+          "score": 0.24,
+          "sources": [
+            "span"
+          ]
+        }
+      ],
+      "nonBug": true
+    },
+    {
+      "id": "evilmartians/lefthook#1354",
+      "ecosystem": "npm",
+      "package": "lefthook",
+      "version": "2.1.6",
+      "issue": {
+        "number": 1354,
+        "title": "Detect AI agents and change some behavior",
+        "url": "https://github.com/evilmartians/lefthook/issues/1354",
+        "createdAt": "2026-03-17T11:44:51Z",
+        "updatedAt": "2026-05-19T09:13:52Z",
+        "author": "takaram",
+        "labels": [
+          "feature request"
+        ],
+        "reactions": 3,
+        "comments": 1
+      },
+      "evidence": {
+        "strength": "medium",
+        "where": "comment",
+        "kind": "adjacent",
+        "quote": "Must be fixed by https://github.com/evilmartians/lefthook/issues/1392 in lefthook 2.1.6. @takaram could you please confirm?",
+        "by": "mrexox"
+      },
+      "symbols": [],
+      "nonBug": true,
+      "workaround": {
+        "kind": "workaround",
+        "author": "mrexox",
+        "association": "MEMBER",
+        "url": "https://github.com/evilmartians/lefthook/issues/1354#issuecomment-4486230843",
+        "createdAt": "2026-05-19T09:13:52Z",
+        "reactions": 0,
+        "excerpt": "Must be fixed by https://github.com/evilmartians/lefthook/issues/1392 in lefthook 2.1.6. @takaram could you please confirm?",
+        "signals": [
+          "fixed it by",
+          "by a member"
+        ]
+      }
+    },
+    {
+      "id": "oxc-project/oxc#31360",
+      "ecosystem": "npm",
+      "package": "oxlint",
+      "version": "1.98.0",
+      "issue": {
+        "number": 31360,
+        "title": "linter: `no-unused-private-class-members` reporting false positives for Typescript private members",
+        "url": "https://github.com/oxc-project/oxc/issues/31360",
+        "createdAt": "2026-12-14T17:07:40Z",
+        "updatedAt": "2026-12-14T17:27:49Z",
+        "author": "johnnybenson",
+        "labels": [
+          "A-linter",
+          "triage: fix verified",
+          "- P3"
+        ],
+        "reactions": 1,
+        "comments": 1
+      },
+      "evidence": {
+        "strength": "strong",
+        "where": "body",
+        "kind": "template",
+        "quote": "What version of Oxlint are you using? 1.98.0"
+      },
+      "symbols": [],
+      "workaround": {
+        "kind": "workaround",
+        "author": "oxc-captain",
+        "association": "CONTRIBUTOR",
+        "url": "https://github.com/oxc-project/oxc/issues/31360#issuecomment-7707858524",
+        "createdAt": "2026-12-14T17:27:38Z",
+        "reactions": 0,
+        "excerpt": "- **Reproduced:** Yes\n- **Exploration:** Yes — [View branch](https://github.com/oxc-project/oxc/compare/triagebot/fix-31360?expand=1)\n- **Unit Test:** Yes — `crates/oxc_linter/src/rules/eslint/no_unused_private_class_members.rs` (inline `Tester` pass/fail cases in the rule's `#[test] fn test()`)\n- **Priority:** **Priority P3: Narrow or low-impact issue.** The false positive only triggers on the narrow pattern of TypeScript `private` members accessed through dynamic computed keys (`this[key]`, template literals, concatenations), it only produces a lint diagnostic with no runtime impact, and there is a trivial workaround (disable the rule or use an inline `oxlint-disable`).\n\nThe rule's\n…",
+        "signals": [
+          "says workaround",
+          "has code"
+        ]
+      }
+    },
+    {
+      "id": "oxc-project/oxc#31538",
+      "ecosystem": "npm",
+      "package": "oxlint",
+      "version": "1.98.0",
+      "issue": {
+        "number": 31538,
+        "title": "linter: `no-unused-private-class-members` false positive when a TypeScript private member is read through a typed `this` in a non-arrow function",
+        "url": "https://github.com/oxc-project/oxc/issues/31538",
+        "createdAt": "2026-12-17T04:43:53Z",
+        "updatedAt": "2026-12-17T05:00:14Z",
+        "author": "johnjiang",
+        "labels": [
+          "A-linter",
+          "triage: fix verified",
+          "- P3"
+        ],
+        "reactions": 0,
+        "comments": 1
+      },
+      "evidence": {
+        "strength": "strong",
+        "where": "body",
+        "kind": "template",
+        "quote": "What version of Oxlint are you using? 1.98.0"
+      },
+      "symbols": [
+        {
+          "name": "TypeScript",
+          "score": 1,
+          "sources": [
+            "title"
+          ]
+        },
+        {
+          "name": "this.used",
+          "score": 0.7,
+          "sources": [
+            "span"
+          ]
+        },
+        {
+          "name": "used",
+          "score": 0.7,
+          "sources": [
+            "span"
+          ]
+        },
+        {
+          "name": "key",
+          "score": 0.24,
+          "sources": [
+            "span"
+          ]
+        },
+        {
+          "name": "name",
+          "score": 0.24,
+          "sources": [
+            "span"
+          ]
+        }
+      ],
+      "workaround": {
+        "kind": "workaround",
+        "author": "oxc-captain",
+        "association": "CONTRIBUTOR",
+        "url": "https://github.com/oxc-project/oxc/issues/31538#issuecomment-7795690224",
+        "createdAt": "2026-12-17T05:00:04Z",
+        "reactions": 0,
+        "excerpt": "- **Reproduced:** Yes\n- **Exploration:** Yes — [View branch](https://github.com/oxc-project/oxc/compare/triagebot/fix-31538?expand=1)\n- **Unit Test:** Yes — inline `Tester` pass cases in `crates/oxc_linter/src/rules/eslint/no_unused_private_class_members.rs` (issue reproduction, `function*`, `async function*`, and untyped nested-function variants)\n- **Priority P3: Narrow or low-impact issue.** This is a false positive in a single lint rule affecting only TypeScript `private` members read through a typed `this` in nested non-arrow functions — a fairly narrow pattern. Users can work around it by using arrow functions or disabling the rule, though generators (which have no arrow form) have no\n…",
+        "signals": [
+          "says workaround",
+          "has code"
+        ]
+      }
+    },
+    {
+      "id": "oxc-project/oxc#31547",
+      "ecosystem": "npm",
+      "package": "oxlint",
+      "version": "1.98.0",
+      "issue": {
+        "number": 31547,
+        "title": "linter: `no-unused-private-class-members` false positive when a TypeScript private member is read through a member-expression receiver (`this.parent.m()`)",
+        "url": "https://github.com/oxc-project/oxc/issues/31547",
+        "createdAt": "2026-12-17T08:37:21Z",
+        "updatedAt": "2026-12-17T08:55:38Z",
+        "author": "Smrtnyk",
+        "labels": [
+          "A-linter",
+          "triage: fix verified",
+          "- P2"
+        ],
+        "reactions": 0,
+        "comments": 1
+      },
+      "evidence": {
+        "strength": "strong",
+        "where": "body",
+        "kind": "template",
+        "quote": "What version of Oxlint are you using? 1.98.0 (also the latest on npm today)"
+      },
+      "symbols": [
+        {
+          "name": "parent",
+          "score": 1,
+          "sources": [
+            "title"
+          ]
+        },
+        {
+          "name": "this.parent",
+          "score": 1,
+          "sources": [
+            "title"
+          ]
+        },
+        {
+          "name": "TypeScript",
+          "score": 1,
+          "sources": [
+            "title"
+          ]
+        },
+        {
+          "name": "next",
+          "score": 0.24,
+          "sources": [
+            "span"
+          ]
+        },
+        {
+          "name": "o.next",
+          "score": 0.24,
+          "sources": [
+            "span"
+          ]
+        },
+        {
+          "name": "this.next",
+          "score": 0.24,
+          "sources": [
+            "span"
+          ]
+        },
+        {
+          "name": "tsc",
+          "score": 0.24,
+          "sources": [
+            "span"
+          ]
+        }
+      ],
+      "workaround": {
+        "kind": "workaround",
+        "author": "oxc-captain",
+        "association": "CONTRIBUTOR",
+        "url": "https://github.com/oxc-project/oxc/issues/31547#issuecomment-7800634035",
+        "createdAt": "2026-12-17T08:55:28Z",
+        "reactions": 0,
+        "excerpt": "- **Reproduced:** Yes\n- **Exploration:** Yes — [View branch](https://github.com/oxc-project/oxc/compare/triagebot/fix-31547?expand=1)\n- **Unit Test:** Yes — inline `Tester` pass/fail cases in `crates/oxc_linter/src/rules/eslint/no_unused_private_class_members.rs` (plus its updated snapshot)\n- **Priority:** **Priority P2: Has Workaround.** This is a confirmed false positive in a `recommended` correctness rule that produces a wrong error and can break CI runs that use `--deny`, so it warrants normal priority — though users can suppress it by disabling the rule or renaming/annotating members.\n\nThe rule's `resolve_receiver` in\n…",
+        "signals": [
+          "says workaround",
+          "suggests a fix",
+          "has code"
+        ]
+      }
+    },
+    {
+      "id": "oxc-project/oxc#31572",
+      "ecosystem": "npm",
+      "package": "oxlint",
+      "version": "1.98.0",
+      "issue": {
+        "number": 31572,
+        "title": "linter: block eslint-disable comments don't disable rules that report on the comment itself",
+        "url": "https://github.com/oxc-project/oxc/issues/31572",
+        "createdAt": "2026-12-17T16:47:56Z",
+        "updatedAt": "2026-12-17T17:21:20Z",
+        "author": "mattlewis92",
+        "labels": [
+          "A-linter",
+          "triage: fix verified",
+          "- P3"
+        ],
+        "reactions": 0,
+        "comments": 1
+      },
+      "evidence": {
+        "strength": "strong",
+        "where": "body",
+        "kind": "template",
+        "quote": "What version of Oxlint are you using? 1.98.0"
+      },
+      "symbols": [
+        {
+          "name": "comment_span",
+          "score": 0.7,
+          "sources": [
+            "span"
+          ]
+        },
+        {
+          "name": "comment_span.end",
+          "score": 0.7,
+          "sources": [
+            "span"
+          ]
+        },
+        {
+          "name": "crates",
+          "score": 0.7,
+          "sources": [
+            "span"
+          ]
+        },
+        {
+          "name": "disable_directives",
+          "score": 0.7,
+          "sources": [
+            "span"
+          ]
+        },
+        {
+          "name": "disable_directives.rs",
+          "score": 0.7,
+          "sources": [
+            "span"
+          ]
+        },
+        {
+          "name": "DisableDirectivesBuilder",
+          "score": 0.7,
+          "sources": [
+            "span"
+          ]
+        },
+        {
+          "name": "oxc_linter",
+          "score": 0.7,
+          "sources": [
+            "span"
+          ]
+        },
+        {
+          "name": "end",
+          "score": 0.24,
+          "sources": [
+            "span"
+          ]
+        },
+        {
+          "name": "rs",
+          "score": 0.24,
+          "sources": [
+            "span"
+          ]
+        },
+        {
+          "name": "src",
+          "score": 0.24,
+          "sources": [
+            "span"
+          ]
+        }
+      ],
+      "workaround": {
+        "kind": "workaround",
+        "author": "oxc-captain",
+        "association": "CONTRIBUTOR",
+        "url": "https://github.com/oxc-project/oxc/issues/31572#issuecomment-7814430097",
+        "createdAt": "2026-12-17T17:21:00Z",
+        "reactions": 0,
+        "excerpt": "- **Reproduced:** Yes\n- **Exploration:** Yes — [View branch](https://github.com/oxc-project/oxc/compare/triagebot/fix-31572?expand=1)\n- **Unit Test:** Yes — `crates/oxc_linter/src/disable_directives.rs` (three new inline tests in `mod tests`)\n- **Priority:** **Priority P3: Narrow or low-impact issue.** The divergence only surfaces when a rule reports a diagnostic inside its own `eslint-disable` comment — a self-referential pattern that today mainly arises with JS plugins like `eslint-comments/no-restricted-disable`, and there are easy workarounds (e.g. `eslint-disable-next-line`, which already matches ESLint).\n\nThe root cause is in `DisableDirectivesBuilder::build`\n…",
+        "signals": [
+          "says workaround",
+          "has code"
+        ]
+      }
+    },
+    {
+      "id": "oxc-project/oxc#16118",
+      "ecosystem": "npm",
+      "package": "oxlint",
+      "version": "1.98.0",
+      "issue": {
+        "number": 16118,
+        "title": "Linter: Apply fixes recursively",
+        "url": "https://github.com/oxc-project/oxc/issues/16118",
+        "createdAt": "2025-11-25T18:30:12Z",
+        "updatedAt": "2026-12-18T07:37:05Z",
+        "author": "overlookmotel",
+        "labels": [
+          "A-linter"
+        ],
+        "reactions": 22,
+        "comments": 6
+      },
+      "evidence": {
+        "strength": "medium",
+        "where": "comment",
+        "kind": "adjacent",
+        "quote": "Minimal repro with oxlint 1.98.0 and this `.oxlintrc.json`:",
+        "by": "difosfor"
+      },
+      "symbols": []
+    },
+    {
+      "id": "oxc-project/oxc#25543",
+      "ecosystem": "npm",
+      "package": "oxlint",
+      "version": "1.98.0",
+      "issue": {
+        "number": 25543,
+        "title": "linter: `no-unnecessary-type-assertion` flags inline cast for generic function parameter",
+        "url": "https://github.com/oxc-project/oxc/issues/25543",
+        "createdAt": "2026-08-12T11:41:52Z",
+        "updatedAt": "2026-12-16T23:07:03Z",
+        "author": "elusiveunit",
+        "labels": [
+          "A-linter"
+        ],
+        "reactions": 1,
+        "comments": 1
+      },
+      "evidence": {
+        "strength": "medium",
+        "where": "comment",
+        "kind": "adjacent",
+        "quote": "Still seeing this with Oxlint 1.98.0 and TypeScript 6.0.3 on macOS arm64. I reproduced the original example with all three of the following:",
+        "by": "danny-renick"
+      },
+      "symbols": [
+        {
+          "name": "Obj",
+          "score": 0.24,
+          "sources": [
+            "span"
+          ]
+        }
+      ]
+    },
+    {
+      "id": "oxc-project/oxc#27718",
+      "ecosystem": "npm",
+      "package": "oxlint",
+      "version": "1.98.0",
+      "issue": {
+        "number": 27718,
+        "title": "linter: unicorn/throw-new-error false positive (and breaking fix) on Effect 4 Schema.TaggedError / Schema.Error",
+        "url": "https://github.com/oxc-project/oxc/issues/27718",
+        "createdAt": "2026-10-15T07:08:16Z",
+        "updatedAt": "2026-12-16T17:46:35Z",
+        "author": "mikirejf",
+        "labels": [
+          "A-linter"
+        ],
+        "reactions": 0,
+        "comments": 1
+      },
+      "evidence": {
+        "strength": "medium",
+        "where": "comment",
+        "kind": "adjacent",
+        "quote": "This still reproduces on oxlint 1.98.0.",
+        "by": "magnesae"
+      },
+      "symbols": [
+        {
+          "name": "Schema.TaggedError",
+          "score": 1,
+          "sources": [
+            "title",
+            "span"
+          ]
+        },
+        {
+          "name": "TaggedError",
+          "score": 1,
+          "sources": [
+            "title",
+            "span"
+          ]
+        },
+        {
+          "name": "unicorn",
+          "score": 1,
+          "sources": [
+            "span",
+            "title"
+          ]
+        },
+        {
+          "name": "Data.TaggedError",
+          "score": 0.7,
+          "sources": [
+            "span"
+          ]
+        },
+        {
+          "name": "is_data_tagged_error",
+          "score": 0.7,
+          "sources": [
+            "span"
+          ]
+        },
+        {
+          "name": "plugins",
+          "score": 0.7,
+          "sources": [
+            "span"
+          ]
+        },
+        {
+          "name": "rules",
+          "score": 0.7,
+          "sources": [
+            "span"
+          ]
+        },
+        {
+          "name": "error",
+          "score": 0.35,
+          "sources": [
+            "span",
+            "title"
+          ]
+        },
+        {
+          "name": "Schema",
+          "score": 0.35,
+          "sources": [
+            "title",
+            "span"
+          ]
+        },
+        {
+          "name": "Data",
+          "score": 0.24,
+          "sources": [
+            "span"
+          ]
+        }
+      ]
+    },
+    {
+      "id": "oxc-project/oxc#31459",
+      "ecosystem": "npm",
+      "package": "oxlint",
+      "version": "1.98.0",
+      "issue": {
+        "number": 31459,
+        "title": "linter: import/no-cycle reports type-only `export type * from` re-exports, even with ignoreTypes",
+        "url": "https://github.com/oxc-project/oxc/issues/31459",
+        "createdAt": "2026-12-16T02:07:18Z",
+        "updatedAt": "2026-12-16T02:21:24Z",
+        "author": "osnoser1",
+        "labels": [
+          "A-linter",
+          "triage: fix verified",
+          "- P3"
+        ],
+        "reactions": 0,
+        "comments": 1
+      },
+      "evidence": {
+        "strength": "medium",
+        "where": "comment",
+        "kind": "adjacent",
+        "quote": "- Tool: local dev build via `cargo run -p oxlint` (crate version 1.98.0)",
+        "by": "oxc-captain"
+      },
+      "symbols": [
+        {
+          "name": "ignoreTypes",
+          "score": 1,
+          "sources": [
+            "title",
+            "span"
+          ]
+        }
+      ],
+      "workaround": {
+        "kind": "workaround",
+        "author": "oxc-captain",
+        "association": "CONTRIBUTOR",
+        "url": "https://github.com/oxc-project/oxc/issues/31459#issuecomment-7756847172",
+        "createdAt": "2026-12-16T02:21:16Z",
+        "reactions": 0,
+        "excerpt": "- **Reproduced:** Yes\n- **Exploration:** Yes — [View branch](https://github.com/oxc-project/oxc/compare/triagebot/fix-31459?expand=1)\n- **Unit Test:** Yes — `crates/oxc_linter/src/rules/import/no_cycle.rs` (inline `Tester` cases, plus fixture `crates/oxc_linter/fixtures/import/cycles/typescript/ts-types-star-re-exporting-type.ts` and the `import_no_cycle` snapshot)\n- **Priority:** **P3: Narrow or low-impact issue.** A confirmed false positive, but it only affects `import/no-cycle` users whose modules cycle through the `export type * from` form (TypeScript 5.0+), and the reporter's workaround — rewriting as `export type { X } from` — is simple and emits identical JavaScript.\n\nThe type-only\n…",
+        "signals": [
+          "says workaround",
+          "has code"
+        ]
+      }
+    },
+    {
+      "id": "oxc-project/oxc#31470",
+      "ecosystem": "npm",
+      "package": "oxlint",
+      "version": "1.98.0",
+      "issue": {
+        "number": 31470,
+        "title": "linter: `vitest/prefer-strict-equal` does not report for `expect.poll`",
+        "url": "https://github.com/oxc-project/oxc/issues/31470",
+        "createdAt": "2026-12-16T09:14:53Z",
+        "updatedAt": "2026-12-16T09:32:42Z",
+        "author": "sapphi-red",
+        "labels": [
+          "A-linter",
+          "triage: fix verified",
+          "- P3"
+        ],
+        "reactions": 0,
+        "comments": 1
+      },
+      "evidence": {
+        "strength": "medium",
+        "where": "comment",
+        "kind": "template",
+        "quote": "`Version: 1.98.0` (dev build).",
+        "by": "oxc-captain"
+      },
+      "symbols": [
+        {
+          "name": "expect",
+          "score": 1,
+          "sources": [
+            "title",
+            "span"
+          ]
+        },
+        {
+          "name": "expect.poll",
+          "score": 1,
+          "sources": [
+            "title",
+            "span"
+          ]
+        },
+        {
+          "name": "poll",
+          "score": 1,
+          "sources": [
+            "title",
+            "span"
+          ]
+        },
+        {
+          "name": "vitest",
+          "score": 1,
+          "sources": [
+            "title"
+          ]
+        },
+        {
+          "name": "expect.toEqual",
+          "score": 0.7,
+          "sources": [
+            "span"
+          ]
+        },
+        {
+          "name": "toEqual",
+          "score": 0.7,
+          "sources": [
+            "span"
+          ]
+        }
+      ],
+      "workaround": {
+        "kind": "workaround",
+        "author": "oxc-captain",
+        "association": "CONTRIBUTOR",
+        "url": "https://github.com/oxc-project/oxc/issues/31470#issuecomment-7765847075",
+        "createdAt": "2026-12-16T09:32:30Z",
+        "reactions": 0,
+        "excerpt": "- **Reproduced:** Yes\n- **Exploration:** Yes — [View branch](https://github.com/oxc-project/oxc/compare/triagebot/fix-31470?expand=1)\n- **Unit Test:** Yes — regression cases added to the inline `Tester` in `crates/oxc_linter/src/rules/vitest/prefer_strict_equal.rs`\n- **Priority:** **P3: Narrow or low-impact issue.** This is a lint false negative (missed diagnostics) affecting only assertions wrapped in Vitest's `expect.poll`/`expect.soft`/`expect.element` API calls, across the ~26 rules built on the shared jest matcher parser. It doesn't corrupt code or affect correctness of user programs, and the direct `expect(...).toEqual(...)` form still works, but it silently diverges from upstream\n…",
+        "signals": [
+          "suggests an alternative",
+          "suggests a fix",
+          "has code"
+        ]
+      }
+    },
+    {
+      "id": "oxc-project/oxc#31566",
+      "ecosystem": "npm",
+      "package": "oxlint",
+      "version": "1.98.0",
+      "issue": {
+        "number": 31566,
+        "title": "linter/lsp: run: \"onSave\" is ignored when the client uses pull diagnostics (lints on every edit)",
+        "url": "https://github.com/oxc-project/oxc/issues/31566",
+        "createdAt": "2026-12-17T14:54:09Z",
+        "updatedAt": "2026-12-17T15:19:28Z",
+        "author": "PolyFlyx-EFerry",
+        "labels": [
+          "A-linter",
+          "A-editor",
+          "triage: fix verified",
+          "- P2"
+        ],
+        "reactions": 0,
+        "comments": 1
+      },
+      "evidence": {
+        "strength": "medium",
+        "where": "comment",
+        "kind": "template",
+        "quote": "- Server version reported by `--version`: 1.98.0 (repository build; issue reported on release 1.94.0)",
+        "by": "oxc-captain"
+      },
+      "symbols": [
+        {
+          "name": "diagnostics",
+          "score": 1,
+          "sources": [
+            "span",
+            "title"
+          ]
+        },
+        {
+          "name": "onSave",
+          "score": 1,
+          "sources": [
+            "title",
+            "span"
+          ]
+        },
+        {
+          "name": "cancelRequest",
+          "score": 0.7,
+          "sources": [
+            "span"
+          ]
+        },
+        {
+          "name": "diagnostic",
+          "score": 0.7,
+          "sources": [
+            "span"
+          ]
+        },
+        {
+          "name": "diagnosticProvider",
+          "score": 0.7,
+          "sources": [
+            "span"
+          ]
+        },
+        {
+          "name": "diagnosticPullOptions",
+          "score": 0.7,
+          "sources": [
+            "span"
+          ]
+        },
+        {
+          "name": "diagnostics.lsp_pull_diagnostics",
+          "score": 0.7,
+          "sources": [
+            "span"
+          ]
+        },
+        {
+          "name": "diagnostics.refreshSupport",
+          "score": 0.7,
+          "sources": [
+            "span"
+          ]
+        },
+        {
+          "name": "did_change",
+          "score": 0.7,
+          "sources": [
+            "span"
+          ]
+        },
+        {
+          "name": "did_save",
+          "score": 0.7,
+          "sources": [
+            "span"
+          ]
+        },
+        {
+          "name": "enabled",
+          "score": 0.7,
+          "sources": [
+            "span"
+          ]
+        },
+        {
+          "name": "lint.run",
+          "score": 0.7,
+          "sources": [
+            "span"
+          ]
+        },
+        {
+          "name": "lsp_pull_diagnostics",
+          "score": 0.7,
+          "sources": [
+            "span"
+          ]
+        },
+        {
+          "name": "lsp_pull_diagnostics.enabled",
+          "score": 0.7,
+          "sources": [
+            "span"
+          ]
+        },
+        {
+          "name": "onChange",
+          "score": 0.7,
+          "sources": [
+            "span"
+          ]
+        },
+        {
+          "name": "OnSave",
+          "score": 0.7,
+          "sources": [
+            "span"
+          ]
+        },
+        {
+          "name": "onType",
+          "score": 0.7,
+          "sources": [
+            "span"
+          ]
+        },
+        {
+          "name": "OnType",
+          "score": 0.7,
+          "sources": [
+            "span"
+          ]
+        },
+        {
+          "name": "refresh",
+          "score": 0.7,
+          "sources": [
+            "span"
+          ]
+        },
+        {
+          "name": "refreshSupport",
+          "score": 0.7,
+          "sources": [
+            "span"
+          ]
+        },
+        {
+          "name": "resultId",
+          "score": 0.7,
+          "sources": [
+            "span"
+          ]
+        },
+        {
+          "name": "run_diagnostic_on_change",
+          "score": 0.7,
+          "sources": [
+            "span"
+          ]
+        },
+        {
+          "name": "run_diagnostic_on_save",
+          "score": 0.7,
+          "sources": [
+            "span"
+          ]
+        },
+        {
+          "name": "runTrigger",
+          "score": 0.7,
+          "sources": [
+            "span"
+          ]
+        },
+        {
+          "name": "shouldRequestDiagnostics",
+          "score": 0.7,
+          "sources": [
+            "span"
+          ]
+        },
+        {
+          "name": "textDocument",
+          "score": 0.7,
+          "sources": [
+            "span"
+          ]
+        },
+        {
+          "name": "textDocument.diagnostic",
+          "score": 0.7,
+          "sources": [
+            "span"
+          ]
+        },
+        {
+          "name": "this.runTrigger",
+          "score": 0.7,
+          "sources": [
+            "span"
+          ]
+        },
+        {
+          "name": "typeAware",
+          "score": 0.7,
+          "sources": [
+            "span"
+          ]
+        },
+        {
+          "name": "unchanged",
+          "score": 0.7,
+          "sources": [
+            "span"
+          ]
+        },
+        {
+          "name": "workspace",
+          "score": 0.7,
+          "sources": [
+            "span"
+          ]
+        },
+        {
+          "name": "workspace.diagnostics",
+          "score": 0.7,
+          "sources": [
+            "span"
+          ]
+        },
+        {
+          "name": "run",
+          "score": 0.35,
+          "sources": [
+            "span",
+            "title"
+          ]
+        },
+        {
+          "name": "lint",
+          "score": 0.24,
+          "sources": [
+            "span"
+          ]
+        },
+        {
+          "name": "self.run",
+          "score": 0.24,
+          "sources": [
+            "span"
+          ]
+        },
+        {
+          "name": "zed",
+          "score": 0.24,
+          "sources": [
+            "span"
+          ]
+        }
+      ],
+      "workaround": {
+        "kind": "workaround",
+        "author": "PolyFlyx-EFerry",
+        "association": "NONE",
+        "url": "https://github.com/oxc-project/oxc/issues/31566",
+        "createdAt": "2026-12-17T14:54:09Z",
+        "reactions": 0,
+        "excerpt": "### Workaround\n\nTurn off pull diagnostics in the client (Zed: `\"diagnostics\": { \"lsp_pull_diagnostics\": { \"enabled\": false } }`). The server then falls back to push mode and respects `onSave`. This setting affects every language server, not just oxlint.\n\n### Related\n\n- #29100: outdated lints are never cancelled (`$/cancelRequest` is ignored), so lints triggered on every edit pile up. That issue suggests `\"run\": \"onSave\"` as a workaround, but because of this bug it has no effect for clients that pull diagnostics, including Zed's default setup and the #29100 repro client.\n- #27736: the language server starts a new tsgolint process for every lint, which makes this bug expensive with\n…",
+        "signals": [
+          "says workaround",
+          "suggests a fix",
+          "has code"
+        ]
+      }
+    },
+    {
+      "id": "oxc-project/oxc#31599",
+      "ecosystem": "npm",
+      "package": "oxlint",
+      "version": "1.98.0",
+      "issue": {
+        "number": 31599,
+        "title": "linter/lsp: source.fixAll.oxc on save returns nothing when the save changes the document first (e.g. EditorConfig final newline)",
+        "url": "https://github.com/oxc-project/oxc/issues/31599",
+        "createdAt": "2026-12-18T07:51:11Z",
+        "updatedAt": "2026-12-18T08:09:43Z",
+        "author": "difosfor",
+        "labels": [
+          "A-linter",
+          "A-editor",
+          "triage: fix verified",
+          "- P2"
+        ],
+        "reactions": 0,
+        "comments": 1
+      },
+      "evidence": {
+        "strength": "medium",
+        "where": "body",
+        "kind": "plain",
+        "quote": "1.98.0 (via Vite+ 1.11.0, VS Code oxc extension 1.64.2)"
+      },
+      "symbols": [
+        {
+          "name": "EditorConfig",
+          "score": 1,
+          "sources": [
+            "title"
+          ]
+        },
+        {
+          "name": "fixAll",
+          "score": 1,
+          "sources": [
+            "title"
+          ]
+        },
+        {
+          "name": "source",
+          "score": 1,
+          "sources": [
+            "title"
+          ]
+        },
+        {
+          "name": "source.fixAll",
+          "score": 1,
+          "sources": [
+            "title"
+          ]
+        }
+      ],
+      "workaround": {
+        "kind": "workaround",
+        "author": "oxc-captain",
+        "association": "CONTRIBUTOR",
+        "url": "https://github.com/oxc-project/oxc/issues/31599#issuecomment-7834484035",
+        "createdAt": "2026-12-18T08:09:23Z",
+        "reactions": 0,
+        "excerpt": "- **Reproduced:** Yes\n- **Exploration:** Yes — [View branch](https://github.com/oxc-project/oxc/compare/triagebot/fix-31599?expand=1)\n- **Unit Test:** Yes — `test_code_action_fix_all_after_document_change` in `apps/oxlint/src/lsp/server_linter.rs`\n- **Priority:** **Priority P2: Has Workaround.** This silently breaks the advertised `source.fixAll.oxc` on-save autofix for all pull-diagnostics clients whenever a save participant (e.g. EditorConfig's final newline) edits the document first, which is a common setup; the workaround — pressing save a second time — is non-obvious to users, but it keeps this from being higher priority.\n\nThe root cause is an interaction between two intentional\n…",
+        "signals": [
+          "says workaround",
+          "suggests a fix",
+          "has code"
+        ]
+      }
+    },
+    {
+      "id": "oxc-project/oxc#17390",
+      "ecosystem": "npm",
+      "package": "oxlint",
+      "version": "1.98.0",
+      "issue": {
+        "number": 17390,
+        "title": "Support `Linter` API",
+        "url": "https://github.com/oxc-project/oxc/issues/17390",
+        "createdAt": "2025-12-27T14:56:50Z",
+        "updatedAt": "2026-12-14T20:22:49Z",
+        "author": "kazupon",
+        "labels": [
+          "A-linter"
+        ],
+        "reactions": 8,
+        "comments": 8
+      },
+      "evidence": {
+        "strength": "weak",
+        "where": "comment",
+        "kind": "plain",
+        "quote": "com/oxc-project/oxc/blob/30535c8ce65b/apps/oxlint/src-js/package/rule_tester.ts#L504-L509)). Its internal `lint()` already does the rest: it parses the source i",
+        "by": "jasonkuhrt",
+        "notes": [
+          "monorepo issue that never names oxlint"
+        ]
+      },
+      "symbols": [
+        {
+          "name": "Linter",
+          "score": 1,
+          "sources": [
+            "title",
+            "span"
+          ]
+        },
+        {
+          "name": "RuleTester",
+          "score": 0.7,
+          "sources": [
+            "span"
+          ]
+        }
+      ]
+    },
+    {
+      "id": "oxc-project/oxc#31375",
+      "ecosystem": "npm",
+      "package": "oxlint",
+      "version": "1.98.0",
+      "issue": {
+        "number": 31375,
+        "title": "linter: autofix \"eslint/sort-keys\" within line-separted groups",
+        "url": "https://github.com/oxc-project/oxc/issues/31375",
+        "createdAt": "2026-12-14T19:25:00Z",
+        "updatedAt": "2026-12-14T19:51:39Z",
+        "author": "clearmoss",
+        "labels": [
+          "A-linter",
+          "triage: fix verified",
+          "- P3"
+        ],
+        "reactions": 0,
+        "comments": 1
+      },
+      "evidence": {
+        "strength": "weak",
+        "where": "comment",
+        "kind": "template",
+        "quote": "- Build: `cargo build -p oxlint` (dev profile), CLI reports `Version: 1.98.0`",
+        "by": "oxc-captain"
+      },
+      "symbols": [
+        {
+          "name": "allowLineSeparatedGroups",
+          "score": 0.7,
+          "sources": [
+            "span"
+          ]
+        }
+      ],
+      "workaround": {
+        "kind": "workaround",
+        "author": "oxc-captain",
+        "association": "CONTRIBUTOR",
+        "url": "https://github.com/oxc-project/oxc/issues/31375#issuecomment-7711871638",
+        "createdAt": "2026-12-14T19:51:26Z",
+        "reactions": 0,
+        "excerpt": "- **Reproduced:** Yes\n- **Exploration:** Yes — [View branch](https://github.com/oxc-project/oxc/compare/triagebot/fix-31375?expand=1)\n- **Unit Test:** Yes — `test_line_separated_groups_fix` in `crates/oxc_linter/src/rules/eslint/sort_keys.rs`, plus new pass/fail regressions and an updated snapshot\n- **Priority:** **Priority P3: Narrow or low-impact issue.** This affects only the autofix of a single lint rule option (`eslint/sort-keys` with `allowLineSeparatedGroups: true`); detection works correctly, no correctness or data issue is involved, and a workaround exists (removing the blank line or disabling the option, though both sacrifice the grouping).\n\nThe rule's detection\n…",
+        "signals": [
+          "says workaround",
+          "suggests a fix",
+          "has code"
+        ]
+      }
+    },
+    {
+      "id": "microsoft/TypeScript#63330",
+      "ecosystem": "npm",
+      "package": "typescript",
+      "version": "6.0.2",
+      "issue": {
+        "number": 63330,
+        "title": "[V6] `module` defaults is not `esnext`",
+        "url": "https://github.com/microsoft/TypeScript/issues/63330",
+        "createdAt": "2026-04-01T09:43:47Z",
+        "updatedAt": "2026-07-09T10:26:25Z",
+        "author": "regseb",
+        "labels": [
+          "Docs"
+        ],
+        "reactions": 6,
+        "comments": 7
+      },
+      "evidence": {
+        "strength": "strong",
+        "where": "body",
+        "kind": "adjacent",
+        "quote": "\"typescript\": \"6.0.2\""
+      },
+      "symbols": [
+        {
+          "name": "esnext",
+          "score": 1,
+          "sources": [
+            "title",
+            "span"
+          ]
+        },
+        {
+          "name": "CommonJS",
+          "score": 0.7,
+          "sources": [
+            "span"
+          ]
+        },
+        {
+          "name": "ES2015",
+          "score": 0.7,
+          "sources": [
+            "span"
+          ]
+        },
+        {
+          "name": "target",
+          "score": 0.7,
+          "sources": [
+            "span"
+          ]
+        },
+        {
+          "name": "module",
+          "score": 0.35,
+          "sources": [
+            "title",
+            "span"
+          ]
+        },
+        {
+          "name": "ES5",
+          "score": 0.24,
+          "sources": [
+            "span"
+          ]
+        },
+        {
+          "name": "ES6",
+          "score": 0.24,
+          "sources": [
+            "span"
+          ]
+        }
+      ],
+      "nonBug": true
+    },
+    {
+      "id": "microsoft/TypeScript#63852",
+      "ecosystem": "npm",
+      "package": "typescript",
+      "version": "6.0.2",
+      "issue": {
+        "number": 63852,
+        "title": "Local auto-imports disappear when a Yarn workspace dependency resolves a subpath back to the current project",
+        "url": "https://github.com/microsoft/TypeScript/issues/63852",
+        "createdAt": "2026-07-10T13:45:12Z",
+        "updatedAt": "2026-08-24T01:14:57Z",
+        "author": "sashamorozov",
+        "labels": [
+          "Needs Investigation"
+        ],
+        "reactions": 4,
+        "comments": 1
+      },
+      "evidence": {
+        "strength": "strong",
+        "where": "body",
+        "kind": "adjacent",
+        "quote": "The repository uses Yarn 4.13.0 with `nodeLinker: node-modules`, TypeScript 7.0.2, and TypeScript 6.0.2 as a control. The TypeScript packages use npm aliases on"
+      },
+      "symbols": [
+        {
+          "name": "demo",
+          "score": 0.7,
+          "sources": [
+            "span"
+          ]
+        },
+        {
+          "name": "LocalType",
+          "score": 0.7,
+          "sources": [
+            "span"
+          ]
+        },
+        {
+          "name": "localVal",
+          "score": 0.7,
+          "sources": [
+            "span"
+          ]
+        },
+        {
+          "name": "localValue",
+          "score": 0.7,
+          "sources": [
+            "span"
+          ]
+        },
+        {
+          "name": "node_modules",
+          "score": 0.7,
+          "sources": [
+            "span"
+          ]
+        },
+        {
+          "name": "packages",
+          "score": 0.7,
+          "sources": [
+            "span"
+          ]
+        },
+        {
+          "name": "src",
+          "score": 0.24,
+          "sources": [
+            "span"
+          ]
+        }
+      ]
+    },
+    {
+      "id": "microsoft/TypeScript#63382",
+      "ecosystem": "npm",
+      "package": "typescript",
+      "version": "6.0.2",
+      "issue": {
+        "number": 63382,
+        "title": "Typescript Server syntax highlighting bug: introduced by recent update",
+        "url": "https://github.com/microsoft/TypeScript/issues/63382",
+        "createdAt": "2026-04-08T18:22:31Z",
+        "updatedAt": "2026-04-14T16:29:14Z",
+        "author": "kidCaulfield",
+        "labels": [],
+        "reactions": 3,
+        "comments": 3
+      },
+      "evidence": {
+        "strength": "strong",
+        "where": "body",
+        "kind": "adjacent",
+        "quote": "- TypeScript: 6.0.2"
+      },
+      "symbols": [
+        {
+          "name": "common",
+          "score": 0.7,
+          "sources": [
+            "span"
+          ]
+        },
+        {
+          "name": "include",
+          "score": 0.7,
+          "sources": [
+            "span"
+          ]
+        },
+        {
+          "name": "IUser",
+          "score": 0.7,
+          "sources": [
+            "span"
+          ]
+        },
+        {
+          "name": "typeRoots",
+          "score": 0.7,
+          "sources": [
+            "span"
+          ]
+        },
+        {
+          "name": "src",
+          "score": 0.24,
+          "sources": [
+            "span"
+          ]
+        },
+        {
+          "name": "tsx",
+          "score": 0.24,
+          "sources": [
+            "span"
+          ]
+        },
+        {
+          "name": "types",
+          "score": 0.24,
+          "sources": [
+            "span"
+          ]
+        }
+      ],
+      "workaround": {
+        "kind": "workaround",
+        "author": "RyanCavanaugh",
+        "association": "MEMBER",
+        "url": "https://github.com/microsoft/TypeScript/issues/63382#issuecomment-4245536013",
+        "createdAt": "2026-04-14T16:29:14Z",
+        "reactions": 0,
+        "excerpt": "🤖 Thank you for your issue! I've done some analysis to help get you started. This response is automatically generated; feel free to 👍 or 👎 this comment according to its usefulness.\n\n## Possible Relevant FAQs\n\n### [How can I specify an `include`?](https://github.com/microsoft/TypeScript/wiki/FAQ#how-can-i-specify-an-include)\n\n`typeRoots` only tells the compiler where to look when it is already going to include a declaration file. Once an `include` array is present, the program is limited to the files that array matches. Because `src` is the sole entry, the declaration file that lives at `@types/common/index.d.ts` is not part of the program, so the server does not know about `IUser`.\n…",
+        "signals": [
+          "says workaround",
+          "temporary fix",
+          "has code",
+          "by a member"
+        ]
+      }
+    },
+    {
+      "id": "microsoft/TypeScript#63391",
+      "ecosystem": "npm",
+      "package": "typescript",
+      "version": "6.0.2",
+      "issue": {
+        "number": 63391,
+        "title": "The module namespace object returned by __importStar is not the same when import the same module multiple times",
+        "url": "https://github.com/microsoft/TypeScript/issues/63391",
+        "createdAt": "2026-04-12T08:20:50Z",
+        "updatedAt": "2026-08-20T21:31:24Z",
+        "author": "yanjiew1",
+        "labels": [
+          "Bug",
+          "Domain: JS Emit"
+        ],
+        "reactions": 1,
+        "comments": 2
+      },
+      "evidence": {
+        "strength": "strong",
+        "where": "body",
+        "kind": "template",
+        "quote": "- Version: 6.0.2"
+      },
+      "symbols": [
+        {
+          "name": "__importStar",
+          "score": 1,
+          "sources": [
+            "title",
+            "span"
+          ]
+        },
+        {
+          "name": "fs",
+          "score": 0.24,
+          "sources": [
+            "span"
+          ]
+        },
+        {
+          "name": "node",
+          "score": 0.24,
+          "sources": [
+            "span"
+          ]
+        },
+        {
+          "name": "require",
+          "score": 0.24,
+          "sources": [
+            "span"
+          ]
+        },
+        {
+          "name": "tsc",
+          "score": 0.24,
+          "sources": [
+            "span"
+          ]
+        }
+      ]
+    },
+    {
+      "id": "microsoft/TypeScript#63376",
+      "ecosystem": "npm",
+      "package": "typescript",
+      "version": "6.0.2",
+      "issue": {
+        "number": 63376,
+        "title": "TS2589 regression in 6.0: implements without type parameters causes excessive type instantiation when property uses concrete generic type",
+        "url": "https://github.com/microsoft/TypeScript/issues/63376",
+        "createdAt": "2026-04-08T21:03:34Z",
+        "updatedAt": "2026-04-09T20:55:16Z",
+        "author": "julienw",
+        "labels": [
+          "Fixed"
+        ],
+        "reactions": 0,
+        "comments": 5
+      },
+      "evidence": {
+        "strength": "strong",
+        "where": "body",
+        "kind": "template",
+        "quote": "- This changed between versions 5.9.3 and 6.0.2"
+      },
+      "symbols": []
+    },
+    {
+      "id": "microsoft/TypeScript#63378",
+      "ecosystem": "npm",
+      "package": "typescript",
+      "version": "6.0.2",
+      "issue": {
+        "number": 63378,
+        "title": "Object properties are inferred in the wrong order: should infer properties with `NoInfer<T>` AFTER properties with `T`",
+        "url": "https://github.com/microsoft/TypeScript/issues/63378",
+        "createdAt": "2026-04-09T11:28:26Z",
+        "updatedAt": "2026-04-14T16:29:11Z",
+        "author": "denis-migdal",
+        "labels": [
+          "Domain: check: Type Inference",
+          "Possible Improvement"
+        ],
+        "reactions": 0,
+        "comments": 2
+      },
+      "evidence": {
+        "strength": "strong",
+        "where": "body",
+        "kind": "template",
+        "quote": "🕗 Version & Regression Information Tested in 6.0.2 and nightly."
+      },
+      "symbols": [
+        {
+          "name": "NoInfer",
+          "score": 1,
+          "sources": [
+            "title",
+            "span"
+          ]
+        },
+        {
+          "name": "fooArgs",
+          "score": 0.7,
+          "sources": [
+            "span"
+          ]
+        }
+      ],
+      "workaround": {
+        "kind": "workaround",
+        "author": "denis-migdal",
+        "association": "NONE",
+        "url": "https://github.com/microsoft/TypeScript/issues/63378#issuecomment-4216001335",
+        "createdAt": "2026-04-09T16:55:12Z",
+        "reactions": 0,
+        "excerpt": "If I understand correctly, my issue is a little more specific as we have a `NoInfer<>` explicitly telling TS to not use it to infer.\n\nMaybe it can be viewed as a subcase that would be solved once the remaining cases of your issue are solved. But you could also say that my issue could be fixed independently.\n\nMaybe I do not use the proper terms.\n\nBut for example in my playground, if I move or comment out `attachController`:\n```ts\nfoo: (_i) => {}\n```\n…",
+        "signals": [
+          "reports it worked",
+          "has code"
+        ]
+      }
+    },
+    {
+      "id": "microsoft/TypeScript#63644",
+      "ecosystem": "npm",
+      "package": "typescript",
+      "version": "6.0.2",
+      "issue": {
+        "number": 63644,
+        "title": "In a class, an unique symbol attribute is sometime lost during incremental build",
+        "url": "https://github.com/microsoft/TypeScript/issues/63644",
+        "createdAt": "2026-07-14T12:21:09Z",
+        "updatedAt": "2026-08-07T18:19:13Z",
+        "author": "denis-migdal",
+        "labels": [
+          "Needs More Info"
+        ],
+        "reactions": 0,
+        "comments": 9
+      },
+      "evidence": {
+        "strength": "strong",
+        "where": "body",
+        "kind": "template",
+        "quote": "🕗 Version & Regression Information - Tested with 6.0.2 and 6.0.3"
+      },
+      "symbols": []
+    },
+    {
+      "id": "microsoft/TypeScript#64028",
+      "ecosystem": "npm",
+      "package": "typescript",
+      "version": "6.0.2",
+      "issue": {
+        "number": 64028,
+        "title": "TS5097 is not reported for `require()` in checked JS or for clause-less side-effect imports",
+        "url": "https://github.com/microsoft/TypeScript/issues/64028",
+        "createdAt": "2026-08-26T11:21:47Z",
+        "updatedAt": "2026-08-26T15:15:54Z",
+        "author": "ekazakov14",
+        "labels": [
+          "Bug"
+        ],
+        "reactions": 0,
+        "comments": 0
+      },
+      "evidence": {
+        "strength": "strong",
+        "where": "body",
+        "kind": "adjacent",
+        "quote": "Regression from `typescript@6.0.2` to `typescript@7.0.2`. Also reproduces on `@typescript/native-preview@7.0.0-dev.20260707.2` and on current `main`. node v24.1"
+      },
+      "symbols": [
+        {
+          "name": "CallExpression",
+          "score": 0.7,
+          "sources": [
+            "span"
+          ]
+        },
+        {
+          "name": "import.Thing",
+          "score": 0.7,
+          "sources": [
+            "span"
+          ]
+        },
+        {
+          "name": "IsEmittableImport",
+          "score": 0.7,
+          "sources": [
+            "span"
+          ]
+        },
+        {
+          "name": "Thing",
+          "score": 0.7,
+          "sources": [
+            "span"
+          ]
+        },
+        {
+          "name": "require",
+          "score": 0.35,
+          "sources": [
+            "title",
+            "span"
+          ]
+        },
+        {
+          "name": "main",
+          "score": 0.24,
+          "sources": [
+            "span"
+          ]
+        },
+        {
+          "name": "ts",
+          "score": 0.24,
+          "sources": [
+            "span"
+          ]
+        },
+        {
+          "name": "value",
+          "score": 0.24,
+          "sources": [
+            "span"
+          ]
+        }
+      ]
+    },
+    {
+      "id": "microsoft/TypeScript#64991",
+      "ecosystem": "npm",
+      "package": "typescript",
+      "version": "6.0.2",
+      "issue": {
+        "number": 64991,
+        "title": "`typescript/sync`: tuples and type literals from `checker.typeToTypeNode` print multi-line (SingleLine flag lost)",
+        "url": "https://github.com/microsoft/TypeScript/issues/64991",
+        "createdAt": "2026-10-28T09:57:36Z",
+        "updatedAt": "2026-11-02T20:16:22Z",
+        "author": "todor-a",
+        "labels": [
+          "Bug",
+          "Domain: API"
+        ],
+        "reactions": 0,
+        "comments": 0
+      },
+      "evidence": {
+        "strength": "strong",
+        "where": "body",
+        "kind": "template",
+        "quote": "- This changed between versions 6.0.2 (classic API) and 7.1.0-dev.20261027.1 (`typescript/sync`, gitHead 49e69830)"
+      },
+      "symbols": [
+        {
+          "name": "checker",
+          "score": 1,
+          "sources": [
+            "title"
+          ]
+        },
+        {
+          "name": "checker.typeToTypeNode",
+          "score": 1,
+          "sources": [
+            "title"
+          ]
+        },
+        {
+          "name": "createProgram",
+          "score": 1,
+          "sources": [
+            "span",
+            "code"
+          ]
+        },
+        {
+          "name": "printNode",
+          "score": 1,
+          "sources": [
+            "span",
+            "code"
+          ]
+        },
+        {
+          "name": "SingleLine",
+          "score": 1,
+          "sources": [
+            "title"
+          ]
+        },
+        {
+          "name": "sync",
+          "score": 1,
+          "sources": [
+            "title",
+            "span"
+          ]
+        },
+        {
+          "name": "typescript/sync",
+          "score": 1,
+          "sources": [
+            "import",
+            "title",
+            "span"
+          ]
+        },
+        {
+          "name": "typeToTypeNode",
+          "score": 1,
+          "sources": [
+            "title",
+            "span"
+          ]
+        },
+        {
+          "name": "createPrinter",
+          "score": 0.7,
+          "sources": [
+            "span"
+          ]
+        },
+        {
+          "name": "createPrinter.printNode",
+          "score": 0.7,
+          "sources": [
+            "span"
+          ]
+        },
+        {
+          "name": "EmitHint",
+          "score": 0.7,
+          "sources": [
+            "span"
+          ]
+        },
+        {
+          "name": "EmitHint.Unspecified",
+          "score": 0.7,
+          "sources": [
+            "span"
+          ]
+        },
+        {
+          "name": "getNodeCommonData",
+          "score": 0.7,
+          "sources": [
+            "span"
+          ]
+        },
+        {
+          "name": "multiLine",
+          "score": 0.7,
+          "sources": [
+            "span"
+          ]
+        },
+        {
+          "name": "neverAsciiEscape",
+          "score": 0.7,
+          "sources": [
+            "span"
+          ]
+        },
+        {
+          "name": "preserveSourceNewlines",
+          "score": 0.7,
+          "sources": [
+            "span"
+          ]
+        },
+        {
+          "name": "PrintNodeOptions",
+          "score": 0.7,
+          "sources": [
+            "span"
+          ]
+        },
+        {
+          "name": "setEmitFlags",
+          "score": 0.7,
+          "sources": [
+            "span"
+          ]
+        },
+        {
+          "name": "sourceFile",
+          "score": 0.7,
+          "sources": [
+            "span"
+          ]
+        },
+        {
+          "name": "terminateUnterminatedLiterals",
+          "score": 0.7,
+          "sources": [
+            "span"
+          ]
+        },
+        {
+          "name": "ts.createPrinter",
+          "score": 0.7,
+          "sources": [
+            "span"
+          ]
+        },
+        {
+          "name": "ts.createProgram",
+          "score": 0.7,
+          "sources": [
+            "span"
+          ]
+        },
+        {
+          "name": "ts.EmitHint",
+          "score": 0.7,
+          "sources": [
+            "span"
+          ]
+        },
+        {
+          "name": "typeToString",
+          "score": 0.7,
+          "sources": [
+            "span"
+          ]
+        },
+        {
+          "name": "Unspecified",
+          "score": 0.7,
+          "sources": [
+            "span"
+          ]
+        },
+        {
+          "name": "printer",
+          "score": 0.5,
+          "sources": [
+            "code"
+          ]
+        },
+        {
+          "name": "printer.printNode",
+          "score": 0.5,
+          "sources": [
+            "code"
+          ]
+        },
+        {
+          "name": "api",
+          "score": 0.24,
+          "sources": [
+            "span"
+          ]
+        },
+        {
+          "name": "dist",
+          "score": 0.24,
+          "sources": [
+            "span"
+          ]
+        },
+        {
+          "name": "node",
+          "score": 0.24,
+          "sources": [
+            "span"
+          ]
+        },
+        {
+          "name": "ts",
+          "score": 0.24,
+          "sources": [
+            "span"
+          ]
+        },
+        {
+          "name": "close",
+          "score": 0.18,
+          "sources": [
+            "code"
+          ]
+        },
+        {
+          "name": "API",
+          "score": 0.07,
+          "sources": [
+            "import"
+          ]
+        }
+      ],
+      "workaround": {
+        "kind": "workaround",
+        "author": "todor-a",
+        "association": "NONE",
+        "url": "https://github.com/microsoft/TypeScript/issues/64991",
+        "createdAt": "2026-10-28T09:57:36Z",
+        "reactions": 0,
+        "excerpt": "we generate a big `.ts` file of request/response types from `typeToTypeNode` output and are moving the generator from the 6.0 API to `typescript/sync`. this is the one difference we can't work around - every tuple and inline object type from the checker now takes several lines, and on one of our services ~14.5k of the 16k lines of the generated file change\n\nas far as we can see the node encoder only sends `multiLine` for blocks and object/array literals (`getNodeCommonData` in `dist/api/node/encoder.generated.js`), and `PrintNodeOptions` only has `preserveSourceNewlines`, `neverAsciiEscape` and `terminateUnterminatedLiterals`, so the client can't ask for single-line. keeping the node\n…",
+        "signals": [
+          "says workaround",
+          "has code"
+        ]
+      }
+    },
+    {
+      "id": "microsoft/TypeScript#65840",
+      "ecosystem": "npm",
+      "package": "typescript",
+      "version": "6.0.2",
+      "issue": {
+        "number": 65840,
+        "title": "A `with` statement after a bodiless ambient module declaration is parsed as import attributes",
+        "url": "https://github.com/microsoft/TypeScript/issues/65840",
+        "createdAt": "2026-12-07T16:33:19Z",
+        "updatedAt": "2026-12-07T19:24:15Z",
+        "author": "JLHwung",
+        "labels": [
+          "Bug"
+        ],
+        "reactions": 0,
+        "comments": 0
+      },
+      "evidence": {
+        "strength": "strong",
+        "where": "body",
+        "kind": "adjacent",
+        "quote": "Before 7.1 the statement was syntactically valid. TypeScript 6.0.2 with `alwaysStrict: false` reports only the semantic TS2410 for line 2, plus TS2322 for line "
+      },
+      "symbols": [
+        {
+          "name": "babel",
+          "score": 0.7,
+          "sources": [
+            "span"
+          ]
+        },
+        {
+          "name": "internal",
+          "score": 0.7,
+          "sources": [
+            "span"
+          ]
+        },
+        {
+          "name": "parseAmbientExternalModuleDeclaration",
+          "score": 0.7,
+          "sources": [
+            "span"
+          ]
+        },
+        {
+          "name": "parser",
+          "score": 0.7,
+          "sources": [
+            "span"
+          ]
+        },
+        {
+          "name": "parser.go",
+          "score": 0.7,
+          "sources": [
+            "span"
+          ]
+        },
+        {
+          "name": "go",
+          "score": 0.24,
+          "sources": [
+            "span"
+          ]
+        },
+        {
+          "name": "tsc",
+          "score": 0.24,
+          "sources": [
+            "span"
+          ]
+        }
+      ]
+    },
+    {
+      "id": "microsoft/TypeScript#62508",
+      "ecosystem": "npm",
+      "package": "typescript",
+      "version": "6.0.2",
+      "issue": {
+        "number": 62508,
+        "title": "6.0 Migration Guide",
+        "url": "https://github.com/microsoft/TypeScript/issues/62508",
+        "createdAt": "2025-09-29T16:37:33Z",
+        "updatedAt": "2026-09-30T06:41:10Z",
+        "author": "RyanCavanaugh",
+        "labels": [
+          "Discussion"
+        ],
+        "reactions": 68,
+        "comments": 32
+      },
+      "evidence": {
+        "strength": "medium",
+        "where": "comment",
+        "kind": "adjacent",
+        "quote": "when trying to upgrade typescript from 5.9.3 to 6.0.2.",
+        "by": "dskloetc"
+      },
+      "symbols": [],
+      "nonBug": true,
+      "workaround": {
+        "kind": "top-reply",
+        "author": "RyanCavanaugh",
+        "association": "MEMBER",
+        "url": "https://github.com/microsoft/TypeScript/issues/62508#issuecomment-3353185360",
+        "createdAt": "2025-09-30T17:35:12Z",
+        "reactions": 59,
+        "excerpt": "## `types` default is now `[]`\n\nWhat changed? In prior versions of TypeScript, TS would include *everything* in `node_modules/@types`, which was slow and often pulled in unrelated files. In 6.0, this behavior has been removed.\n\nModules which are imported via their names (e.g. `import _ from 'lodash'`) will still automatically be resolved, but libraries like Node and Jest which either only create global variables or present modules that aren't the same as the package name will not be present automatically.\n\nThe most common fix required is to add this to `\"compilerOptions\"`:\n```\n    \"types\": [\"node\"],\n```\n\nCommon symptoms: Can't resolve node modules like `fs` or `path`",
+        "signals": [
+          "has code",
+          "59 reactions",
+          "by a member"
+        ]
+      }
+    },
+    {
+      "id": "microsoft/TypeScript#63448",
+      "ecosystem": "npm",
+      "package": "typescript",
+      "version": "6.0.2",
+      "issue": {
+        "number": 63448,
+        "title": "`libReplacement: true` lookup folder should be configurable (via `typeRoots` ?)",
+        "url": "https://github.com/microsoft/TypeScript/issues/63448",
+        "createdAt": "2026-04-29T00:21:35Z",
+        "updatedAt": "2026-05-04T19:10:10Z",
+        "author": "freshp86",
+        "labels": [
+          "Suggestion",
+          "Awaiting More Feedback"
+        ],
+        "reactions": 1,
+        "comments": 5
+      },
+      "evidence": {
+        "strength": "medium",
+        "where": "body",
+        "kind": "plain",
+        "quote": "Reproducing on v 6.0.2. Did not try previous versions."
+      },
+      "symbols": [
+        {
+          "name": "typeRoots",
+          "score": 1,
+          "sources": [
+            "title",
+            "span"
+          ]
+        },
+        {
+          "name": "tsc",
+          "score": 0.24,
+          "sources": [
+            "span"
+          ]
+        },
+        {
+          "name": "types",
+          "score": 0.24,
+          "sources": [
+            "span"
+          ]
+        }
+      ]
+    },
+    {
+      "id": "microsoft/TypeScript#60756",
+      "ecosystem": "npm",
+      "package": "typescript",
+      "version": "6.0.2",
+      "issue": {
+        "number": 60756,
+        "title": "Typescript gets confused when renaming by only changing filename case of imported file on Windows",
+        "url": "https://github.com/microsoft/TypeScript/issues/60756",
+        "createdAt": "2024-12-13T10:23:56Z",
+        "updatedAt": "2026-09-19T09:18:50Z",
+        "author": "M393",
+        "labels": [
+          "Bug",
+          "Needs More Info",
+          "Domain: Module Resolution",
+          "Needs Human Review"
+        ],
+        "reactions": 0,
+        "comments": 2
+      },
+      "evidence": {
+        "strength": "medium",
+        "where": "comment",
+        "kind": "adjacent",
+        "quote": "Open this project in VSCode in Windows. (happens with typescript 5.7.2 and 6.0.2)",
+        "by": "M393"
+      },
+      "symbols": [
+        {
+          "name": "src",
+          "score": 0.24,
+          "sources": [
+            "span"
+          ]
+        },
+        {
+          "name": "test",
+          "score": 0.24,
+          "sources": [
+            "span"
+          ]
+        }
+      ]
+    },
+    {
+      "id": "microsoft/TypeScript#63456",
+      "ecosystem": "npm",
+      "package": "typescript",
+      "version": "6.0.2",
+      "issue": {
+        "number": 63456,
+        "title": "String.split() method's separator argument should allow undefined",
+        "url": "https://github.com/microsoft/TypeScript/issues/63456",
+        "createdAt": "2026-05-01T23:51:32Z",
+        "updatedAt": "2026-05-18T22:11:35Z",
+        "author": "JohanRonnblom",
+        "labels": [
+          "Suggestion",
+          "Awaiting More Feedback"
+        ],
+        "reactions": 0,
+        "comments": 5
+      },
+      "evidence": {
+        "strength": "medium",
+        "where": "body",
+        "kind": "plain",
+        "quote": "6.0.2"
+      },
+      "symbols": [
+        {
+          "name": "split",
+          "score": 1,
+          "sources": [
+            "title"
+          ]
+        },
+        {
+          "name": "String.split",
+          "score": 1,
+          "sources": [
+            "title"
+          ]
+        },
+        {
+          "name": "String",
+          "score": 0.35,
+          "sources": [
+            "title"
+          ]
+        }
+      ],
+      "workaround": {
+        "kind": "workaround",
+        "author": "jcalz",
+        "association": "CONTRIBUTOR",
+        "url": "https://github.com/microsoft/TypeScript/issues/63456#issuecomment-4366516491",
+        "createdAt": "2026-05-03T15:29:53Z",
+        "reactions": 1,
+        "excerpt": "If you want to see this in your own code base, you can use [declaration merging](https://www.typescriptlang.org/docs/handbook/declaration-merging.html#merging-interfaces) to add a call signature to `split` that allows `string | Regexp | undefined` or whatever you'd like. \n\nIf you want to see this in *everyone's* code base, then you'd need to argue that the change will, on average, be more beneficial than harmful, in real-world code. Like, you'd want to show that in the wild there are more *intentional* uses of an `undefined` separator than *accidental* ones. Otherwise this request looks like \"I have a niche use case I'd like to impose on everyone\".",
+        "signals": [
+          "suggests an alternative",
+          "1 reaction"
+        ]
+      }
+    },
+    {
+      "id": "microsoft/TypeScript#65526",
+      "ecosystem": "npm",
+      "package": "typescript",
+      "version": "6.0.2",
+      "issue": {
+        "number": 65526,
+        "title": "Duplicate callsite ranges for a single method call in callHierarchy/outgoingCalls",
+        "url": "https://github.com/microsoft/TypeScript/issues/65526",
+        "createdAt": "2026-11-16T13:45:02Z",
+        "updatedAt": "2026-11-18T19:42:27Z",
+        "author": "char8x",
+        "labels": [
+          "Bug",
+          "Domain: LS: Symbol Navigation"
+        ],
+        "reactions": 0,
+        "comments": 1
+      },
+      "evidence": {
+        "strength": "medium",
+        "where": "body",
+        "kind": "plain",
+        "quote": "| 6.0.2, 6.0.3 | The LSP startup command is unsupported, repro script cannot determine whether duplicate ranges occur. |"
+      },
+      "symbols": [
+        {
+          "name": "callHierarchy",
+          "score": 1,
+          "sources": [
+            "title",
+            "span"
+          ]
+        },
+        {
+          "name": "outgoingCalls",
+          "score": 1,
+          "sources": [
+            "title",
+            "span"
+          ]
+        },
+        {
+          "name": "fromRanges",
+          "score": 0.7,
+          "sources": [
+            "span"
+          ]
+        },
+        {
+          "name": "PASS",
+          "score": 0.7,
+          "sources": [
+            "span"
+          ]
+        }
+      ]
+    },
+    {
+      "id": "microsoft/TypeScript#65607",
+      "ecosystem": "npm",
+      "package": "typescript",
+      "version": "6.0.2",
+      "issue": {
+        "number": 65607,
+        "title": "Moving an unrelated `new Schema<T>(…, options)` above a mongoose model turns `typeof Model extends Model<infer R>` into `never`",
+        "url": "https://github.com/microsoft/TypeScript/issues/65607",
+        "createdAt": "2026-11-20T17:02:58Z",
+        "updatedAt": "2026-11-21T22:02:06Z",
+        "author": "jltrv",
+        "labels": [
+          "Needs Investigation",
+          "Domain: check: Order Dependence"
+        ],
+        "reactions": 0,
+        "comments": 0
+      },
+      "evidence": {
+        "strength": "medium",
+        "where": "body",
+        "kind": "plain",
+        "quote": "Reproduces identically with 5.9.3, 6.0.2, 7.0.2 and 7.1.0-dev.20261118.1, so it is not a regression of the native port."
+      },
+      "symbols": [
+        {
+          "name": "historySchema",
+          "score": 0.7,
+          "sources": [
+            "span"
+          ]
+        },
+        {
+          "name": "ObjectId",
+          "score": 0.7,
+          "sources": [
+            "span"
+          ]
+        },
+        {
+          "name": "schema.virtuals",
+          "score": 0.7,
+          "sources": [
+            "span"
+          ]
+        },
+        {
+          "name": "skipLibCheck",
+          "score": 0.7,
+          "sources": [
+            "span"
+          ]
+        },
+        {
+          "name": "timestamps",
+          "score": 0.7,
+          "sources": [
+            "span"
+          ]
+        },
+        {
+          "name": "virtuals",
+          "score": 0.7,
+          "sources": [
+            "span"
+          ]
+        },
+        {
+          "name": "_id",
+          "score": 0.24,
+          "sources": [
+            "span"
+          ]
+        },
+        {
+          "name": "Model",
+          "score": 0.24,
+          "sources": [
+            "span"
+          ]
+        },
+        {
+          "name": "node",
+          "score": 0.24,
+          "sources": [
+            "span"
+          ]
+        },
+        {
+          "name": "schema",
+          "score": 0.24,
+          "sources": [
+            "span"
+          ]
+        },
+        {
+          "name": "types",
+          "score": 0.24,
+          "sources": [
+            "span"
+          ]
+        }
+      ],
+      "dialects": [
+        "mongodb"
+      ]
+    },
+    {
+      "id": "microsoft/TypeScript#32063",
+      "ecosystem": "npm",
+      "package": "typescript",
+      "version": "6.0.2",
+      "issue": {
+        "number": 32063,
+        "title": "import ConstJson from './config.json' as const;",
+        "url": "https://github.com/microsoft/TypeScript/issues/32063",
+        "createdAt": "2019-06-24T15:53:19Z",
+        "updatedAt": "2026-12-14T17:41:51Z",
+        "author": "slorber",
+        "labels": [
+          "Suggestion",
+          "Awaiting More Feedback"
+        ],
+        "reactions": 1688,
+        "comments": 119
+      },
+      "evidence": {
+        "strength": "weak",
+        "where": "comment",
+        "kind": "plain",
+        "quote": "Patch for v6.0.2: [typescript+6.0.2.patch](https://gist.github.com/james-pre/0764bf9c64428612454d63799dffacc0/raw/965d61897faee2b5f96be6ce9c5af517c817210b/types",
+        "by": "james-pre"
+      },
+      "symbols": [
+        {
+          "name": "ConstJson",
+          "score": 1,
+          "sources": [
+            "title"
+          ]
+        },
+        {
+          "name": "appLocales",
+          "score": 0.3,
+          "sources": [
+            "span"
+          ]
+        },
+        {
+          "name": "string",
+          "score": 0.24,
+          "sources": [
+            "span"
+          ]
+        }
+      ],
+      "workaround": {
+        "kind": "top-reply",
+        "author": "TheMrZZ",
+        "association": "NONE",
+        "url": "https://github.com/microsoft/TypeScript/issues/32063#issuecomment-629845718",
+        "createdAt": "2020-05-17T19:10:15Z",
+        "reactions": 68,
+        "excerpt": "I'm for option #3. This one looks similar to the current \"as const\" syntax:\n```ts\nconst x = {...} as const\n```\n\nIt makes it more intuitive. Definitely a killer feature for config-based code if Typescript adopts it.",
+        "signals": [
+          "has code",
+          "68 reactions"
+        ]
+      }
+    },
+    {
+      "id": "microsoft/TypeScript#36812",
+      "ecosystem": "npm",
+      "package": "typescript",
+      "version": "6.0.2",
+      "issue": {
+        "number": 36812,
+        "title": "Add `import type \"mod\"`",
+        "url": "https://github.com/microsoft/TypeScript/issues/36812",
+        "createdAt": "2020-02-14T23:18:49Z",
+        "updatedAt": "2026-11-17T12:00:37Z",
+        "author": "jods4",
+        "labels": [
+          "Suggestion",
+          "In Discussion",
+          "Awaiting More Feedback"
+        ],
+        "reactions": 14,
+        "comments": 13
+      },
+      "evidence": {
+        "strength": "weak",
+        "where": "comment",
+        "kind": "plain",
+        "quote": "I tried with both 6.0.2 and 7.1.0-beta versions.~",
+        "by": "unixatch"
+      },
+      "symbols": [
+        {
+          "name": "inject",
+          "score": 0.7,
+          "sources": [
+            "span"
+          ]
+        },
+        {
+          "name": "myType",
+          "score": 0.7,
+          "sources": [
+            "span"
+          ]
+        },
+        {
+          "name": "MyType",
+          "score": 0.7,
+          "sources": [
+            "span"
+          ]
+        },
+        {
+          "name": "typeroots",
+          "score": 0.7,
+          "sources": [
+            "span"
+          ]
+        },
+        {
+          "name": "mod",
+          "score": 0.24,
+          "sources": [
+            "span"
+          ]
+        },
+        {
+          "name": "types",
+          "score": 0.24,
+          "sources": [
+            "span"
+          ]
+        }
+      ],
+      "workaround": {
+        "kind": "top-reply",
+        "author": "ExE-Boss",
+        "association": "CONTRIBUTOR",
+        "url": "https://github.com/microsoft/TypeScript/issues/36812#issuecomment-586516698",
+        "createdAt": "2020-02-14T23:22:25Z",
+        "reactions": 4,
+        "excerpt": "You&nbsp;can&nbsp;use [Triple‑Slash&nbsp;Directives](https://www.typescriptlang.org/docs/handbook/triple-slash-directives.html#-reference-types-) to&nbsp;achieve&nbsp;this:\n```ts\n/// \n```",
+        "signals": [
+          "has code",
+          "4 reactions"
+        ]
+      }
+    }
+  ]
+}

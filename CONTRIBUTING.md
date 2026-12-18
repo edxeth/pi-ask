@@ -34,7 +34,7 @@ pnpm typecheck
 pnpm test
 ```
 
-You can also run the repo-wide check:
+You can also run the repo-wide lint, format and dead-code check:
 
 ```bash
 pnpm check
