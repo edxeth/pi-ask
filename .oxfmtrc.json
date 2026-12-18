@@ -5,6 +5,7 @@
 	"trailingComma": "es5",
 	"ignorePatterns": [
 		"**/*.md",
+		"pnpm-workspace.yaml",
 		".agent/**",
 		".agents/**",
 		".claude/**",
