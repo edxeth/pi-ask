@@ -317,7 +317,7 @@ Settings modal:
 
 Dirty dismiss:
 
-- when `Confirm dismiss when dirty` is enabled, cancelling or dismissing a dirty ask flow requires the same action a second time
+- when `Confirm dismiss when dirty` is enabled, cancelling or dismissing a dirty ask flow requires the same action a second time; another notice on screen, such as the one after a question-type change, does not count as the first one
 - the dirty-dismiss warning stays visible until the user changes tabs in the ask flow
 
 ## Execution and lifecycle

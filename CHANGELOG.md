@@ -12,6 +12,10 @@
 * In pi fullscreen mode, a tap or click on an option focuses it without choosing it (Enter or Space still chooses), a tap on a tab opens it, and a tap on the tab row's `←` or `→` opens the previous or next tab. A tap on a review action focuses it without running it. With an answer or note editor open, a tap on another option or tab leaves the editor and keeps the typed text.
 * pi-ask no longer sets the `question N of M` footer status while an ask is open. On a phone it took a row of its own, and the form's tab row and its minimized bar already show which question waits.
 
+### Bug Fixes
+
+* After a question-type change, Esc or Ctrl+C on a form with answers shows the unsaved-answers warning before it discards the ask. Before, the type-change notice counted as that warning, so the first press threw the answers away.
+
 # 1.2.0 (2026-10-31)
 
 Each model request includes about 250 more tokens of `ask_user` tool text.
