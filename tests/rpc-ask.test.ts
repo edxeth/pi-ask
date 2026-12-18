@@ -11,6 +11,7 @@ import {
 import type { AskParams } from "../src/types.ts";
 
 const HAS_UI = "hasUI";
+const DIALOG_FAILED_RE = /dialog failed/;
 
 interface Dialog {
 	kind: "select" | "input";
@@ -20,7 +21,12 @@ interface Dialog {
 	title: string;
 }
 
-function setup(params: AskParams, signal = new AbortController()) {
+function setup(
+	params: AskParams,
+	signal = new AbortController(),
+	/** Thrown by every select dialog, as a failing RPC client would. */
+	dialogError?: Error
+) {
 	const dialogs: Dialog[] = [];
 
 	const updates: Array<{
@@ -71,6 +77,10 @@ function setup(params: AskParams, signal = new AbortController()) {
 			// Visibility does not affect RPC dialogs.
 		},
 		select(title: string, options: string[], opts?: { signal?: AbortSignal }) {
+			if (dialogError) {
+				throw dialogError;
+			}
+
 			return new Promise<string | undefined>((resolve) =>
 				dialogs.push({
 					kind: "select",
@@ -251,6 +261,18 @@ test("RPC dismissed dialog cancels as user, and abort cancels as aborted", async
 		"aborted"
 	);
 	aborted.remote.disposeAll();
+});
+
+// A dialog error ends the ask with that error, not as a cancel (restores the
+// RPC error case of the removed waiting-indicator suite, review F6).
+test("RPC rejects the ask when its select dialog throws", async () => {
+	const { pending } = setup(
+		one,
+		new AbortController(),
+		new Error("dialog failed")
+	);
+
+	await assert.rejects(pending, DIALOG_FAILED_RE);
 });
 
 test("RPC Cancel at review cancels without answers", async () => {

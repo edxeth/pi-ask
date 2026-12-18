@@ -319,7 +319,7 @@ Dirty dismiss:
 
 ## Execution and lifecycle
 
-While an interactive ask flow is open, pi-ask sets the `pi-ask` footer status to the current question number, or to review. The status updates when the active tab changes and clears when the flow submits, cancels, aborts, or errors. pi-ask does not change the terminal title, because pi has no API to restore it. This also applies to recovered TUI asks and RPC dialogs. Non-interactive calls do not show a waiting indicator.
+pi-ask sets no footer status while an ask flow is open: the form's tab row, or its minimized bar, shows which question waits. It does not change the terminal title either, because pi has no API to restore it. This also applies to recovered TUI asks and RPC dialogs.
 
 `ask_user` registers with `exposure: "model-only"`: pi declares it to the model, and codemode scripts and other tools cannot call it through `ctx.executeTool()`. It stays declared when `codemode.mode` is `"only"`.
 

@@ -17,7 +17,6 @@ import { execResult } from "./pi-host-fakes.ts";
 getAskConfigStore().setConfig(DEFAULT_ASK_CONFIG);
 
 const HAS_UI = "hasUI";
-const FAILED_RE = /failed/;
 const RECOVERY_FAILED_RE = /recovery screen failed/;
 
 const params: AskParams = {
@@ -58,7 +57,7 @@ function setup(mode: "tui" | "rpc") {
 			events.push({ kind: "title", text });
 		},
 		setWorkingVisible() {
-			// Working visibility does not affect the waiting indicator.
+			// Working visibility does not affect the footer status.
 		},
 		custom(
 			factory: (...args: unknown[]) => FlowComponent,
@@ -70,7 +69,7 @@ function setup(mode: "tui" | "rpc") {
 				const component = factory(
 					{
 						requestRender() {
-							// Rendering does not affect the waiting indicator.
+							// Rendering does not affect the footer status.
 						},
 					},
 					{
@@ -103,7 +102,7 @@ function setup(mode: "tui" | "rpc") {
 				tool = value;
 			},
 			appendEntry() {
-				// Stored payloads do not affect the waiting indicator.
+				// Stored payloads do not affect the footer status.
 			},
 			getCommands() {
 				return [];
@@ -133,7 +132,7 @@ function setup(mode: "tui" | "rpc") {
 				params,
 				abort.signal,
 				() => {
-					// Tool updates do not affect the waiting indicator.
+					// Tool updates do not affect the footer status.
 				},
 				ctx
 			);
@@ -143,106 +142,43 @@ function setup(mode: "tui" | "rpc") {
 
 async function waitForOpen(flow: ReturnType<typeof setup>) {
 	const deadline = Date.now() + 1500;
+	const opened = () => flow.customOptions.length + flow.dialogs.length > 0;
 
-	while (flow.events.length === 0 && Date.now() < deadline) {
+	while (!opened() && Date.now() < deadline) {
 		await new Promise((resolve) => setTimeout(resolve, 10));
 	}
 
-	assert(flow.events.length > 0, "expected ask to open");
+	assert(opened(), "expected ask to open");
 }
 
-function expectPosition(events: IndicatorEvent[], position: string) {
-	assert.deepEqual(events.at(-1), {
-		kind: "status",
-		key: "pi-ask",
-		text: position,
-	});
-}
-
-// pi cannot restore a title, so the ask must never change it.
-function expectCleared(events: IndicatorEvent[]) {
-	assert.deepEqual(events.at(-1), {
-		kind: "status",
-		key: "pi-ask",
-		text: undefined,
-	});
-	assert.deepEqual(
-		events.filter((event) => event.kind === "title"),
-		[]
-	);
+// The footer status and the terminal title stay pi's: the tab row and the minimized bar show the position.
+function expectNoIndicator(events: IndicatorEvent[]) {
+	assert.deepEqual(events, []);
 }
 
 for (const mode of ["tui", "rpc"] as const) {
-	test(`${mode} shows waiting position on open and tab changes, then clears on submit`, async () => {
+	// Requirement (preview scroll round 2): no `pi-ask` footer status while an ask is open, through tab changes and submit.
+	test(`${mode} sets no footer status from open through tab changes to submit`, async () => {
 		const flow = setup(mode);
 		const pending = flow.start();
 		await waitForOpen(flow);
-		expectPosition(flow.events, "question 1 of 2");
+		expectNoIndicator(flow.events);
 
 		if (mode === "tui") {
 			flow.input("\t");
-			expectPosition(flow.events, "question 2 of 2");
 			flow.input("\t");
+			flow.input("\r");
 		} else {
 			flow.dialogs.shift()?.("1. Yes");
 			await new Promise((resolve) => setImmediate(resolve));
-			expectPosition(flow.events, "question 2 of 2");
 			flow.dialogs.shift()?.("1. No");
 			await new Promise((resolve) => setImmediate(resolve));
-		}
-
-		expectPosition(flow.events, "review of 2 questions");
-
-		if (mode === "tui") {
-			flow.input("\r");
-		} else {
 			flow.dialogs.shift()?.("Submit");
 		}
 
 		await pending;
-		expectCleared(flow.events);
+		expectNoIndicator(flow.events);
 	});
-
-	for (const ending of ["cancel", "abort", "error"] as const) {
-		test(`${mode} clears the waiting indicator on ${ending}`, async () => {
-			const flow = setup(mode);
-
-			if (ending === "error") {
-				if (mode === "rpc") {
-					flow.ui.select = () => {
-						throw new Error("dialog failed");
-					};
-				} else {
-					flow.ui.custom = () => {
-						throw new Error("screen failed");
-					};
-				}
-			}
-
-			const pending = flow.start();
-
-			if (ending === "error") {
-				await assert.rejects(pending, FAILED_RE);
-			} else {
-				await waitForOpen(flow);
-
-				if (ending === "abort") {
-					flow.abort.abort();
-				} else if (mode === "rpc") {
-					flow.dialogs.shift()?.(undefined);
-				} else {
-					flow.input("\u001b");
-				}
-
-				assert.equal(
-					(await pending).details.cancelReason,
-					ending === "abort" ? "aborted" : "user"
-				);
-			}
-
-			expectCleared(flow.events);
-		});
-	}
 }
 
 // Pi reports a blocked custom component to the terminal (OSC 7501) only when asked, so Herdr can show it waiting.
@@ -279,7 +215,7 @@ test("tui lets blocked reports reach the terminal only while the form waits", as
 	assert.deepEqual(written, ["blocked", "idle"]);
 });
 
-test("recovered TUI flow clears indicators if opening its screen throws", async () => {
+test("recovered TUI flow sets no footer status and rethrows when opening its screen throws", async () => {
 	const flow = setup("tui");
 	flow.ui.custom = () => {
 		throw new Error("recovery screen failed");
@@ -291,5 +227,5 @@ test("recovered TUI flow clears indicators if opening its screen throws", async 
 		}),
 		RECOVERY_FAILED_RE
 	);
-	expectCleared(flow.events);
+	expectNoIndicator(flow.events);
 });

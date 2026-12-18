@@ -8,6 +8,7 @@
 * The row sits in a tinted box like pi's other tool rows in every state: pending while the call streams or its form is open, then the result's background. Finished calls in pi's HTML export and unresolved calls after a restart show no pending background.
 * In the TUI the row lists every question as `waiting` as soon as the form opens. A recovered ask's row shows only its header while its form is open; its answers return as a user message.
 * The `ask saved` marker is hidden; the entry, its `/tree` label, `/ask:replay` and restart recovery are unchanged. A closed recovered ask, answered or dismissed, shows `Closed`.
+* pi-ask no longer sets the `question N of M` footer status while an ask is open. On a phone it took a row of its own, and the form's tab row and its minimized bar already show which question waits.
 
 # 1.2.0 (2026-10-31)
 

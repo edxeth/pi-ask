@@ -9,7 +9,6 @@ import {
 import { createInitialState } from "./state/create.ts";
 import { toAskResult } from "./state/result.ts";
 import type { AskParams, AskQuestion, AskResult, AskState } from "./types.ts";
-import { withWaitingIndicator } from "./waiting-indicator.ts";
 
 interface RpcAskOptions {
 	onAnswerChange?: (state: AskState) => void;
@@ -25,16 +24,13 @@ export function runRpcAskFlow(
 	params: AskParams,
 	options: RpcAskOptions
 ): Promise<AskResult> {
-	return withWaitingIndicator(ctx, params.questions.length, (showTab) =>
-		collectRpcAsk(ctx, params, options, showTab)
-	);
+	return collectRpcAsk(ctx, params, options);
 }
 
 async function collectRpcAsk(
 	ctx: ExtensionContext,
 	params: AskParams,
-	options: RpcAskOptions,
-	showTab: (index: number) => void
+	options: RpcAskOptions
 ): Promise<AskResult> {
 	let state = createInitialState(params, options);
 	const dialogController = new AbortController();
@@ -105,7 +101,6 @@ async function collectRpcAsk(
 		const answers = await collectAnswers(
 			ctx,
 			state.questions,
-			showTab,
 			dialogController.signal,
 			ended,
 			(currentAnswers) => {
@@ -124,8 +119,6 @@ async function collectRpcAsk(
 
 			return await ended;
 		}
-
-		showTab(state.questions.length);
 
 		const review = await waitForDialog(
 			ctx.ui.select("Review answers", ["Submit", "Cancel"], {
@@ -168,18 +161,13 @@ function reportPartialAnswers(
 async function collectAnswers(
 	ctx: ExtensionContext,
 	questions: AskQuestion[],
-	showTab: (index: number) => void,
 	signal: AbortSignal,
 	ended: Promise<AskResult>,
 	onChange: (answers: Record<string, RemoteAskAnswer>) => void
 ): Promise<Record<string, RemoteAskAnswer> | undefined> {
 	const answers: Record<string, RemoteAskAnswer> = {};
 
-	for (const [index, question] of questions.entries()) {
-		if (index > 0) {
-			showTab(index);
-		}
-
+	for (const question of questions) {
 		const answer = await askQuestion(
 			ctx,
 			question,
