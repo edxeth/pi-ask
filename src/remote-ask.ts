@@ -1,4 +1,6 @@
 import type { ExtensionAPI } from "@earendil-works/pi-coding-agent";
+import { type Static, Type } from "typebox";
+import { Value } from "typebox/value";
 import type {
 	AskQuestion,
 	AskResult,
@@ -26,11 +28,15 @@ export interface RemoteAskAnswer {
 	values?: string[];
 }
 
+/**
+ * A submitted response. `answers` should be a `Record<string, RemoteAskAnswer>` and `mode`
+ * "submit" or "elaborate"; a bridge can send anything, so applyRemoteAskResponse checks both.
+ */
 export type RemoteAskResponse =
 	| {
-			answers: Record<string, RemoteAskAnswer>;
+			answers: unknown;
 			kind: "answer";
-			mode?: "submit" | "elaborate";
+			mode?: unknown;
 	  }
 	| { kind: "cancel" };
 
@@ -55,14 +61,14 @@ export interface RemoteAskCompletedEvent {
 	version: 1;
 }
 
-export interface RemoteAskSubmitEvent {
+interface RemoteAskSubmitEvent {
 	flowId: string;
 	requestId: string;
 	response: RemoteAskResponse;
 	version: 1;
 }
 
-export type RemoteAskSubmitError =
+type RemoteAskSubmitError =
 	| "flow_not_found"
 	| "invalid_answer"
 	| "invalid_request";
@@ -76,12 +82,12 @@ export type RemoteAskSubmitResultEvent = {
 	| { error: RemoteAskSubmitError; message: string; ok: false }
 );
 
-export interface RemoteAskFlowOptions {
+interface RemoteAskFlowOptions {
 	source: RemoteAskSource;
 	toolCallId?: string;
 }
 
-export interface RemoteAskFlowInput extends RemoteAskFlowOptions {
+interface RemoteAskFlowInput extends RemoteAskFlowOptions {
 	context?: string;
 	onAbort?: () => void;
 	onSubmit: (response: RemoteAskResponse) => RemoteAskSubmitResolution;
@@ -112,8 +118,15 @@ type EventBus = ExtensionAPI["events"];
 
 export function createRemoteAskRuntime(events: EventBus): RemoteAskRuntime {
 	const activeFlows = new Map<string, ActiveRemoteAskFlow>();
+
 	const unsubscribeSubmit = events.on(PI_ASK_SUBMIT_EVENT, (data) => {
-		handleSubmitEvent(events, activeFlows, data);
+		handleSubmitEvent(
+			events,
+			activeFlows,
+			Value.Check(ReceivedSubmitSchema, data)
+				? parseSubmitEvent(data)
+				: NON_OBJECT_SUBMIT
+		);
 	});
 
 	return {
@@ -121,6 +134,7 @@ export function createRemoteAskRuntime(events: EventBus): RemoteAskRuntime {
 			for (const flow of [...activeFlows.values()]) {
 				flow.onAbort?.();
 			}
+
 			activeFlows.clear();
 			unsubscribeSubmit();
 		},
@@ -133,9 +147,8 @@ export function createRemoteAskRuntime(events: EventBus): RemoteAskRuntime {
 function handleSubmitEvent(
 	events: EventBus,
 	activeFlows: Map<string, ActiveRemoteAskFlow>,
-	data: unknown
+	request: ParsedSubmit
 ): void {
-	const request = parseSubmitEvent(data);
 	if (!request.ok) {
 		emitSubmitResult(events, {
 			version: 1,
@@ -145,13 +158,16 @@ function handleSubmitEvent(
 			error: "invalid_request",
 			message: request.message,
 		});
+
 		return;
 	}
 
 	const event = request.event;
 	const flow = activeFlows.get(event.flowId);
+
 	if (!flow) {
 		emitSubmitResult(events, failedSubmit(event));
+
 		return;
 	}
 
@@ -176,16 +192,25 @@ function startRemoteAskFlow(
 		if (completed || !activeFlows.has(flowId)) {
 			return;
 		}
-		events.emit(PI_ASK_STARTED_EVENT, {
+
+		const header = {
 			version: 1,
 			flowId,
 			toolCallId: flow.toolCallId,
 			source: flow.source,
 			title: flow.title,
 			questions: cloneQuestions(flow.questions),
-			...(context ? { context } : {}),
-			createdAt: Date.now(),
-		} satisfies RemoteAskStartedEvent);
+		} as const;
+
+		const createdAt = Date.now();
+
+		// `context` stays absent, not undefined, when the ask has none.
+		events.emit(
+			PI_ASK_STARTED_EVENT,
+			context
+				? ({ ...header, context, createdAt } satisfies RemoteAskStartedEvent)
+				: ({ ...header, createdAt } satisfies RemoteAskStartedEvent)
+		);
 	});
 
 	return {
@@ -194,6 +219,7 @@ function startRemoteAskFlow(
 			if (completed) {
 				return;
 			}
+
 			completed = true;
 			activeFlows.delete(flowId);
 			events.emit(PI_ASK_COMPLETED_EVENT, {
@@ -209,6 +235,7 @@ function startRemoteAskFlow(
 			if (completed) {
 				return;
 			}
+
 			activeFlows.delete(flowId);
 		},
 	};
@@ -251,6 +278,7 @@ export function applyRemoteAskResponse(
 	}
 
 	const validation = validateAnswerResponse(state, response);
+
 	if (!validation.ok) {
 		return { ...validation, state };
 	}
@@ -261,69 +289,127 @@ export function applyRemoteAskResponse(
 			...state,
 			answers: validation.answers,
 			activeTabIndex: state.questions.length,
-			activeSubmitActionIndex: response.mode === "elaborate" ? 1 : 0,
+			activeSubmitActionIndex: validation.mode === "elaborate" ? 1 : 0,
 			completed: true,
-			mode: response.mode ?? "submit",
+			mode: validation.mode,
 			view: { kind: "submit" },
 		},
 	};
 }
 
+interface InvalidAnswer {
+	error: "invalid_answer";
+	message: string;
+	ok: false;
+}
+
+const StringSchema = Type.String();
+const OptionalStringSchema = Type.Union([Type.String(), Type.Undefined()]);
+
+const OptionalAnswerValuesSchema = Type.Union([
+	Type.Array(Type.String()),
+	Type.Undefined(),
+]);
+
+const OptionalOptionNotesSchema = Type.Union([
+	Type.Record(Type.String(), Type.String()),
+	Type.Undefined(),
+]);
+
+const AnswerModeSchema = Type.Union([
+	Type.Literal("submit"),
+	Type.Literal("elaborate"),
+]);
+
+/** Any object; each answer in it is checked after its question id. */
+const ReceivedAnswersSchema = Type.Record(Type.String(), Type.Unknown());
+
+/** One received answer: any object, its fields checked in a fixed order. */
+const ReceivedAnswerSchema = Type.Object({
+	values: Type.Optional(Type.Unknown()),
+	customText: Type.Optional(Type.Unknown()),
+	note: Type.Optional(Type.Unknown()),
+	optionNotes: Type.Optional(Type.Unknown()),
+});
+
+type ReceivedAnswer = Static<typeof ReceivedAnswerSchema>;
+
 function validateAnswerResponse(
 	state: AskState,
 	response: Extract<RemoteAskResponse, { kind: "answer" }>
 ):
-	| { answers: Record<string, AskStateAnswer>; ok: true }
-	| { error: "invalid_answer"; message: string; ok: false } {
-	if (!isPlainObject(response.answers)) {
+	| {
+			answers: Record<string, AskStateAnswer>;
+			mode: Static<typeof AnswerModeSchema>;
+			ok: true;
+	  }
+	| InvalidAnswer {
+	if (!Value.Check(ReceivedAnswersSchema, response.answers)) {
 		return invalidAnswer("Answer response must include an answers object.");
 	}
-	if (
-		response.mode &&
-		response.mode !== "submit" &&
-		response.mode !== "elaborate"
-	) {
+
+	if (response.mode && !Value.Check(AnswerModeSchema, response.mode)) {
 		return invalidAnswer('Answer mode must be "submit" or "elaborate".');
 	}
 
 	const answers: Record<string, AskStateAnswer> = {};
+
 	for (const [questionId, answer] of Object.entries(response.answers)) {
 		const question = state.questions.find(
 			(candidate) => candidate.id === questionId
 		);
+
 		if (!question) {
 			return invalidAnswer(`Unknown question id "${questionId}".`);
 		}
+
+		if (!Value.Check(ReceivedAnswerSchema, answer)) {
+			return invalidAnswer(
+				`Answer for question "${question.id}" must be an object.`
+			);
+		}
+
 		const normalized = normalizeRemoteAnswer(question, answer);
+
 		if (!normalized.ok) {
 			return normalized;
 		}
+
 		answers[questionId] = normalized.answer;
 	}
 
-	return { ok: true, answers };
+	// A missing or other falsy mode submits.
+	const mode = Value.Check(AnswerModeSchema, response.mode)
+		? response.mode
+		: "submit";
+
+	return { ok: true, answers, mode };
 }
 
 function normalizeRemoteAnswer(
 	question: AskQuestion,
-	answer: unknown
-):
-	| { answer: AskStateAnswer; ok: true }
-	| { error: "invalid_answer"; message: string; ok: false } {
+	answer: ReceivedAnswer
+): { answer: AskStateAnswer; ok: true } | InvalidAnswer {
 	const parts = parseRemoteAnswerParts(question, answer);
+
 	if (!parts.ok) {
 		return parts;
 	}
+
 	const selected = normalizeSelectedValues(question, parts.values);
+
 	if (!selected.ok) {
 		return selected;
 	}
+
 	const optionNotes = normalizeOptionNotes(question, parts.optionNotes);
+
 	if (!optionNotes.ok) {
 		return optionNotes;
 	}
 
 	const trimmedCustomText = parts.customText?.trim();
+
 	return {
 		ok: true,
 		answer: {
@@ -338,66 +424,44 @@ function normalizeRemoteAnswer(
 
 function parseRemoteAnswerParts(
 	question: AskQuestion,
-	answer: unknown
+	answer: ReceivedAnswer
 ):
 	| {
-			customText?: string;
-			note?: string;
+			customText?: string | undefined;
+			note?: string | undefined;
 			ok: true;
-			optionNotes?: Record<string, string>;
+			optionNotes?: Record<string, string> | undefined;
 			values: string[];
 	  }
-	| { error: "invalid_answer"; message: string; ok: false } {
-	if (!isPlainObject(answer)) {
-		return invalidAnswer(
-			`Answer for question "${question.id}" must be an object.`
-		);
-	}
-	if (answer.values !== undefined && !isStringArray(answer.values)) {
+	| InvalidAnswer {
+	if (!Value.Check(OptionalAnswerValuesSchema, answer.values)) {
 		return invalidAnswer(
 			`Answer values for question "${question.id}" must be strings.`
 		);
 	}
-	const values = answer.values ?? [];
-	const scalarError = validateRemoteAnswerScalars(question, answer, values);
-	if (scalarError) {
-		return scalarError;
-	}
-	return {
-		ok: true,
-		values,
-		customText: answer.customText as string | undefined,
-		note: answer.note as string | undefined,
-		optionNotes: answer.optionNotes as Record<string, string> | undefined,
-	};
-}
 
-function validateRemoteAnswerScalars(
-	question: AskQuestion,
-	answer: Record<string, unknown>,
-	values: string[]
-): { error: "invalid_answer"; message: string; ok: false } | undefined {
+	const values = answer.values ?? [];
+
 	if (new Set(values).size !== values.length) {
 		return invalidAnswer(
 			`Answer values for question "${question.id}" must be unique.`
 		);
 	}
+
 	if (question.type !== "multi" && values.length > 1) {
 		return invalidAnswer(
 			`Question "${question.id}" accepts only one selected value.`
 		);
 	}
-	if (
-		answer.customText !== undefined &&
-		typeof answer.customText !== "string"
-	) {
+
+	if (!Value.Check(OptionalStringSchema, answer.customText)) {
 		return invalidAnswer(
 			`Custom text for question "${question.id}" must be a string.`
 		);
 	}
+
 	if (
-		typeof answer.customText === "string" &&
-		answer.customText.trim() &&
+		answer.customText?.trim() &&
 		question.type !== "multi" &&
 		values.length > 0
 	) {
@@ -405,34 +469,45 @@ function validateRemoteAnswerScalars(
 			`Question "${question.id}" cannot combine a selected value and custom text.`
 		);
 	}
-	if (answer.note !== undefined && typeof answer.note !== "string") {
+
+	if (!Value.Check(OptionalStringSchema, answer.note)) {
 		return invalidAnswer(
 			`Note for question "${question.id}" must be a string.`
 		);
 	}
-	if (answer.optionNotes !== undefined && !isStringRecord(answer.optionNotes)) {
+
+	if (!Value.Check(OptionalOptionNotesSchema, answer.optionNotes)) {
 		return invalidAnswer(
 			`Option notes for question "${question.id}" must be string values.`
 		);
 	}
+
+	return {
+		ok: true,
+		values,
+		customText: answer.customText,
+		note: answer.note,
+		optionNotes: answer.optionNotes,
+	};
 }
 
 function normalizeSelectedValues(
 	question: AskQuestion,
 	values: string[]
-):
-	| { ok: true; selected: AskSelectedOption[] }
-	| { error: "invalid_answer"; message: string; ok: false } {
+): { ok: true; selected: AskSelectedOption[] } | InvalidAnswer {
 	const selected: AskSelectedOption[] = [];
+
 	for (const value of values) {
 		const optionIndex = question.options.findIndex(
 			(option) => option.value === value
 		);
+
 		if (optionIndex < 0) {
 			return invalidAnswer(
 				`Unknown option value "${value}" for question "${question.id}".`
 			);
 		}
+
 		const option = question.options[optionIndex];
 		selected.push({
 			value: option.value,
@@ -440,18 +515,18 @@ function normalizeSelectedValues(
 			index: optionIndex + 1,
 		});
 	}
+
 	return { ok: true, selected };
 }
 
 function normalizeOptionNotes(
 	question: AskQuestion,
 	optionNotes: Record<string, string> | undefined
-):
-	| { ok: true; optionNotes?: Record<string, string> }
-	| { error: "invalid_answer"; message: string; ok: false } {
+): { ok: true; optionNotes?: Record<string, string> } | InvalidAnswer {
 	const entries = Object.entries(optionNotes ?? {}).filter(([, value]) =>
 		value.trim()
 	);
+
 	for (const [value] of entries) {
 		if (!question.options.some((option) => option.value === value)) {
 			return invalidAnswer(
@@ -459,27 +534,48 @@ function normalizeOptionNotes(
 			);
 		}
 	}
+
 	return {
 		ok: true,
 		optionNotes: entries.length > 0 ? Object.fromEntries(entries) : undefined,
 	};
 }
 
-function parseSubmitEvent(
-	data: unknown
-):
+/** A submit event as received: any object, its fields checked in a fixed order. */
+const ReceivedSubmitSchema = Type.Object({
+	version: Type.Optional(Type.Unknown()),
+	requestId: Type.Optional(Type.Unknown()),
+	flowId: Type.Optional(Type.Unknown()),
+	response: Type.Optional(Type.Unknown()),
+});
+
+/** A submitted response as received: any object, its kind checked first. */
+const ReceivedResponseSchema = Type.Object({
+	kind: Type.Optional(Type.Unknown()),
+	answers: Type.Optional(Type.Unknown()),
+	mode: Type.Optional(Type.Unknown()),
+});
+
+type ParsedSubmit =
 	| { event: RemoteAskSubmitEvent; ok: true }
-	| { flowId: string; message: string; ok: false; requestId: string } {
-	const fallback = { requestId: "", flowId: "" };
-	if (!isPlainObject(data)) {
-		return {
-			...fallback,
-			ok: false,
-			message: "Submit event must be an object.",
-		};
-	}
-	const requestId = typeof data.requestId === "string" ? data.requestId : "";
-	const flowId = typeof data.flowId === "string" ? data.flowId : "";
+	| { flowId: string; message: string; ok: false; requestId: string };
+
+const NON_OBJECT_SUBMIT: ParsedSubmit = {
+	requestId: "",
+	flowId: "",
+	ok: false,
+	message: "Submit event must be an object.",
+};
+
+function parseSubmitEvent(
+	data: Static<typeof ReceivedSubmitSchema>
+): ParsedSubmit {
+	const requestId = Value.Check(StringSchema, data.requestId)
+		? data.requestId
+		: "";
+
+	const flowId = Value.Check(StringSchema, data.flowId) ? data.flowId : "";
+
 	if (data.version !== 1) {
 		return {
 			requestId,
@@ -488,6 +584,7 @@ function parseSubmitEvent(
 			message: "Submit event version must be 1.",
 		};
 	}
+
 	if (!requestId) {
 		return {
 			requestId,
@@ -496,6 +593,7 @@ function parseSubmitEvent(
 			message: "Submit event requestId is required.",
 		};
 	}
+
 	if (!flowId) {
 		return {
 			requestId,
@@ -504,10 +602,22 @@ function parseSubmitEvent(
 			message: "Submit event flowId is required.",
 		};
 	}
+
+	if (!Value.Check(ReceivedResponseSchema, data.response)) {
+		return {
+			requestId,
+			flowId,
+			ok: false,
+			message: "Submit response must be an object.",
+		};
+	}
+
 	const response = parseRemoteResponse(data.response);
+
 	if (!response.ok) {
 		return { requestId, flowId, ok: false, message: response.message };
 	}
+
 	return {
 		ok: true,
 		event: {
@@ -520,35 +630,26 @@ function parseSubmitEvent(
 }
 
 function parseRemoteResponse(
-	data: unknown
+	data: Static<typeof ReceivedResponseSchema>
 ): { ok: true; response: RemoteAskResponse } | { message: string; ok: false } {
-	if (!isPlainObject(data)) {
-		return { ok: false, message: "Submit response must be an object." };
-	}
 	if (data.kind === "cancel") {
 		return { ok: true, response: { kind: "cancel" } };
 	}
+
 	if (data.kind === "answer") {
 		return {
 			ok: true,
-			response: {
-				kind: "answer",
-				answers: data.answers as Record<string, RemoteAskAnswer>,
-				mode: data.mode as "submit" | "elaborate" | undefined,
-			},
+			response: { kind: "answer", answers: data.answers, mode: data.mode },
 		};
 	}
+
 	return {
 		ok: false,
 		message: 'Submit response kind must be "answer" or "cancel".',
 	};
 }
 
-function invalidAnswer(message: string): {
-	error: "invalid_answer";
-	message: string;
-	ok: false;
-} {
+function invalidAnswer(message: string): InvalidAnswer {
 	return { ok: false, error: "invalid_answer", message };
 }
 
@@ -556,22 +657,6 @@ function createFlowId(toolCallId?: string): string {
 	if (toolCallId) {
 		return `tool:${toolCallId}`;
 	}
+
 	return `flow:${Date.now()}:${Math.random().toString(36).slice(2)}`;
-}
-
-function isPlainObject(value: unknown): value is Record<string, unknown> {
-	return !!value && typeof value === "object" && !Array.isArray(value);
-}
-
-function isStringArray(value: unknown): value is string[] {
-	return (
-		Array.isArray(value) && value.every((item) => typeof item === "string")
-	);
-}
-
-function isStringRecord(value: unknown): value is Record<string, string> {
-	return (
-		isPlainObject(value) &&
-		Object.values(value).every((item) => typeof item === "string")
-	);
 }

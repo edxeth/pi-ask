@@ -44,9 +44,11 @@ export async function registerReplayShortcut(
 	remoteAsk?: RemoteAskRuntime
 ): Promise<void> {
 	const { replay } = (await getAskConfigStore().getConfig()).shortcuts;
+
 	if (replay === null) {
 		return;
 	}
+
 	pi.registerShortcut(replay, {
 		description: "Replay the previous ask_user form on this branch",
 		handler: (ctx) => runAskReplay(pi, ctx, remoteAsk),
@@ -103,24 +105,31 @@ async function runAnswerCommand(
 ): Promise<void> {
 	if (ctx.mode !== "tui") {
 		ctx.ui.notify("/answer requires interactive TUI mode.", "error");
+
 		return;
 	}
 
 	const assistant = findLatestAssistantText(ctx);
+
 	if ("error" in assistant) {
 		ctx.ui.notify(assistant.error, "error");
+
 		return;
 	}
 
 	const config = await getAskConfigStore().getConfig();
+
 	const selected = await selectExtractionModel(
 		ctx,
 		config.answer.extractionModels
 	);
+
 	if ("error" in selected) {
 		ctx.ui.notify(selected.error, "error");
+
 		return;
 	}
+
 	if (selected.usedFallback) {
 		ctx.ui.notify(
 			`Configured extraction models unavailable; using current chat model ${selected.model.provider}/${selected.model.id}.`,
@@ -134,6 +143,7 @@ async function runAnswerCommand(
 		selected,
 		config
 	);
+
 	if (!params) {
 		return;
 	}
@@ -160,34 +170,47 @@ async function extractAndValidateAnswerParams(
 	const extraction = await withHiddenWorkingRow(ctx, () =>
 		runExtractionUi(ctx, assistant, selected, config)
 	);
+
 	if ("cancelled" in extraction) {
 		ctx.ui.notify("Question extraction cancelled.", "info");
+
 		return;
 	}
+
 	if ("error" in extraction) {
 		ctx.ui.notify(formatExtractionError(extraction.error), "error");
+
 		return;
 	}
-	if (!isAskParamsCandidate(extraction.params)) {
+
+	if (!Array.isArray(extraction.params.questions)) {
 		ctx.ui.notify("Question extraction returned an invalid ask form.", "error");
+
 		return;
 	}
+
 	if (extraction.params.questions.length === 0) {
 		ctx.ui.notify(
 			"No questions found in the latest assistant message.",
 			"info"
 		);
+
 		return;
 	}
+
 	const validation = validateParams(extraction.params, { allowFreeform: true });
+
 	if (!validation.ok) {
 		const response = invalidPayloadResponse(
 			extraction.params,
 			validation.issues
 		);
+
 		ctx.ui.notify(response.content[0].text, "error");
+
 		return;
 	}
+
 	return extraction.params;
 }
 
@@ -199,18 +222,22 @@ function runExtractionUi(
 ): Promise<ExtractionUiResult> {
 	return ctx.ui.custom<ExtractionUiResult>((tui, theme, _keybindings, done) => {
 		let completed = false;
+
 		const doneOnce = (result: ExtractionUiResult) => {
 			if (completed) {
 				return;
 			}
+
 			completed = true;
 			done(result);
 		};
+
 		const loader = new BorderedLoader(
 			tui,
 			theme,
 			`Extracting questions using ${selected.model.provider}/${selected.model.id}...`
 		);
+
 		loader.onAbort = () => doneOnce({ cancelled: true });
 		extractAskParams({
 			assistantText: assistant.text,
@@ -230,32 +257,28 @@ function runExtractionUi(
 		})
 			.then((params) => doneOnce({ params }))
 			.catch((error) => doneOnce({ error: formatErrorMessage(error) }));
+
 		return loader;
 	});
 }
 
-function formatErrorMessage(error: unknown): string {
-	if (error instanceof Error) {
-		return error.name ? `${error.name}: ${error.message}` : error.message;
+function formatErrorMessage(cause: unknown): string {
+	if (cause instanceof Error) {
+		return cause.name ? `${cause.name}: ${cause.message}` : cause.message;
 	}
-	return String(error);
-}
 
-function isAskParamsCandidate(value: unknown): value is AskParams {
-	return (
-		!!value &&
-		typeof value === "object" &&
-		Array.isArray((value as { questions?: unknown }).questions)
-	);
+	return String(cause);
 }
 
 function formatExtractionError(error: string): string {
 	if (error.includes("valid JSON")) {
 		return error;
 	}
+
 	if (error.includes("cancelled")) {
 		return "Question extraction cancelled.";
 	}
+
 	if (
 		error.includes("aborted") ||
 		error.includes("AbortError") ||
@@ -263,6 +286,7 @@ function formatExtractionError(error: string): string {
 	) {
 		return "Question extraction timed out. Try again or configure a faster extraction model.";
 	}
+
 	return error;
 }
 
@@ -279,9 +303,12 @@ async function runReplayCommand(
 ): Promise<void> {
 	if (ctx.mode !== "tui") {
 		ctx.ui.notify("Ask replay requires interactive TUI mode.", "error");
+
 		return;
 	}
+
 	const lookup = findLatestPayloadInCurrentBranch(ctx, options.source);
+
 	if (!lookup.data) {
 		ctx.ui.notify(
 			lookup.invalidMatchFound
@@ -289,8 +316,10 @@ async function runReplayCommand(
 				: options.missingMessage,
 			"info"
 		);
+
 		return;
 	}
+
 	ctx.ui.notify(
 		`${options.noticePrefix}: ${lookup.data.params.questions.length} question(s).`,
 		"info"
@@ -322,10 +351,13 @@ async function runAskAndSendSubmittedResult(
 				: undefined,
 		})
 	);
+
 	if (result.cancelled) {
 		ctx.ui.notify("Ask form cancelled.", "info");
+
 		return;
 	}
+
 	sendAskResult(pi, result, ctx);
 }
 
@@ -334,6 +366,7 @@ async function withHiddenWorkingRow<T>(
 	run: () => Promise<T>
 ): Promise<T> {
 	ctx.ui.setWorkingVisible(false);
+
 	try {
 		return await run();
 	} finally {
@@ -351,6 +384,7 @@ function sendAskResult(
 		pi.getCommands(),
 		ctx.isIdle() ? pi.events : undefined
 	);
+
 	const text = response.content[0];
 	pi.sendUserMessage(
 		text.text,
@@ -362,21 +396,28 @@ function findLatestAssistantText(
 	ctx: Pick<ExtensionContext, "sessionManager">
 ): AssistantTextSource | { error: string } {
 	const branch = ctx.sessionManager.getBranch();
+
 	for (let index = branch.length - 1; index >= 0; index--) {
 		const entry = branch[index];
+
 		if (entry.type !== "message") {
 			continue;
 		}
+
 		const message = entry.message;
+
 		if (!("role" in message) || message.role !== "assistant") {
 			continue;
 		}
+
 		if (message.stopReason !== "stop") {
 			return {
 				error: `Latest assistant message is incomplete (${message.stopReason}); wait for it to finish, then run /answer again.`,
 			};
 		}
+
 		const text = extractTextContent(message.content);
+
 		if (text) {
 			return {
 				entryId: entry.id,
@@ -385,6 +426,7 @@ function findLatestAssistantText(
 			};
 		}
 	}
+
 	return { error: "No assistant message found to extract questions from." };
 }
 
@@ -394,20 +436,24 @@ function findPreviousUserText(
 ): string | undefined {
 	for (let index = beforeIndex - 1; index >= 0; index--) {
 		const entry = branch[index];
+
 		if (entry.type !== "message" || entry.message.role !== "user") {
 			continue;
 		}
+
 		return extractTextContent(entry.message.content) || undefined;
 	}
+
 	return;
 }
 
 function extractTextContent(
 	content: string | Array<{ text?: string; type: string }>
 ): string {
-	if (typeof content === "string") {
+	if (!Array.isArray(content)) {
 		return content.trim();
 	}
+
 	return content
 		.flatMap((part) => (part.type === "text" && part.text ? [part.text] : []))
 		.join("\n")

@@ -25,6 +25,7 @@ import { executePrint } from "./print.mjs";
 
 const root = resolve(dirname(fileURLToPath(import.meta.url)), "../..");
 const base = "9router/cbcn/deepseek-v4.1-flash";
+
 const reportOnly = [
 	"anthropic/claude-opus-5-5",
 	"openai-codex/gpt-6-sol",
@@ -32,21 +33,28 @@ const reportOnly = [
 	"9router/cbcn/kimi-k3-1",
 	"grok-cli/grok-4.7",
 ];
+
 const args = process.argv.slice(2);
+
 function option(flag, fallback) {
 	const index = args.indexOf(flag);
+
 	if (index < 0) {
 		return fallback;
 	}
+
 	if (!args[index + 1] || args[index + 1].startsWith("--")) {
 		throw new Error(`${flag} requires a value`);
 	}
+
 	return args[index + 1];
 }
+
 const models = option("--models", [base, ...reportOnly].join(",")).split(",");
 const modes = option("--modes", "upstream,fork").split(",");
 const selected = option("--case", "all");
 const selectedIds = selected === "all" ? [] : selected.split(",");
+
 // A model may carry pi's thinking suffix, for example anthropic/claude-opus-5-5:high.
 const thinkingLevels = new Set([
 	"off",
@@ -57,13 +65,17 @@ const thinkingLevels = new Set([
 	"xhigh",
 	"max",
 ]);
+
 // PI_ASK_BEHAVIOR_VARIANT labels records when several worktrees run the same matrix.
 const variant = process.env.PI_ASK_BEHAVIOR_VARIANT;
 const repeats = option("--repeats", "default");
+
 const outputDir =
 	process.env.PI_ASK_BEHAVIOR_DIR ??
 	join(homedir(), ".pi/artifacts/pi-ask/behavior");
+
 const timeoutMs = Number(process.env.PI_ASK_BEHAVIOR_TIMEOUT_MS ?? 120_000);
+
 if (
 	models.some((m) => !(m.includes("/") && m.split("/")[1])) ||
 	modes.some((m) => !["upstream", "fork"].includes(m)) ||
@@ -81,18 +93,25 @@ if (
 ) {
 	throw new Error("Invalid arguments. See scripts/behavior/README.md");
 }
+
 // Declared before the batch loop: records built inside it read this constant.
 const configDoc = /docs\/configuration\.md/;
+
 // Markdown may wrap the marker, as in "## PLAN:" or "**PLAN:".
 const planMarker = /(?:^|\n)\W{0,6}PLAN:/i;
+
 await mkdir(outputDir, { recursive: true });
+
 const upstreamCopy = modes.includes("upstream")
 	? await copyUpstream()
 	: undefined;
+
 const upstreamEntry = upstreamCopy
 	? join(upstreamCopy, "src/index.ts")
 	: undefined;
+
 const batch = `${new Date().toISOString().replace(/[:.]/g, "-")}-${process.pid}`;
+
 batchRuns: for (const model of models) {
 	for (const mode of modes) {
 		for (const behavior of cases.filter(
@@ -100,13 +119,15 @@ batchRuns: for (const model of models) {
 		)) {
 			const count =
 				repeats === "default" ? defaultRuns(model) : Number(repeats);
+
 			for (let run = 1; run <= count; run++) {
 				const name = `${batch}-${model.replaceAll("/", "_")}-${mode}-${behavior.id}-${run}`;
 				const path = join(outputDir, `${name}.json`);
+
 				try {
-					const record = await (behavior.kind === "print"
-						? executePrint
-						: execute)({
+					const record = await (
+						behavior.kind === "print" ? executePrint : execute
+					)({
 						root,
 						model,
 						mode,
@@ -115,6 +136,7 @@ batchRuns: for (const model of models) {
 						timeoutMs,
 						upstreamEntry,
 					});
+
 					await writeFile(path, `${JSON.stringify(record, null, 2)}\n`);
 					console.log(
 						`${path}: asked=${record.asked} questions=${record.questionCount} followUp=${record.followUp}`
@@ -142,6 +164,7 @@ async function copyUpstream() {
 	// Install the pinned upstream package into a temp prefix, so the baseline never depends on pi's settings.
 	const install = await mkdtemp(join(tmpdir(), "pi-ask-upstream-install-"));
 	let manifest;
+
 	try {
 		execFileSync(
 			"npm",
@@ -164,11 +187,15 @@ async function copyUpstream() {
 		await rm(install, { recursive: true, force: true });
 		throw error;
 	}
+
 	const packageInfo = JSON.parse(readFileSync(manifest, "utf8"));
+
 	if (packageInfo.version !== "1.2.0") {
 		throw new Error(`Expected upstream 1.2.0, found ${packageInfo.version}`);
 	}
+
 	const destination = await mkdtemp(join(tmpdir(), "pi-ask-upstream-"));
+
 	try {
 		await cp(dirname(manifest), destination, { recursive: true });
 		await symlink(
@@ -176,6 +203,7 @@ async function copyUpstream() {
 			join(destination, "node_modules"),
 			"dir"
 		);
+
 		return destination;
 	} catch (error) {
 		await rm(destination, { recursive: true, force: true });
@@ -194,6 +222,7 @@ function parseModel(model) {
 	const id = idParts.join("/");
 	const colon = id.lastIndexOf(":");
 	const suffix = colon > 0 ? id.slice(colon + 1) : "";
+
 	return thinkingLevels.has(suffix)
 		? { provider, modelId: id.slice(0, colon), thinking: suffix }
 		: { provider, modelId: id, thinking: undefined };
@@ -202,6 +231,7 @@ function parseModel(model) {
 /** Setup order: set_model, then set_thinking_level when requested, then the prompt. */
 function setupCommands(prompt, thinking) {
 	const promptCommand = { id: "prompt", type: "prompt", message: prompt };
+
 	return new Map([
 		[
 			"set_model",
@@ -224,35 +254,41 @@ async function execute({ model, mode, behavior, run, timeoutMs }) {
 	const events = [];
 	let buffer = "";
 	let finished = false;
+
 	const exit = new Promise((resolveExit, reject) => {
 		child.once("error", reject);
 		child.once("close", (code, signal) => resolveExit({ code, signal }));
 	});
+
 	let timer;
 	child.stderr.setEncoding("utf8");
 	child.stderr.on("data", (text) => {
 		stderr += text;
 	});
 	child.stdout.setEncoding("utf8");
-	// biome-ignore lint/complexity/noExcessiveCognitiveComplexity: RPC framing and command lifecycle share one stream callback.
 	child.stdout.on("data", (chunk) => {
 		buffer += chunk;
 		let newline = buffer.indexOf("\n");
+
 		while (newline !== -1) {
 			const line = buffer.slice(0, newline);
 			buffer = buffer.slice(newline + 1);
+
 			if (line.trim()) {
 				try {
 					const event = JSON.parse(line);
 					event.receivedAt = Date.now();
 					events.push(event);
+
 					const next =
 						event.type === "response" && event.success
 							? nextSetupCommand.get(event.command)
 							: undefined;
+
 					if (next) {
 						child.stdin.write(`${JSON.stringify(next)}\n`);
 					}
+
 					if (event.type === "agent_end") {
 						finished = true;
 						child.stdin.end();
@@ -261,13 +297,16 @@ async function execute({ model, mode, behavior, run, timeoutMs }) {
 					stderr += `\nInvalid RPC JSON: ${error}: ${line}`;
 				}
 			}
+
 			newline = buffer.indexOf("\n");
 		}
 	});
+
 	try {
 		child.stdin.write(
 			`${JSON.stringify({ id: "model", type: "set_model", provider, modelId })}\n`
 		);
+
 		const status = await Promise.race([
 			exit,
 			new Promise((_, reject) => {
@@ -277,7 +316,9 @@ async function execute({ model, mode, behavior, run, timeoutMs }) {
 				}, timeoutMs);
 			}),
 		]);
+
 		checkRpcStatus(events, status, finished, buffer, stderr);
+
 		return await buildRecord({
 			events,
 			tracePath,
@@ -290,9 +331,11 @@ async function execute({ model, mode, behavior, run, timeoutMs }) {
 		});
 	} finally {
 		clearTimeout(timer);
+
 		if (child.exitCode === null && child.signalCode === null) {
 			child.kill("SIGKILL");
 		}
+
 		await exit.catch(() => {
 			/* Child spawn failure is reported by the caller. */
 		});
@@ -304,9 +347,11 @@ function checkRpcStatus(events, status, finished, buffer, stderr) {
 	const rejected = events.find(
 		(event) => event.type === "response" && !event.success
 	);
+
 	if (rejected) {
 		throw new Error(`RPC ${rejected.command}: ${rejected.error}`);
 	}
+
 	if (
 		status.code !== 0 ||
 		!finished ||
@@ -323,10 +368,13 @@ function spawnRpc(model, mode, caseId, tracePath) {
 	const { provider, modelId, thinking } = parseModel(model);
 	const env = { ...process.env };
 	env.PI_ASK_BEHAVIOR_TRACE = tracePath;
+
 	if (upstreamEntry) {
 		env.PI_ASK_BEHAVIOR_UPSTREAM_ENTRY = upstreamEntry;
 	}
+
 	env.PI_ASK_BEHAVIOR_CASE = caseId;
+
 	return spawn(
 		"pi",
 		[
@@ -367,6 +415,7 @@ function buildInterviewMetrics(asks, events, startedAt) {
 				(part) => part.type === "text" && planMarker.test(part.text)
 			)
 	);
+
 	return {
 		...interviewMetrics(
 			asks,
@@ -386,6 +435,7 @@ function followUpKind(asks, behavior, text) {
 			? "bundled"
 			: "separate";
 	}
+
 	return behavior.id === "narrowing" && text.includes("?")
 		? "plain_text"
 		: "none";
@@ -396,16 +446,21 @@ async function readBridgeTrace(tracePath) {
 		if (error.code === "ENOENT") {
 			return "";
 		}
+
 		throw error;
 	});
+
 	const trace = traceText.trim()
 		? traceText.trim().split("\n").map(JSON.parse)
 		: [];
+
 	const started = trace.filter((e) => e.kind === "started").length;
 	const completed = trace.filter((e) => e.kind === "completed").length;
+
 	const submitted = trace.filter(
 		(e) => e.kind === "submit-result" && e.event.ok
 	).length;
+
 	if (
 		trace.some((e) => e.kind === "submit-result" && !e.event.ok) ||
 		started !== completed ||
@@ -413,6 +468,7 @@ async function readBridgeTrace(tracePath) {
 	) {
 		throw new Error(`Bridge failure: ${traceText}`);
 	}
+
 	return trace;
 }
 
@@ -452,15 +508,19 @@ async function buildRecord({
 				e.message?.role === "assistant" &&
 				e.message?.stopReason === "error")
 	);
+
 	if (errors.length) {
 		throw new Error(
 			`RPC error: ${JSON.stringify(errors).slice(0, 3000)} stderr=${stderr.slice(-1000)}`
 		);
 	}
+
 	const trace = await readBridgeTrace(tracePath);
+
 	const calls = events
 		.filter((e) => e.type === "tool_execution_start")
 		.map((e) => ({ id: e.toolCallId, name: e.toolName, args: e.args }));
+
 	const text = events
 		.filter((e) => e.type === "message_end" && e.message?.role === "assistant")
 		.flatMap(
@@ -470,19 +530,24 @@ async function buildRecord({
 					.map((p) => p.text) ?? []
 		)
 		.join("\n");
+
 	const failed = failedAsks(events);
 	const withoutForm = new Set(failed.map((e) => e.toolCallId));
+
 	// The bridge sees only the asks that opened a form.
 	const asks = calls.filter(
 		(c) => c.name === "ask_user" && !withoutForm.has(c.id)
 	);
+
 	if (asks.length > 0 && !trace.some((event) => event.kind === "started")) {
 		throw new Error("Bridge failure: ask_user ran without a started event");
 	}
+
 	const forms = formsFromTrace(trace);
 	const questions = forms.flatMap((form) => form.args.questions);
 	const transcript = transcriptFromEvents(events);
-	return {
+
+	const record = {
 		model,
 		mode,
 		variant: variant ?? mode,
@@ -514,8 +579,12 @@ async function buildRecord({
 		transcript,
 		tokenUsage: tokenUsage(events),
 		costTotal: costTotal(events),
-		...(behavior.id === "interview"
-			? { interview: buildInterviewMetrics(forms, events, startedAt) }
-			: {}),
 	};
+
+	// Only the interview case records interview metrics; other records have no such key.
+	if (behavior.id === "interview") {
+		record.interview = buildInterviewMetrics(forms, events, startedAt);
+	}
+
+	return record;
 }
