@@ -12,6 +12,7 @@ export function shouldConfirmDirtyDismiss(args: {
 	if (!args.config.behaviour.confirmDismissWhenDirty) {
 		return false;
 	}
+
 	return hasDirtyFlowState(args.state, args.editingText ?? "");
 }
 

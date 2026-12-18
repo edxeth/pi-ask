@@ -1,6 +1,10 @@
 pre-commit:
   jobs:
-    - run: npx ultracite fix
+    - run: pnpm exec oxlint --fix --no-error-on-unmatched-pattern {staged_files}
+      glob: "*.{js,mjs,cjs,ts,mts,cts}"
+      stage_fixed: true
+    - run: pnpm exec oxfmt --no-error-on-unmatched-pattern {staged_files}
+      glob: "*.{js,mjs,cjs,ts,mts,cts,json,jsonc,yml,yaml}"
       stage_fixed: true
 
 prepare-commit-msg:

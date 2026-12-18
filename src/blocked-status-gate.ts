@@ -7,7 +7,9 @@ interface ProgramStatusLike {
 
 /** The part of pi-tui's terminal the gate wraps. pi-tui before 1.5 has no setProgramStatus. */
 interface StatusTerminal {
-	setProgramStatus?: (status: ProgramStatusLike) => void;
+	// Method syntax: pi-tui's own status type has more fields, and the gate passes
+	// each status on unchanged.
+	setProgramStatus?(status: ProgramStatusLike): void;
 }
 
 interface GateState {
@@ -20,8 +22,11 @@ const STATE_KEY = Symbol.for("pi-ask.blocked-status-gate");
 const WIDGET_KEY = "pi-ask-blocked-status-gate";
 
 function gateState(): GateState {
+	// SAFETY: globalThis is an ordinary extensible object, and only this module writes the
+	// Symbol.for key, always with a GateState.
 	const holder = globalThis as { [STATE_KEY]?: GateState };
 	holder[STATE_KEY] ??= { openAsks: 0, wrapped: new WeakSet() };
+
 	return holder[STATE_KEY];
 }
 
@@ -30,6 +35,7 @@ export function openAskGate(): () => void {
 	const state = gateState();
 	state.openAsks += 1;
 	let open = true;
+
 	return () => {
 		if (open) {
 			open = false;
@@ -42,22 +48,28 @@ export function openAskGate(): () => void {
  * pi reports itself blocked (OSC 7501) for every extension select, confirm, input and editor dialog, also for
  * dialogs the person opened with a command. Terminals such as Herdr show blocked as "needs you", so only an open
  * ask form may report it. A held blocked report keeps the last status that was not blocked.
- * `target` is pi-tui's terminal, untyped because pi-tui before 1.5 does not declare setProgramStatus.
+ * `terminal` is pi-tui's terminal; pi-tui before 1.5 does not declare setProgramStatus. The
+ * `object` part lets a terminal type without that member match the all-optional interface.
  */
-export function installBlockedStatusGate(target: object): void {
+export function installBlockedStatusGate(
+	terminal: StatusTerminal & object
+): void {
 	const state = gateState();
-	const terminal = target as StatusTerminal;
 	const write = terminal.setProgramStatus?.bind(terminal);
-	if (!write || state.wrapped.has(target)) {
+
+	if (!write || state.wrapped.has(terminal)) {
 		return;
 	}
-	state.wrapped.add(target);
+
+	state.wrapped.add(terminal);
 	let shown: ProgramStatusLike | undefined;
 	let lastUnblocked: ProgramStatusLike = { state: "clear" };
+
 	const show = (status: ProgramStatusLike) => {
 		shown = status;
 		write(status);
 	};
+
 	terminal.setProgramStatus = (status) => {
 		if (status.state !== "blocked") {
 			lastUnblocked = status;
@@ -81,8 +93,10 @@ export function installBlockedStatusGateFromContext(
 	if (ctx.mode !== "tui") {
 		return;
 	}
+
 	ctx.ui.setWidget(WIDGET_KEY, (tui) => {
 		installBlockedStatusGate(tui.terminal);
+
 		return {
 			render: () => [],
 			invalidate() {

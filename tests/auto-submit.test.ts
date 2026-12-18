@@ -65,11 +65,13 @@ test("auto submit does not trigger when notes exist", () => {
 		{ ...answeredSubmitState(), view: { kind: "note", questionId: "q1" } },
 		"Need more detail"
 	);
+
 	const submitState: AskState = {
 		...stateWithNote,
 		activeTabIndex: 1,
 		view: { kind: "submit" },
 	};
+
 	const state = maybeAutoSubmitState(submitState, enabledConfig);
 
 	assert.equal(state.completed, false);

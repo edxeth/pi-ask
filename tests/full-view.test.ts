@@ -1,6 +1,10 @@
 import assert from "node:assert/strict";
 import test from "node:test";
-import { visibleWidth } from "@earendil-works/pi-tui";
+import {
+	type Editor,
+	type KeybindingsManager,
+	visibleWidth,
+} from "@earendil-works/pi-tui";
 import { DEFAULT_ASK_CONFIG } from "../src/config/defaults.ts";
 import { getAskConfigStore } from "../src/config/store.ts";
 import { createInitialState } from "../src/state/create.ts";
@@ -10,8 +14,14 @@ import {
 } from "../src/state/form-layout.ts";
 import { enterInputMode, moveOption } from "../src/state/transitions.ts";
 import { wrapText } from "../src/text.ts";
-import type { AskState } from "../src/types.ts";
+import type {
+	AskOption,
+	AskParams,
+	AskQuestionInput,
+	AskState,
+} from "../src/types.ts";
 import { type AskViewport, renderAskScreen } from "../src/ui/render.ts";
+import { execResult } from "./pi-host-fakes.ts";
 
 const RULE_ROW = /^─+$/;
 const COUNT_BELOW = /↓ \d+$/;
@@ -21,12 +31,17 @@ const WORD_ID = /p(\d+)k/g;
 
 // DESIGN.md owner rule: everything is shown in full; what does not fit scrolls.
 
+// SAFETY: the render paths under test call only fg, bg and bold on the theme.
 const theme = {
 	fg: (_: string, text: string) => text,
 	bg: (_: string, text: string) => text,
 	bold: (text: string) => text,
 } as never;
-const editor = { getText: () => "", render: () => [] } as never;
+
+/** The editor members renderAskScreen reads. */
+type RenderedEditor = Pick<Editor, "getText" | "render">;
+
+const editor: RenderedEditor = { getText: () => "", render: () => [] };
 
 /** Measured phone sizes and the desktop pane (DESIGN.md), as [columns, available rows]. */
 const SIZES = [
@@ -53,14 +68,15 @@ function draw(
 	state: AskState,
 	width: number,
 	viewport: AskViewport,
-	ed: unknown = editor
+	ed: RenderedEditor = editor
 ) {
 	return renderAskScreen({
 		config: DEFAULT_ASK_CONFIG,
 		state,
 		theme,
 		width,
-		editor: ed as never,
+		// SAFETY: renderAskScreen reads only getText and render from the editor.
+		editor: ed as Editor,
 		viewport,
 	});
 }
@@ -70,7 +86,7 @@ function framesReached(
 	state: AskState,
 	width: number,
 	rows: number,
-	ed?: unknown,
+	ed?: RenderedEditor,
 	pan = 0
 ): string[][] {
 	const viewport = viewportFor(rows);
@@ -82,10 +98,12 @@ function framesReached(
 	};
 	const frames = [draw(state, width, viewport, ed)];
 	const { maxTop, regionRows } = viewport;
+
 	for (let top = regionRows; top < maxTop + regionRows; top += regionRows) {
 		viewport.scrollTop = Math.min(top, maxTop);
 		frames.push(draw(state, width, viewport, ed));
 	}
+
 	return frames;
 }
 
@@ -103,9 +121,11 @@ test("forms under 10 rows drop the top and bottom rules; 10-row forms keep them"
 			},
 		],
 	});
+
 	for (const [name, width, rows] of SIZES) {
 		const lines = draw(state, width, viewportFor(rows));
 		const ruled = (line: string | undefined) => RULE_ROW.test(line ?? "");
+
 		if (rows < 10) {
 			assert.equal(lines.length, rows, name);
 			assert.ok(!ruled(lines[0]), `${name} top`);
@@ -222,28 +242,37 @@ test("arrow edge step: half the region, at least one line, never past the focuse
 	);
 });
 
+/** The TUI fields a test sets on top of the fake terminal. */
+interface FakeTuiExtra {
+	terminal?: { rows: number; columns: number; kittyProtocolActive: boolean };
+}
+
+type FakeKeybindings = Partial<Pick<KeybindingsManager, "matches" | "getKeys">>;
+
 interface FlowComponent {
 	handleInput(data: string): void;
 	render(width: number): string[];
 }
 
 async function openFlow(
-	flowParams: Parameters<
-		typeof import("../src/ui/controller.ts").runAskFlow
-	>[1],
-	tuiExtra: Record<string, unknown>,
-	keybindings: Record<string, unknown> = {}
+	flowParams: AskParams,
+	tuiExtra: FakeTuiExtra,
+	keybindings: FakeKeybindings = {}
 ) {
 	const { runAskFlow } = await import("../src/ui/controller.ts");
 	// The built-in defaults, never the user's config file in the agent directory.
 	getAskConfigStore().setConfig(DEFAULT_ASK_CONFIG);
 	let component: FlowComponent | undefined;
+
 	const flow = runAskFlow(
+		// SAFETY: runAskFlow reads only cwd, mode and ui.custom (ui.setStatus is optional)
+		// here; its factory returns the ask controller component, and the fake tui, theme
+		// and keybindings it receives carry every member this flow calls.
 		{
 			cwd: process.cwd(),
 			mode: "tui",
 			ui: {
-				custom(factory: (...args: unknown[]) => unknown) {
+				custom(factory: (...args: unknown[]) => FlowComponent) {
 					return new Promise((resolve) => {
 						component = factory(
 							{
@@ -256,16 +285,18 @@ async function openFlow(
 							theme,
 							keybindings,
 							resolve
-						) as FlowComponent;
+						);
 					});
 				},
 			},
 		} as never,
 		flowParams,
-		{ exec: async () => ({ stdout: "", stderr: "", code: 0, killed: false }) }
+		{ exec: async () => execResult({ code: 0, killed: false }) }
 	);
+
 	await new Promise((resolve) => setImmediate(resolve));
 	assert.ok(component);
+
 	return { component, flow };
 }
 
@@ -289,6 +320,7 @@ test("↑ from option 1 scrolls back to a scrolling prompt's first line at 46x33
 			},
 			{ terminal: { rows, columns: 46, kittyProtocolActive: false } }
 		);
+
 		// Move to option 1's view: ↓ scrolls until option 1 shows.
 		for (
 			let i = 0;
@@ -297,8 +329,10 @@ test("↑ from option 1 scrolls back to a scrolling prompt's first line at 46x33
 		) {
 			component.handleInput(DOWN);
 		}
+
 		assert.ok(!component.render(46).join("\n").includes("Start p0k"));
 		let presses = 0;
+
 		while (
 			!component.render(46).join("\n").includes("Start p0k") &&
 			presses < 40
@@ -306,6 +340,7 @@ test("↑ from option 1 scrolls back to a scrolling prompt's first line at 46x33
 			component.handleInput(UP);
 			presses++;
 		}
+
 		assert.ok(
 			component.render(46).join("\n").includes("Start p0k"),
 			`46x${rows}`
@@ -320,6 +355,7 @@ test("↑ from option 1 scrolls back to a scrolling prompt's first line at 46x33
 
 test("↓ scrolls through a tall option block by half the region before focus moves on", async () => {
 	const description = longPrompt(150);
+
 	const { component, flow } = await openFlow(
 		{
 			questions: [
@@ -335,18 +371,22 @@ test("↓ scrolls through a tall option block by half the region before focus mo
 		},
 		{ terminal: { rows: 18, columns: 46, kittyProtocolActive: false } }
 	);
+
 	const words = (frame: string[]) =>
 		frame.flatMap((line) =>
 			[...line.matchAll(WORD_ID)].map((m) => Number(m[1]))
 		);
+
 	let frame = component.render(46);
 	assert.ok(frame.join("\n").includes("▶ 1. A"));
 	const seen = new Set(words(frame));
 	let steps = 0;
+
 	while (!frame.join("\n").includes("▶ 2. B") && steps < 60) {
 		const before = frame;
 		component.handleInput(DOWN);
 		frame = component.render(46);
+
 		if (!frame.join("\n").includes("▶ 2. B")) {
 			// Focus stays on A while it scrolls; the region moves by half its rows.
 			assert.ok(
@@ -356,16 +396,21 @@ test("↓ scrolls through a tall option block by half the region before focus mo
 			const shift = (words(frame)[0] ?? 0) - (words(before)[0] ?? 0);
 			assert.ok(shift > 0, "the view moved down");
 		}
+
 		for (const word of words(frame)) {
 			seen.add(word);
 		}
+
 		steps++;
 	}
+
 	assert.ok(steps > 1);
+
 	// Every word of the tall description was shown before focus moved on.
 	for (let i = 0; i < 150; i++) {
 		assert.ok(seen.has(i), `p${i}k`);
 	}
+
 	component.handleInput("\u0003");
 	await flow;
 });
@@ -382,6 +427,7 @@ test("hints wrap, every hint shows, and they unpin into the region past the pinn
 			})),
 		})),
 	});
+
 	const hints = [
 		"↑↓ move",
 		"1-9 pick",
@@ -392,13 +438,16 @@ test("hints wrap, every hint shows, and they unpin into the region past the pinn
 		"Esc dismiss",
 		"? settings",
 	];
+
 	// 109x28: a 13-row form; the hints pin at the bottom above the rule.
 	const desk = draw(state, 109, viewportFor(26));
 	assert.equal(desk.length, 13);
 	const pinned = desk.slice(-3, -1).join("\n");
+
 	for (const hint of hints) {
 		assert.ok(pinned.includes(hint), hint);
 	}
+
 	assert.match(desk.at(-2) ?? "", COUNT_BELOW);
 	// 69x10: an 8-row form; the wrapped hints would leave less than half to the
 	// region, so they scroll as the region's last lines.
@@ -410,24 +459,30 @@ test("hints wrap, every hint shows, and they unpin into the region past the pinn
 	viewport.followFocus = false;
 	viewport.scrollTop = viewport.maxTop;
 	const end = draw(state, 69, viewport).join("\n");
+
 	for (const hint of hints) {
 		assert.ok(end.includes(hint), hint);
 	}
+
 	assert.match(end, SETTINGS_COUNT_ABOVE);
 });
 
 test("a single tab label wider than the row wraps and is never cut", () => {
 	const label = longPrompt(12);
+
 	const state = createInitialState({
 		questions: [
 			{ id: "q", label, prompt: "Pick", options: [{ value: "a", label: "A" }] },
 		],
 	});
+
 	const lines = draw(state, 46, viewportFor(31));
 	const text = lines.join(" ");
+
 	for (const word of label.split(" ")) {
 		assert.ok(text.includes(word), word);
 	}
+
 	for (const line of lines) {
 		assert.ok(visibleWidth(line) <= 46);
 	}
@@ -436,8 +491,10 @@ test("a single tab label wider than the row wraps and is never cut", () => {
 /** Seeded generator (Park–Miller), so a failure replays. */
 function rng(seed: number) {
 	let a = seed % 2_147_483_647;
+
 	return () => {
 		a = (a * 48_271) % 2_147_483_647;
+
 		return a / 2_147_483_647;
 	};
 }
@@ -463,9 +520,11 @@ function framesPanned(state: AskState, width: number, rows: number) {
 	draw(state, width, probe);
 	const maxOffset = probe.previewPan?.maxOffset ?? 0;
 	const offsets = [0];
+
 	while ((offsets.at(-1) ?? 0) < maxOffset) {
 		offsets.push(Math.min(maxOffset, (offsets.at(-1) ?? 0) + 8));
 	}
+
 	return offsets.flatMap((pan) =>
 		framesReached(state, width, rows, undefined, pan)
 	);
@@ -475,25 +534,26 @@ function framesPanned(state: AskState, width: number, rows: number) {
 test("property: every word of every prompt, label, description, preview line and typed answer is reached by scrolling at every size; every character of every drawing line by scrolling and panning", () => {
 	const random = rng(20_261_215);
 	let serial = 0;
+
 	const words = (count: number) =>
 		Array.from({ length: count }, () => `w${serial++}z`);
+
 	const int = (min: number, max: number) =>
 		min + Math.floor(random() * (max - min + 1));
+
 	for (let ask = 0; ask < 10; ask++) {
 		const isPreview = random() < 0.5;
+
 		const options = Array.from({ length: int(1, 6) }, (_, index) => {
-			const option: {
-				value: string;
-				label: string;
-				description?: string;
-				preview?: string;
-			} = {
+			const option: AskOption = {
 				value: `o${index}`,
 				label: words(int(1, 8)).join(" "),
 			};
+
 			if (random() < 0.7) {
 				option.description = words(int(0, 40)).join(" ");
 			}
+
 			if (isPreview) {
 				option.preview = Array.from({ length: int(1, 12) }, () =>
 					random() < 0.3
@@ -503,31 +563,40 @@ test("property: every word of every prompt, label, description, preview line and
 							)
 				).join("\n");
 			}
+
 			return option;
 		});
+
 		const prompt = words(int(1, 90)).join(" ");
 		const typed = words(int(0, 60)).join(" ");
-		const question = {
-			id: "q",
-			prompt,
-			...(isPreview ? { type: "preview" as const } : {}),
-			options,
-		};
+
+		const question: AskQuestionInput = { id: "q", prompt, options };
+
+		if (isPreview) {
+			question.type = "preview";
+		}
+
 		const base = createInitialState({ title: "Ask", questions: [question] });
+
 		for (const [name, width, rows] of SIZES) {
 			for (let index = 0; index < options.length; index++) {
 				let state = base;
+
 				for (let step = 0; step < index; step++) {
 					state = moveOption(state, 1);
 				}
+
 				const frames = framesReached(state, width, rows);
 				const panned = framesPanned(state, width, rows);
+
 				for (const frame of [...frames, ...panned]) {
 					assert.ok(frame.length <= getFormRowBudget(rows), name);
+
 					for (const line of frame) {
 						assert.ok(visibleWidth(line) <= width, `${name}: ${line}`);
 					}
 				}
+
 				const seen = frames.flat().join("\n");
 				const option = options[index];
 				const previewLines = option?.preview?.split("\n") ?? [];
@@ -536,8 +605,10 @@ test("property: every word of every prompt, label, description, preview line and
 				// Every character of a drawing line: each word with the spaces and
 				// bars around it shows unbroken in some frame at some pan offset.
 				const seenPanned = panned.flat().join("\n");
+
 				for (const line of drawings) {
 					const tokens = line.split(" ");
+
 					for (let token = 1; token < tokens.length; token++) {
 						const pair = `${tokens[token - 1]} ${tokens[token]}`;
 						assert.ok(
@@ -546,6 +617,7 @@ test("property: every word of every prompt, label, description, preview line and
 						);
 					}
 				}
+
 				const expected = [
 					...prompt.split(" "),
 					...options.flatMap((o) => o.label.split(" ")),
@@ -556,6 +628,7 @@ test("property: every word of every prompt, label, description, preview line and
 							]
 						: options.flatMap((o) => o.description?.split(" ") ?? [])),
 				].filter(Boolean);
+
 				for (const word of expected) {
 					assert.ok(
 						seen.includes(word),
@@ -563,19 +636,24 @@ test("property: every word of every prompt, label, description, preview line and
 					);
 				}
 			}
+
 			if (typed) {
 				// The editor opens on "Type your own", the last option.
 				let typing = base;
-				for (const _option of options) {
+
+				for (let step = 0; step < options.length; step++) {
 					typing = moveOption(typing, 1);
 				}
+
 				const frames = framesReached(
 					enterInputMode(typing, "q"),
 					width,
 					rows,
 					typedEditor(typed)
 				);
+
 				const seen = frames.flat().join("\n");
+
 				for (const word of typed.split(" ")) {
 					assert.ok(seen.includes(word), `ask ${ask} ${name} typed: ${word}`);
 				}

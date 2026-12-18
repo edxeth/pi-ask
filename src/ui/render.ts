@@ -105,6 +105,7 @@ export function renderAskScreen(args: {
 	if (!args.viewport) {
 		return renderStaticScreen(args);
 	}
+
 	return renderInteractiveScreen(args, args.viewport);
 }
 
@@ -124,6 +125,7 @@ function renderStaticScreen(args: RenderArgs): string[] {
 		theme,
 		width,
 	});
+
 	return [...header, ...body.lines, ...footer];
 }
 
@@ -139,25 +141,32 @@ function renderInteractiveScreen(
 ): string[] {
 	const budget = getFormRowBudget(viewport.rows, viewport.maximized);
 	const rules = hasFrameRules(budget);
+
 	// A review shortcut prompt answers a key press, so it stays pinned in view.
 	const notice =
 		[args.footerNotice, isSubmitTab(args.state) ? args.reviewShortcutHint : ""]
 			.filter(Boolean)
 			.join(" ") || undefined;
+
 	const frameArgs = { ...args, footerNotice: notice, reviewShortcutHint: "" };
 	// The body is built once; the scrollbar gap is kept while everything fits, so text never reflows.
 	const body = renderBody(frameArgs, getScrollBodyWidth(args.width));
+
 	// A notice that asks for a second key press is brought into view once, when it appears.
 	const confirmation =
 		args.noticeNeedsSight ||
 		(isSubmitTab(args.state) && !!args.reviewShortcutHint)
 			? notice
 			: undefined;
+
 	const reveal = !!confirmation && viewport.revealedNotice !== confirmation;
+
 	const lines =
 		renderWholeForm(frameArgs, viewport, body, budget, rules) ??
 		renderScrollingForm(frameArgs, viewport, body, budget, rules, reveal);
+
 	viewport.revealedNotice = confirmation;
+
 	return lines;
 }
 
@@ -174,6 +183,7 @@ function renderWholeForm(
 		rules,
 		spacers: true,
 	});
+
 	const footer = renderPinnedFooter({
 		...args,
 		preview: { pan: !!body.pan, scroll: false },
@@ -181,9 +191,11 @@ function renderWholeForm(
 		scrollCount: "",
 		spacers: true,
 	});
+
 	if (header.lines.length + body.lines.length + footer.length > budget) {
 		return;
 	}
+
 	const lines = [...header.lines, ...body.lines, ...footer];
 	// `bodyTop` and a held anchor stay, so a height toggle back to a scrolling form returns to them.
 	Object.assign(viewport, {
@@ -198,6 +210,7 @@ function renderWholeForm(
 		regionRows: body.lines.length,
 		scrollTop: 0,
 	});
+
 	return lines;
 }
 
@@ -230,13 +243,16 @@ function renderScrollingForm(
 	revealNotice: boolean
 ): string[] {
 	const { width } = args;
+
 	const header = renderPinnedHeader({
 		...args,
 		maximized: viewport.maximized,
 		rules,
 		spacers: false,
 	});
+
 	const contentWidth = Math.max(1, width - 1);
+
 	const layout = (scroll: boolean) =>
 		layoutScrollingForm(args, {
 			body,
@@ -246,17 +262,27 @@ function renderScrollingForm(
 			preview: { pan: !!body.pan, scroll },
 			revealNotice,
 			rules,
+			viewport,
 		});
+
 	// The scroll hint shows only while the form overflows with it.
 	const scrollHint = isPreviewQuestion(args.state);
 	let result = layout(scrollHint);
+
 	if (scrollHint && result.patch.maxTop === 0) {
 		result = layout(false);
 	}
+
 	Object.assign(viewport, result.patch, {
 		previewPan: getPanRecord(args.state, body),
 	});
+
 	return result.lines;
+}
+
+interface ScrollingFormLayout {
+	lines: string[];
+	patch: Partial<AskViewport> & { maxTop: number };
 }
 
 function layoutScrollingForm(
@@ -269,25 +295,29 @@ function layoutScrollingForm(
 		preview: PreviewHintFlags;
 		revealNotice: boolean;
 		rules: boolean;
+		viewport: AskViewport;
 	}
-): { lines: string[]; patch: Partial<AskViewport> & { maxTop: number } } {
-	const { body, budget, contentWidth, preview, rules } = parts;
+): ScrollingFormLayout {
+	const { body, budget, contentWidth, preview, rules, viewport } = parts;
 	const { theme } = args;
-	const viewport = args.viewport as AskViewport;
 	const regionWidth = getScrollBodyWidth(args.width);
 	// The count never needs more cells than the body has lines.
 	const reserve = `↓ ${body.lines.length}`;
 	const footerArgs = { ...args, preview, reserve, rules, spacers: false };
+
 	const hintRows = (scrollCount: string) =>
 		renderHintRows({ ...footerArgs, scrollCount, width: regionWidth });
+
 	const { header, plan } = planHeader(args, {
 		...parts,
 		hintRows: renderHintRows({ ...footerArgs, scrollCount: reserve }).length,
 		regionWidth,
 	});
+
 	const split = splitPinnedPrompt(body, plan.prompt);
 	const offset = split.contentOffset - plan.lead.length;
 	const content = assembleRegion(args, plan, split.content, hintRows(reserve));
+
 	const footerFor = (scrollCount: string) =>
 		renderPinnedFooter({
 			...footerArgs,
@@ -295,15 +325,20 @@ function layoutScrollingForm(
 			hints: plan.hints,
 			scrollCount: plan.hints ? scrollCount : "",
 		});
+
 	const footerRows = footerFor(reserve).length;
+
 	const regionRows = Math.max(
 		1,
 		budget - plan.headerRows.length - split.pinned.length - footerRows
 	);
+
 	const focus = shiftRange(split.focus, plan.lead.length);
+
 	const notice = parts.revealNotice
 		? getMovedNoticeRange(args, plan, plan.lead.length + split.content.length)
 		: undefined;
+
 	const view = windowContent(args.state, viewport, {
 		...split,
 		content,
@@ -312,13 +347,17 @@ function layoutScrollingForm(
 		regionRows,
 		top: getRegionTop(viewport, offset),
 	});
+
 	const scrollCount = getScrollCount(view.above, view.below);
+
 	if (!plan.hints) {
 		// Unpinned hints carry the live count on their last row.
 		const live = hintRows(scrollCount);
 		content.splice(content.length - live.length, live.length, ...live);
 	}
+
 	const shownRows = Math.min(regionRows, content.length);
+
 	const region = renderRegion({
 		content,
 		contentWidth,
@@ -327,29 +366,33 @@ function layoutScrollingForm(
 		theme,
 		thumb: getScrollThumb(content.length, shownRows, view.above),
 	});
+
 	const footer = footerFor(scrollCount);
 	const lines = [...plan.headerRows, ...split.pinned, ...region, ...footer];
-	return {
-		lines,
-		patch: {
-			bodyTop: view.top + offset,
-			cursorRow: findCursorRow(content),
-			focus,
-			formRows: lines.length,
-			maxTop: view.maxTop,
-			minimizeButton: getMinimizeButton(
-				header,
-				plan,
-				view,
-				plan.headerRows.length + split.pinned.length
-			),
-			mouseForm: { end: lines.length },
-			optionStarts: body.starts.map((start) => start - offset),
-			regionRows: shownRows,
-			scrollTop: view.top,
-			...(notice ? { followFocus: false } : {}),
-		},
+
+	const patch: ScrollingFormLayout["patch"] = {
+		bodyTop: view.top + offset,
+		cursorRow: findCursorRow(content),
+		focus,
+		formRows: lines.length,
+		maxTop: view.maxTop,
+		minimizeButton: getMinimizeButton(
+			header,
+			plan,
+			view,
+			plan.headerRows.length + split.pinned.length
+		),
+		mouseForm: { end: lines.length },
+		optionStarts: body.starts.map((start) => start - offset),
+		regionRows: shownRows,
+		scrollTop: view.top,
 	};
+
+	if (notice) {
+		patch.followFocus = false;
+	}
+
+	return { lines, patch };
 }
 
 /**
@@ -363,6 +406,11 @@ function getRegionTop(viewport: AskViewport, offset: number): number {
 		: Math.max(0, viewport.anchorBodyTop - offset);
 }
 
+interface HeaderPlan {
+	header: ReturnType<typeof renderPinnedHeader>;
+	plan: PinnedRowsPlan;
+}
+
 /** Pinned rows and the header they come from. */
 function planHeader(
 	args: RenderArgs,
@@ -374,11 +422,9 @@ function planHeader(
 		regionWidth: number;
 		rules: boolean;
 	}
-): {
-	header: ReturnType<typeof renderPinnedHeader>;
-	plan: ReturnType<typeof planPinnedRows>;
-} {
+): HeaderPlan {
 	const { body, budget, rules } = parts;
+
 	const planFor = (header: ReturnType<typeof renderPinnedHeader>) =>
 		planPinnedRows({
 			budget,
@@ -391,10 +437,13 @@ function planHeader(
 				body.introRows > 0 && isPromptPinned(body.introRows, budget),
 			rules,
 		});
+
 	const plan = planFor(parts.header);
+
 	if (!plan.movedPinned) {
 		return { header: parts.header, plan };
 	}
+
 	// Pinned rows that scroll sit beside the scrollbar, so a form too short
 	// to pin them lays its header out to the region width.
 	const header = renderPinnedHeader({
@@ -404,13 +453,11 @@ function planHeader(
 		spacers: false,
 		width: parts.regionWidth,
 	});
+
 	return { header, plan: planFor(header) };
 }
 
-function shiftRange(
-	range: { end: number; start: number },
-	by: number
-): { end: number; start: number } {
+function shiftRange(range: RowRange, by: number): RowRange {
 	return { start: range.start + by, end: range.end + by };
 }
 
@@ -433,6 +480,7 @@ function getScrolledButton(
 	rowsAbove: number
 ): MinimizeButtonRegion | undefined {
 	const index = view.rows.indexOf(0);
+
 	return index < 0 ? undefined : { ...button, y: rowsAbove + index };
 }
 
@@ -448,7 +496,14 @@ function assembleRegion(
 		: wrapNotice(args.footerNotice, getScrollBodyWidth(args.width)).map(
 				(line) => args.theme.fg("warning", line)
 			);
+
 	return [...plan.lead, ...body, ...notices, ...(plan.hints ? [] : hints)];
+}
+
+interface RegionRowMoves {
+	/** The minimize button's row is still pinned. */
+	button: boolean;
+	moved: number;
 }
 
 /**
@@ -467,23 +522,40 @@ function keepOneRegionRow(
 	otherRows: number,
 	budget: number,
 	buttonIndex: number
-): { button: boolean; moved: number } {
+): RegionRowMoves {
 	let button = true;
 	let moved = 0;
+
 	while (headerRows.length > 0 && headerRows.length + otherRows >= budget) {
 		moved++;
+
 		const movableIndex = headerRows.findIndex(
 			(_, index) => index !== buttonIndex
 		);
+
 		const index = movableIndex >= 0 && headerRows.length > 1 ? movableIndex : 0;
+
 		if (headerRows.length === 1) {
 			button = false;
 		}
+
 		const [row] = headerRows.splice(index, 1);
 		// The button row moves last, so it is the region's first row.
 		lead.unshift(row ?? "");
 	}
+
 	return { button, moved };
+}
+
+interface PinnedRowsPlan {
+	button: boolean;
+	headerRows: string[];
+	hints: boolean;
+	lead: string[];
+	/** Pinned header rows moved into the region of a form too short to keep them. */
+	movedPinned: boolean;
+	notices: boolean;
+	prompt: boolean;
 }
 
 function planPinnedRows(input: {
@@ -494,25 +566,19 @@ function planPinnedRows(input: {
 	promptPinnable: boolean;
 	promptRows: number;
 	rules: boolean;
-}): {
-	button: boolean;
-	headerRows: string[];
-	hints: boolean;
-	lead: string[];
-	/** Pinned header rows moved into the region of a form too short to keep them. */
-	movedPinned: boolean;
-	notices: boolean;
-	prompt: boolean;
-} {
+}): PinnedRowsPlan {
 	const { budget, header } = input;
 	const limit = Math.floor(budget / 2);
+
 	const plan = {
 		headerRest: true,
 		hints: true,
 		notices: true,
 		prompt: input.promptPinnable,
 	};
+
 	const bottomRule = input.rules ? 1 : 0;
+
 	const pinnedCount = () =>
 		header.pinned.length +
 		(plan.headerRest ? header.movable.length : 0) +
@@ -520,18 +586,22 @@ function planPinnedRows(input: {
 		(plan.notices ? input.noticeRows : 0) +
 		(plan.hints ? input.hintRows : 0) +
 		bottomRule;
+
 	for (const key of ["hints", "prompt", "notices", "headerRest"] as const) {
 		if (pinnedCount() > limit) {
 			plan[key] = false;
 		}
 	}
+
 	const headerRows = plan.headerRest ? [...header.lines] : [...header.pinned];
 	const lead = plan.headerRest ? [] : [...header.movable];
+
 	// A form too short for one region row scrolls its first tab row, then its button row.
 	const otherRows =
 		pinnedCount() -
 		header.pinned.length -
 		(plan.headerRest ? header.movable.length : 0);
+
 	const { button, moved } = keepOneRegionRow(
 		headerRows,
 		lead,
@@ -539,6 +609,7 @@ function planPinnedRows(input: {
 		budget,
 		header.button.y
 	);
+
 	return {
 		button,
 		headerRows,
@@ -567,9 +638,11 @@ function splitPinnedPrompt(
 	const offset = pin ? body.introRows : 0;
 	// Spacer rows show only when the whole form fits, so a pinned prompt drops its trailing blank.
 	let pinnedRows = offset;
+
 	while (pinnedRows > 0 && (body.lines[pinnedRows - 1] ?? "").trim() === "") {
 		pinnedRows--;
 	}
+
 	return {
 		content: body.lines.slice(offset),
 		contentOffset: offset,
@@ -591,7 +664,9 @@ function getMovedNoticeRange(
 	if (plan.notices) {
 		return;
 	}
+
 	const rows = wrapNotice(args.footerNotice, getScrollBodyWidth(args.width));
+
 	return rows.length > 0 ? { start, end: start + rows.length } : undefined;
 }
 
@@ -601,6 +676,7 @@ function windowContent(
 	split: SplitBody & { notice?: RowRange; top: number }
 ): ScrollWindow {
 	const { top } = split;
+
 	if (split.notice) {
 		return windowScrollRegion({
 			contentRows: split.content.length,
@@ -610,7 +686,9 @@ function windowContent(
 			top,
 		});
 	}
+
 	const editing = getEditingFocus(state, split.content, split.focus);
+
 	return windowScrollRegion({
 		contentRows: split.content.length,
 		focus: editing?.focus ?? split.focus,
@@ -631,18 +709,23 @@ export function renderRegion(args: {
 	thumb?: RowRange;
 }): string[] {
 	const { content, contentWidth, rows, shownRows, theme, thumb } = args;
+
 	return Array.from({ length: shownRows }, (_, index) => {
 		const row = rows[index];
 		const line = row === undefined ? "" : (content[row] ?? "");
+
 		if (!thumb) {
 			return line;
 		}
+
 		if (visibleWidth(line) > contentWidth) {
 			// A row that needs the scrollbar's column for a wide grapheme takes it.
 			return line;
 		}
+
 		const inThumb = index >= thumb.start && index < thumb.end;
 		const bar = inThumb ? theme.fg("border", "┃") : theme.fg("dim", "│");
+
 		return `${padTo(line, contentWidth)}${bar}`;
 	});
 }
@@ -660,20 +743,26 @@ function getEditingFocus(
 	if (!isEditingView(state) || isSubmitTab(state)) {
 		return;
 	}
+
 	const markerRow = content.findIndex((line) => line.includes(CURSOR_MARKER));
+
 	const optionEditor =
 		state.view.kind === "input" ||
 		(state.view.kind === "note" && state.view.optionValue !== undefined);
+
 	if (!optionEditor) {
 		if (markerRow < 0) {
 			return;
 		}
+
 		return { focus: { start: markerRow, end: markerRow + 1 } };
 	}
+
 	const cursorRow =
 		markerRow >= focus.start && markerRow < focus.end
 			? markerRow
 			: focus.end - 1;
+
 	return { focus, sticky: { ...focus, cursorRow } };
 }
 
@@ -684,16 +773,20 @@ function renderBody(args: RenderArgs, width: number): RenderedBody {
 	const focus = { start: 0, end: 1 };
 	const stored = args.viewport?.previewPan;
 	let pan: PreviewPanState | undefined;
+
 	const trackRow = (index: number, start: number, end: number) => {
 		starts[index] = start;
+
 		const active = isSubmitTab(state)
 			? state.activeSubmitActionIndex
 			: state.activeOptionIndex;
+
 		if (index === active) {
 			focus.start = start;
 			focus.end = end;
 		}
 	};
+
 	if (isSubmitTab(state)) {
 		renderSubmitScreen(
 			lines,
@@ -703,9 +796,12 @@ function renderBody(args: RenderArgs, width: number): RenderedBody {
 			args.reviewShortcutHint,
 			trackRow
 		);
+
 		return { focus, introRows: 0, lines, starts };
 	}
+
 	const question = getCurrentQuestion(state);
+
 	if (question) {
 		renderQuestionScreen({
 			lines,
@@ -728,6 +824,7 @@ function renderBody(args: RenderArgs, width: number): RenderedBody {
 			previewPanOffset: stored?.key === getPanKey(state) ? stored.offset : 0,
 		});
 	}
+
 	return { focus, introRows: starts[0] ?? 0, lines, pan, starts };
 }
 

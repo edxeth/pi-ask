@@ -8,6 +8,8 @@ import { formatElaborationLines, formatResultLines } from "../result-format.ts";
 import type {
 	AskContinuationPayload,
 	AskElaborationPayload,
+	AskOption,
+	AskQuestionSummary,
 	AskResult,
 	AskResultAnswer,
 	AskState,
@@ -18,7 +20,6 @@ import {
 	getExtraOptionNotes,
 	hasAnswerNotes,
 	isAnswerAnswered,
-	isAnswerEmpty,
 	isOptionSelected,
 	isResultAnswerCommitted,
 	isResultAnswerEmpty,
@@ -46,21 +47,19 @@ export function toAskResult(state: AskState): AskResult {
 			)
 	);
 
-	return {
+	const outcome: Pick<AskResult, "title" | "cancelled" | "cancelReason"> = {
 		title: state.title,
 		cancelled: state.cancelled,
-		...(state.cancelled ? { cancelReason: "user" as const } : {}),
+	};
+
+	if (state.cancelled) {
+		outcome.cancelReason = "user";
+	}
+
+	return {
+		...outcome,
 		mode: state.mode,
-		questions: state.questions.map((question) => ({
-			id: question.id,
-			label: question.label,
-			prompt: question.prompt,
-			type: question.requestedType ?? question.type,
-			...(question.presentedType &&
-			question.presentedType !== question.requestedType
-				? { presentedType: question.presentedType }
-				: {}),
-		})),
+		questions: state.questions.map(createQuestionSummary),
 		answers,
 		continuation:
 			state.mode === "elaborate"
@@ -75,18 +74,16 @@ export function summarizeResult(result: AskResult): string {
 	if (result.cancelled) {
 		return CANCELLED_SUMMARY;
 	}
+
 	if (result.mode === "elaborate") {
 		const lines = formatElaborationLines(result, { mode: "summary" });
+
 		return lines.join("\n") || ELABORATED_SUMMARY;
 	}
 
 	const lines = formatResultLines(result, { mode: "summary" });
-	return lines.join("\n") || SUBMITTED_SUMMARY;
-}
 
-export function hasAnswerContent(state: AskState, questionId: string): boolean {
-	const answer = state.answers[questionId];
-	return !!answer && !isAnswerEmpty(answer);
+	return lines.join("\n") || SUBMITTED_SUMMARY;
 }
 
 function serializeContinuation(
@@ -163,6 +160,7 @@ function serializeElaborationItemsForQuestion(
 
 	for (const [value, note] of Object.entries(answer.optionNotes ?? {})) {
 		const option = getQuestionOptionByValue(question, value);
+
 		if (!(option && note)) {
 			continue;
 		}
@@ -184,32 +182,57 @@ function serializeElaborationItemsForQuestion(
 	return items;
 }
 
-function createElaborationQuestionContext(
+/** The question as the model asked it; `presentedType` only when the form showed another type. */
+function createQuestionSummary(
 	question: AskState["questions"][number]
-) {
-	return {
+): AskQuestionSummary {
+	const summary: AskQuestionSummary = {
 		id: question.id,
 		label: question.label,
 		prompt: question.prompt,
 		type: question.requestedType ?? question.type,
-		...(question.presentedType &&
+	};
+
+	if (
+		question.presentedType &&
 		question.presentedType !== question.requestedType
-			? { presentedType: question.presentedType }
-			: {}),
+	) {
+		summary.presentedType = question.presentedType;
+	}
+
+	return summary;
+}
+
+function createElaborationQuestionContext(
+	question: AskState["questions"][number]
+) {
+	return {
+		...createQuestionSummary(question),
 		options: question.options.map(cloneOption),
 	};
 }
 
-function cloneOption(option: AskState["questions"][number]["options"][number]) {
-	return {
+function cloneOption(
+	option: AskState["questions"][number]["options"][number]
+): AskOption {
+	const clone: AskOption = {
 		value: option.value,
 		label: option.label,
-		...(option.description ? { description: option.description } : {}),
-		...(option.preview ? { preview: option.preview } : {}),
-		...(option.recommended === undefined
-			? {}
-			: { recommended: option.recommended }),
 	};
+
+	if (option.description) {
+		clone.description = option.description;
+	}
+
+	if (option.preview) {
+		clone.preview = option.preview;
+	}
+
+	if (option.recommended !== undefined) {
+		clone.recommended = option.recommended;
+	}
+
+	return clone;
 }
 
 function toCommittedResultAnswer(
@@ -218,6 +241,7 @@ function toCommittedResultAnswer(
 	if (!(answer && isAnswerAnswered(answer))) {
 		return;
 	}
+
 	return cloneResultAnswer(serializeAnswer(answer));
 }
 
@@ -232,6 +256,7 @@ export function toReviewAnswer(
 
 	const serialized = serializeAnswer(answer);
 	const hasCommittedAnswer = isResultAnswerCommitted(serialized);
+
 	if (!showAllNotes) {
 		return hasCommittedAnswer ? serialized : undefined;
 	}
@@ -241,6 +266,7 @@ export function toReviewAnswer(
 		questionOptions: question.options,
 		selectedValues: serialized.values,
 	});
+
 	if (
 		!(hasCommittedAnswer || serialized.note) &&
 		extraOptionNotes.length === 0

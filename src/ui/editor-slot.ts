@@ -1,4 +1,6 @@
-import type { Component } from "@earendil-works/pi-tui";
+import type { Component, TUI } from "@earendil-works/pi-tui";
+import { type Static, Type } from "typebox";
+import { Value } from "typebox/value";
 
 /**
  * Pi's fullscreen dock gives the editor slot at least 3 rows
@@ -9,64 +11,80 @@ import type { Component } from "@earendil-works/pi-tui";
  * have that shape (regular TUI mode, another pi version) they do nothing and
  * the bar keeps pi's blank rows.
  */
-interface LayoutEntry {
-	component: unknown;
-	minSize?: number;
-}
+const FullscreenTuiSchema = Type.Object({ layoutRoot: Type.Unknown() });
 
-interface LayoutNode {
-	children?: unknown;
-	entries?: unknown;
-}
+const LayoutNodeSchema = Type.Object({});
+
+const ContainerNodeSchema = Type.Object({
+	children: Type.Array(Type.Unknown()),
+});
+
+const StackNodeSchema = Type.Object({ entries: Type.Array(Type.Unknown()) });
+
+const SlotEntrySchema = Type.Object({
+	component: ContainerNodeSchema,
+	minSize: Type.Optional(Type.Unknown()),
+});
+
+type LayoutNode = Static<typeof LayoutNodeSchema>;
+
+type SlotEntry = Static<typeof SlotEntrySchema>;
 
 /** Lowers the minimum rows of the dock slot that holds `component`; returns the undo, or nothing when no slot is found. */
 export function releaseEditorSlotMinimum(
-	tui: unknown,
+	tui: TUI,
 	component: Component
 ): (() => void) | undefined {
-	const entry = findSlotEntry(
-		(tui as { layoutRoot?: unknown } | undefined)?.layoutRoot,
-		component
-	);
+	if (!(
+		Value.Check(FullscreenTuiSchema, tui) &&
+		Value.Check(LayoutNodeSchema, tui.layoutRoot)
+	)) {
+		return;
+	}
+
+	const entry = findSlotEntry(tui.layoutRoot, component);
+
 	if (!entry) {
 		return;
 	}
+
 	const previous = entry.minSize;
 	entry.minSize = 0;
+
 	return () => {
 		entry.minSize = previous;
 	};
 }
 
 function findSlotEntry(
-	node: unknown,
+	node: LayoutNode,
 	component: Component
-): LayoutEntry | undefined {
-	if (!node || typeof node !== "object") {
-		return;
-	}
-	const { children, entries } = node as LayoutNode;
-	if (Array.isArray(entries)) {
-		const entry = entries.find((candidate: LayoutEntry) =>
-			holds(candidate?.component, component)
+): SlotEntry | undefined {
+	if (Value.Check(StackNodeSchema, node)) {
+		const entry = node.entries.find(
+			(candidate): candidate is SlotEntry =>
+				Value.Check(SlotEntrySchema, candidate) &&
+				candidate.component.children.includes(component)
 		);
+
 		if (entry) {
 			return entry;
 		}
 	}
-	if (!Array.isArray(children)) {
+
+	if (!Value.Check(ContainerNodeSchema, node)) {
 		return;
 	}
-	for (const child of children) {
-		const found = findSlotEntry(child, component);
+
+	for (const child of node.children) {
+		const found = Value.Check(LayoutNodeSchema, child)
+			? findSlotEntry(child, component)
+			: undefined;
+
 		if (found) {
 			return found;
 		}
 	}
-	return;
-}
 
-function holds(container: unknown, component: Component): boolean {
-	const children = (container as LayoutNode | undefined)?.children;
-	return Array.isArray(children) && children.includes(component);
+	return;
 }

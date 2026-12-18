@@ -279,7 +279,7 @@ Main flow:
 - `global.dismiss` dismisses the active ask surface; default: `Ctrl+C`
 - `main.nextTab` / `main.previousTab` move between tabs; defaults: `Tab`/`Right`, `Shift+Tab`/`Left`
 - `main.nextOption` / `main.previousOption` move between options, or between review actions; defaults: `Down`, `Up`
-- `main.pageUp` / `main.pageDown` scroll the form by one page of its scroll region; on a question, focus moves to the first (down) or last (up) option that starts in the new page; on the review tab focus stays; they do nothing when nothing overflows; defaults: `Shift+Up` / `PageUp`, `Shift+Down` / `PageDown`; in pi fullscreen mode, pi's transcript takes `PageUp`, `PageDown`, `Home`, and `End` before the ask flow, so `Shift+Up` / `Shift+Down` scroll the form
+- `main.pageUp` / `main.pageDown` scroll the form by one page of its scroll region; on a question, focus moves to the first (down) or last (up) option that starts in the new page; on the review tab focus stays; they do nothing when nothing overflows; defaults: `Shift+Up` / `PageUp`, `Shift+Down` / `PageDown`; in pi fullscreen mode, pi's transcript takes `PageUp`, `PageDown` and its top and bottom keys (`Home` / `End` before pi 1.0.3, `Ctrl+Home` / `Ctrl+End` from 1.0.3) before the ask flow, so `Shift+Up` / `Shift+Down` scroll the form
 - `main.previewUp` / `main.previewDown` scroll the form's scroll region up or down by half its height, without moving option focus, so a full-height preview is read without the arrows; they do nothing when nothing overflows; defaults: `[` and `]`
 - `main.previewLeft` / `main.previewRight` pan the focused preview's drawing lines by 8 columns (see Preview panning); they do nothing while no preview pans and are typed as text inside the answer and note editors; defaults: `<` and `>`
 - `main.confirm`, `main.cancel`, and `main.toggle` confirm, cancel, or toggle; defaults: `Enter`, `Esc`, `Space`
@@ -302,7 +302,7 @@ Editing flow:
 - `editor.close` / `noteEditor.close` save draft and close the editor; default: `Esc`
 - `global.dismiss` dismisses the entire flow immediately without saving the current editor draft when no dirty-dismiss confirmation is pending
 - `global.settings` opens ask settings when the editor is empty; otherwise the key is delegated to the editor as text/input
-- when editor has text, arrow keys and `Tab` stay in the editor so the cursor can move while typing; in pi fullscreen mode, `Home` and `End` scroll pi's transcript, so `Ctrl+A` / `Ctrl+E` move to the line start or end
+- when editor has text, arrow keys and `Tab` stay in the editor so the cursor can move while typing; in pi fullscreen mode before pi 1.0.3, `Home` and `End` scroll pi's transcript, so `Ctrl+A` / `Ctrl+E` move to the line start or end; from pi 1.0.3, `Home` and `End` move the cursor and `Ctrl+Home` / `Ctrl+End` scroll the transcript
 - when editor is empty, editor-context `*WhenEmpty` navigation actions move options or tabs without requiring the editor close binding first
 - `@` remains a fixed file-reference affordance in editors; `/` at the start of text or after whitespace opens pi skill completion; Tab selects the highlighted skill, and Enter saves or submits literal text without selecting an automatically opened skill list
 
@@ -383,5 +383,14 @@ See [`remote-events.md`](remote-events.md) for payload shapes, examples, and a l
 - submit and cancel both append `ask:pending-dismissed`, which prevents another automatic reopen; `/ask:replay` still works
 - when a recovered ask has a valid stored payload on the active branch, submit changes its `/tree` label to `ask: <detail> (answered)` and cancel changes it to `ask: <detail> (dismissed)`; the 60-character cap preserves the outcome suffix. If recovery uses the original tool arguments because no valid payload exists, there is no stored payload entry to label
 - recovered flows emit remote lifecycle events with source `ask:resume`
+- before each model request, a dismissed recovered `ask_user` call without a real tool result receives one non-error result directly after its assistant message: `This ask_user call was interrupted by a restart. Its outcome, if any, follows in a later user message.` This applies to both submitted and cancelled recovery; calls without a dismissal marker or with a real result are unchanged. A call whose placeholder an earlier request already sent keeps pi's `No result provided` placeholder: a later assistant message precedes its dismissal, or a request was sent while its recovered form was open (the dismissal marker then records `placeholderSent: true`). pi-ask keeps that second fact in memory until it saves the dismissal. If pi stops after sending such a request while neither the dismissal nor a later reply has been saved, a later recovery may replace that placeholder with the pi-ask result. This can lose prompt-cache reuse from that result onward, but no stored reply follows the placeholder, so no thinking block can be dropped. The result is added only to the outgoing request, not to the session file. The splice leaves pi's system messages (the stored prompt and later prompt or tool updates) where they are. Outside this accepted crash window, these rules keep pi-ask from changing any part of a request that was already sent; other extensions' request transforms are outside this guarantee.
 
-[Showing lines 1-385 of 397 (50.0KB limit). Use offset=386 to continue.]
+The fallback message includes normalized pending questions and options so the caller can re-ask them manually. `details.questions` still contains normalized question metadata, while `details.answers` stays empty until a user responds.
+
+## Source of truth
+
+Behavior should be verified against:
+
+1. `src/types.ts` and exported state/result helpers
+2. `tests/*.test.ts`
+3. this contract

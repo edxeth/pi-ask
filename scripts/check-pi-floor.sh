@@ -20,15 +20,16 @@ const pkg = JSON.parse(readFileSync(packageFile, "utf8"));
 for (const name of ["pi-agent-core", "pi-ai", "pi-tui", "pi-coding-agent"]) {
   const dependency = `@earendil-works/${name}`;
   if (dependency in pkg.devDependencies) pkg.devDependencies[dependency] = "0.99.0";
+  if (pkg.overrides && dependency in pkg.overrides) pkg.overrides[dependency] = "0.99.0";
 }
 pkg.devDependencies.typebox = "1.3.27";
 writeFileSync(packageFile, `${JSON.stringify(pkg, null, 2)}\n`);
 
 const workspaceFile = "pnpm-workspace.yaml";
 const workspace = readFileSync(workspaceFile, "utf8");
-const floorWorkspace = workspace.replace(/('@earendil-works\/pi-[^']+': )1\.0\.2/g, (_, prefix) => `${prefix}0.99.0`);
-if (floorWorkspace === workspace || (floorWorkspace.match(/0\.99\.0/g) ?? []).length !== 4) {
-  throw new Error("Expected four pi overrides at 1.0.2");
+const floorWorkspace = workspace.replace(/('@earendil-works\/pi-[^']+': )\d+\.\d+\.\d+/g, (_, prefix) => `${prefix}0.99.0`);
+if ((floorWorkspace.match(/0\.99\.0/g) ?? []).length !== 4) {
+  throw new Error("Expected four pi overrides in pnpm-workspace.yaml");
 }
 writeFileSync(workspaceFile, floorWorkspace);
 NODE

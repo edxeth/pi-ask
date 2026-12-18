@@ -4,6 +4,7 @@ import type {
 	ExtensionContext,
 	SessionEntry,
 } from "@earendil-works/pi-coding-agent";
+import { type Static, Type } from "typebox";
 import { Value } from "typebox/value";
 import { findPayloadForSourceEntry } from "./ask-payload-store.ts";
 import { validateParams } from "./ask-tool-helpers.ts";
@@ -45,15 +46,18 @@ export function findPendingAskToolCall(
 			branch[entryIndex],
 			resolvedToolCallIds
 		);
+
 		if (!toolCall) {
 			continue;
 		}
 
 		const params = resolvePendingAskParams(ctx, toolCall);
+
 		if (params) {
 			return { params, toolCallId: toolCall.id };
 		}
 	}
+
 	return;
 }
 
@@ -61,16 +65,20 @@ function collectResolvedToolCallIds(
 	branch: readonly SessionEntry[]
 ): Set<string> {
 	const resolved = new Set<string>();
+
 	for (const entry of branch) {
 		const dismissedToolCallId = getDismissedToolCallId(entry);
+
 		if (dismissedToolCallId) {
 			resolved.add(dismissedToolCallId);
 			continue;
 		}
+
 		if (entry.type === "message" && entry.message.role === "toolResult") {
 			resolved.add(entry.message.toolCallId);
 		}
 	}
+
 	return resolved;
 }
 
@@ -92,6 +100,7 @@ function findUnresolvedAskToolCall(
 		partIndex--
 	) {
 		const part = entry.message.content[partIndex];
+
 		if (
 			part.type === "toolCall" &&
 			part.name === ASK_TOOL_NAME &&
@@ -100,6 +109,7 @@ function findUnresolvedAskToolCall(
 			return part;
 		}
 	}
+
 	return;
 }
 
@@ -108,40 +118,50 @@ function resolvePendingAskParams(
 	toolCall: ToolCall
 ): AskParams | undefined {
 	const persistedPayload = findPayloadForSourceEntry(ctx, toolCall.id, "tool");
+
 	if (persistedPayload) {
 		return persistedPayload.params;
 	}
 
 	const argumentsFallback = prepareAskParams(toolCall.arguments);
+
 	if (
 		Value.Check(AskParamsSchema, argumentsFallback) &&
 		validateParams(argumentsFallback).ok
 	) {
 		return argumentsFallback;
 	}
+
 	return;
+}
+
+/** The data of a dismissal entry; `placeholderSent` counts only when it is `true`. */
+const PendingDismissalSchema = Type.Object({
+	toolCallId: Type.String(),
+	placeholderSent: Type.Optional(Type.Unknown()),
+});
+
+type PendingDismissal = Static<typeof PendingDismissalSchema>;
+
+function decodeDismissal(entry: SessionEntry): PendingDismissal | undefined {
+	if (
+		entry.type !== "custom" ||
+		entry.customType !== ASK_PENDING_DISMISSED_ENTRY_TYPE
+	) {
+		return;
+	}
+
+	return Value.Check(PendingDismissalSchema, entry.data)
+		? entry.data
+		: undefined;
 }
 
 export function getDismissedToolCallId(
 	entry: SessionEntry
 ): string | undefined {
-	if (
-		entry.type !== "custom" ||
-		entry.customType !== ASK_PENDING_DISMISSED_ENTRY_TYPE ||
-		!entry.data ||
-		typeof entry.data !== "object"
-	) {
-		return;
-	}
-
-	const toolCallId = (entry.data as { toolCallId?: unknown }).toolCallId;
-	return typeof toolCallId === "string" ? toolCallId : undefined;
+	return decodeDismissal(entry)?.toolCallId;
 }
 
 export function isPlaceholderSentDismissal(entry: SessionEntry): boolean {
-	return (
-		getDismissedToolCallId(entry) !== undefined &&
-		(entry as { data: { placeholderSent?: unknown } }).data.placeholderSent ===
-			true
-	);
+	return decodeDismissal(entry)?.placeholderSent === true;
 }

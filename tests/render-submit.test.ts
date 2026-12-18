@@ -10,8 +10,10 @@ import {
 	submitCustomAnswer,
 } from "../src/state/transitions.ts";
 import { renderSubmitScreen } from "../src/ui/render-submit.ts";
+import type { Theme } from "../src/ui/render-types.ts";
 
 function plainTheme() {
+	// SAFETY: renderSubmitScreen reads only fg, bg and bold of its theme.
 	return {
 		fg(_color: string, text: string) {
 			return text;
@@ -22,7 +24,7 @@ function plainTheme() {
 		bold(text: string) {
 			return text;
 		},
-	} as never;
+	} as Theme;
 }
 
 test("review shows one action bar above numbered question blocks", () => {
@@ -59,6 +61,7 @@ test("review action bar falls back to one action per row when too narrow", () =>
 			},
 		],
 	});
+
 	const rows: [number, number][] = [];
 	const lines: string[] = [];
 	renderSubmitScreen(lines, state, plainTheme(), 30, undefined, (_, start) =>
@@ -135,15 +138,19 @@ test("submit screen shows notes only for answered questions in submit mode", () 
 	renderSubmitScreen(lines, state, plainTheme(), 140);
 
 	const firstQuestionIndex = lines.findIndex((line) => line.includes("Single"));
+
 	const firstQuestionNoteIndex = lines.findIndex((line) =>
 		line.includes("Question note")
 	);
+
 	const firstAnswerIndex = lines.findIndex((line) =>
 		line.includes("→ Code demo")
 	);
+
 	const optionNoteIndex = lines.findIndex((line) =>
 		line.includes("Option note")
 	);
+
 	const secondQuestionIndex = lines.findIndex((line) => line.includes("Multi"));
 
 	assert.notEqual(firstQuestionIndex, -1);
@@ -237,10 +244,13 @@ test("submit screen renders multi-select option notes under their related answer
 	const firstAnswerIndex = lines.findIndex((line) =>
 		line.includes("→ Follow-up action")
 	);
+
 	const firstNoteIndex = lines.findIndex((line) => line.includes("First note"));
+
 	const secondAnswerIndex = lines.findIndex((line) =>
 		line.includes("→ Docs demo")
 	);
+
 	const secondNoteIndex = lines.findIndex((line) =>
 		line.includes("Second note")
 	);
@@ -265,6 +275,7 @@ test("note-only questions stay unanswered while Elaborate shows their notes", ()
 			},
 		],
 	});
+
 	state = enterQuestionNoteMode(state, "q1");
 	state = saveNote(state, "Need examples");
 	state = { ...state, activeSubmitActionIndex: 1 };
@@ -298,9 +309,12 @@ test("review colors answers, notes, and unanswered questions", () => {
 			},
 		],
 	});
+
 	state = enterQuestionNoteMode(state, "ui");
 	state = saveNote(state, "Prefer the new look");
 	state = applyNumberShortcut(state, 1);
+
+	// SAFETY: renderSubmitScreen reads only fg, bg and bold of its theme.
 	const theme = {
 		fg(color: string, text: string) {
 			return `<${color}>${text}</>`;
@@ -311,7 +325,8 @@ test("review colors answers, notes, and unanswered questions", () => {
 		bold(text: string) {
 			return text;
 		},
-	} as never;
+	} as Theme;
+
 	const lines: string[] = [];
 	renderSubmitScreen(lines, state, theme, 140);
 	assert.deepEqual(lines, [
@@ -337,10 +352,13 @@ test("review wraps long answers without cutting their last words", () => {
 			},
 		],
 	});
+
 	const answer =
 		"A long custom answer that runs well past the right edge so that we can check whether the editor wraps the words properly";
+
 	state = enterInputMode(state, "q1");
 	state = submitCustomAnswer(state, answer);
+
 	for (const width of [60, 100]) {
 		const lines: string[] = [];
 		renderSubmitScreen(lines, state, plainTheme(), width);

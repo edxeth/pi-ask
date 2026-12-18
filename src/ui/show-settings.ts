@@ -8,10 +8,13 @@ export async function showAskSettings(
 ): Promise<void> {
 	if (ctx.mode !== "tui") {
 		ctx.ui.notify("/ask-settings requires interactive TUI mode.", "error");
+
 		return;
 	}
+
 	const store = getAskConfigStore();
 	const { config, notice } = await store.ensureLoaded();
+
 	return ctx.ui.custom<void>(
 		(tui, theme, _keybindings, done) =>
 			new AskSettingsList(theme, {

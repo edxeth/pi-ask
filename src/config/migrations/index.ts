@@ -1,5 +1,13 @@
-import { normalizeLegacyFlatKeymaps } from "../../constants/keymaps.ts";
-import type { AskConfigMigration, VersionedAskConfigFile } from "./types.ts";
+import {
+	isLegacyFlatKeymaps,
+	normalizeLegacyFlatKeymaps,
+} from "../../constants/keymaps.ts";
+import {
+	type AskConfigFileCandidate,
+	type AskConfigMigration,
+	type VersionedAskConfigFile,
+	validateVersionedAskConfigFile,
+} from "./types.ts";
 
 export const CURRENT_ASK_CONFIG_SCHEMA_VERSION = 5;
 
@@ -29,21 +37,26 @@ const ASK_CONFIG_MIGRATIONS: AskConfigMigration[] = [
 		to: 4,
 		migrate: (config) => ({
 			...config,
-			keymaps: normalizeLegacyFlatKeymaps(config.keymaps) ?? config.keymaps,
+			keymaps: isLegacyFlatKeymaps(config.keymaps)
+				? normalizeLegacyFlatKeymaps(config.keymaps)
+				: config.keymaps,
 			schemaVersion: 4,
 		}),
 	},
 	{
 		from: 4,
 		to: 5,
-		migrate: (config) => ({
-			...config,
-			behaviour: {
-				...((config.behaviour as Record<string, unknown> | undefined) ?? {}),
-				presentSingleAsMulti: false,
-			},
-			schemaVersion: 5,
-		}),
+		migrate: (config) => {
+			// The behaviour is unchecked until the current schema runs. Object() boxes a
+			// primitive and keeps an object as is, so the spread copies what it always did.
+			const behaviour: object = Object(config.behaviour);
+
+			return {
+				...config,
+				behaviour: { ...behaviour, presentSingleAsMulti: false },
+				schemaVersion: 5,
+			};
+		},
 	},
 ];
 
@@ -65,29 +78,39 @@ export interface AskConfigVersionMigrationResult {
 }
 
 export function migrateAskConfigFileToCurrent(
-	raw: unknown
+	file: AskConfigFileCandidate
 ): AskConfigVersionMigrationResult {
-	const start = getVersionedConfigFile(raw);
-	let config = start;
+	if (!validateVersionedAskConfigFile.Check(file)) {
+		throw new AskConfigVersionMigrationError(
+			"Ask config must include an integer schemaVersion",
+			"invalid_or_unsupported"
+		);
+	}
+
+	let config: VersionedAskConfigFile = file;
 	let migrated = false;
 
 	while (config.schemaVersion < CURRENT_ASK_CONFIG_SCHEMA_VERSION) {
 		const migration = ASK_CONFIG_MIGRATIONS.find(
 			(candidate) => candidate.from === config.schemaVersion
 		);
+
 		if (!migration) {
 			throw new AskConfigVersionMigrationError(
 				`No ask config migration from schemaVersion ${config.schemaVersion}`,
 				"migration_failed"
 			);
 		}
+
 		config = migration.migrate(config);
+
 		if (config.schemaVersion !== migration.to) {
 			throw new AskConfigVersionMigrationError(
 				`Ask config migration from schemaVersion ${migration.from} did not produce schemaVersion ${migration.to}`,
 				"migration_failed"
 			);
 		}
+
 		migrated = true;
 	}
 
@@ -99,21 +122,4 @@ export function migrateAskConfigFileToCurrent(
 	}
 
 	return { config, migrated };
-}
-
-function getVersionedConfigFile(raw: unknown): VersionedAskConfigFile {
-	if (!(raw && typeof raw === "object")) {
-		throw new AskConfigVersionMigrationError(
-			"Ask config must be an object",
-			"invalid_or_unsupported"
-		);
-	}
-	const schemaVersion = (raw as { schemaVersion?: unknown }).schemaVersion;
-	if (!Number.isInteger(schemaVersion) || typeof schemaVersion !== "number") {
-		throw new AskConfigVersionMigrationError(
-			"Ask config must include an integer schemaVersion",
-			"invalid_or_unsupported"
-		);
-	}
-	return raw as VersionedAskConfigFile;
 }

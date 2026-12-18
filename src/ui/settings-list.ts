@@ -50,6 +50,7 @@ interface AskSettingsListOptions {
 
 // Rows start with one column of padding, then the cursor slot.
 const ROW_INDENT = "   ";
+
 /** Under this width the overlay drops its side borders and rules. */
 const MIN_BORDERED_WIDTH = 8;
 const COMPACT_WIDTH = 40;
@@ -57,6 +58,7 @@ const RESET_CONFIRMATION_MS = 2000;
 const OVERLAY_HEIGHT_FRACTION = 0.9;
 
 type SettingSection = "Actions" | "Defaults for future asks" | "Live settings";
+
 type ToggleSettingKey = keyof AskConfig["behaviour"] | "notifications.enabled";
 
 interface BaseSetting {
@@ -143,6 +145,13 @@ interface SettingsContent {
 	lines: string[];
 }
 
+interface SettingsRegion {
+	hints: string[];
+	lines: string[];
+	notices: string[];
+	title: string[];
+}
+
 interface SettingsScroll {
 	blocks: RowRange[];
 	/** The view follows the focused setting until the wheel scrolls it. */
@@ -187,10 +196,13 @@ export class AskSettingsList {
 
 	handleInput(data: string): void {
 		const bindings = getAskContextBindings(this.config, "settingsModal");
+
 		if (matchesBinding(data, bindings.close)) {
 			this.close();
+
 			return;
 		}
+
 		if (
 			this.onMinimize &&
 			matchesBinding(
@@ -200,16 +212,22 @@ export class AskSettingsList {
 		) {
 			this.close();
 			this.onMinimize();
+
 			return;
 		}
+
 		if (matchesBinding(data, bindings.previousOption)) {
 			this.arrow(-1);
+
 			return;
 		}
+
 		if (matchesBinding(data, bindings.nextOption)) {
 			this.arrow(1);
+
 			return;
 		}
+
 		if (matchesBinding(data, bindings.toggle)) {
 			this.scroll.followFocus = true;
 			this.activateSelectedSetting();
@@ -243,6 +261,7 @@ export class AskSettingsList {
 		const notices = this.renderNotices(contentWidth);
 		const top = rules ? [this.topBorder(innerWidth)] : [];
 		const bottom = rules ? [this.bottomBorder(innerWidth)] : [];
+
 		const whole = [
 			title,
 			"",
@@ -251,10 +270,13 @@ export class AskSettingsList {
 			"",
 			...this.renderHints(contentWidth, ""),
 		];
+
 		if (whole.length + top.length + bottom.length <= budget) {
 			this.scroll = { ...this.scroll, maxTop: 0, top: 0 };
+
 			return this.frame(top, whole, bottom, innerWidth, width);
 		}
+
 		const region = this.layoutRegion({
 			budget,
 			content,
@@ -264,6 +286,7 @@ export class AskSettingsList {
 			pinnedRows: top.length + bottom.length,
 			title,
 		});
+
 		return this.frame(
 			top,
 			[...region.title, ...region.lines, ...region.notices, ...region.hints],
@@ -287,36 +310,44 @@ export class AskSettingsList {
 		notices: string[];
 		pinnedRows: number;
 		title: string;
-	}): { hints: string[]; lines: string[]; notices: string[]; title: string[] } {
+	}): SettingsRegion {
 		const { budget, content, contentWidth, innerWidth, notices } = args;
 		const reserve = `↓ ${content.lines.length + notices.length + 1}`;
 		const hintRows = this.renderHints(contentWidth, reserve);
 		const pin = { hints: true, notices: true, title: true };
+
 		const pinnedCount = () =>
 			args.pinnedRows +
 			(pin.title ? 1 : 0) +
 			(pin.notices ? notices.length : 0) +
 			(pin.hints ? hintRows.length : 0);
+
 		for (const key of ["hints", "notices"] as const) {
 			if (!areHintsPinned(pinnedCount(), budget)) {
 				pin[key] = false;
 			}
 		}
+
 		if (budget - pinnedCount() < 1) {
 			pin.title = false;
 		}
+
 		const lead = pin.title ? [] : [args.title];
+
 		const lines = [
 			...lead,
 			...content.lines,
 			...(pin.notices ? [] : notices),
 			...(pin.hints ? [] : hintRows),
 		];
+
 		const blocks = content.blocks.map((block) => ({
 			start: block.start + lead.length,
 			end: block.end + lead.length,
 		}));
+
 		const regionRows = Math.max(1, budget - pinnedCount());
+
 		const view = windowScrollRegion({
 			contentRows: lines.length,
 			focus: blocks[this.focusIndex],
@@ -324,6 +355,7 @@ export class AskSettingsList {
 			regionRows,
 			top: this.scroll.top,
 		});
+
 		const shownRows = Math.min(regionRows, lines.length);
 		this.scroll = {
 			blocks,
@@ -334,10 +366,12 @@ export class AskSettingsList {
 		};
 		const scrollCount = getScrollCount(view.above, view.below);
 		const hints = this.renderHints(contentWidth, scrollCount, reserve);
+
 		if (!pin.hints) {
 			// Unpinned hints carry the live count on their last row.
 			lines.splice(lines.length - hints.length, hints.length, ...hints);
 		}
+
 		const region = renderRegion({
 			content: lines,
 			contentWidth: innerWidth - 1,
@@ -346,6 +380,7 @@ export class AskSettingsList {
 			theme: this.theme,
 			thumb: getScrollThumb(lines.length, shownRows, view.above),
 		});
+
 		return {
 			hints: pin.hints ? hints : [],
 			lines: region,
@@ -371,6 +406,7 @@ export class AskSettingsList {
 	/** Pi clips overlays from the top, so the view keeps within the overlay's rows. */
 	private getRowBudget(): number {
 		const rows = this.tui.terminal.rows;
+
 		return Math.max(
 			1,
 			Math.min(Math.floor(rows * OVERLAY_HEIGHT_FRACTION), rows - 2)
@@ -396,6 +432,7 @@ export class AskSettingsList {
 		lines.push("");
 		this.appendFormKey(lines, width, "Minimize / restore", "minimize");
 		this.appendFormKey(lines, width, "Full height / half height", "maximize");
+
 		return { blocks, lines };
 	}
 
@@ -407,27 +444,36 @@ export class AskSettingsList {
 	): string[] {
 		const margin = width >= 2 ? " " : "";
 		const textWidth = Math.max(1, width - margin.length);
+
 		const rows = wrapTextWithAnsi(
 			renderSettingsFooterKeymaps(this.config),
 			textWidth
 		);
+
 		// A count wider than the row is left out; the scrollbar still shows the position.
 		const fits =
 			Math.max(visibleWidth(scrollCount), visibleWidth(reserve)) <= textWidth;
+
 		const shownCount = fits ? scrollCount : "";
+
 		const reserveWidth = fits
 			? Math.max(visibleWidth(scrollCount), visibleWidth(reserve))
 			: 0;
+
 		const last = rows.at(-1) ?? "";
+
 		if (reserveWidth > 0 && visibleWidth(last) + 1 + reserveWidth > textWidth) {
 			rows.push("");
 		}
+
 		return rows.map((row, index) => {
 			const count = index === rows.length - 1 ? shownCount : "";
+
 			const gap = Math.max(
 				0,
 				textWidth - visibleWidth(row) - visibleWidth(count)
 			);
+
 			return `${margin}${this.theme.fg("dim", `${row}${" ".repeat(gap)}${count}`)}`;
 		});
 	}
@@ -435,13 +481,16 @@ export class AskSettingsList {
 	private appendSettings(lines: string[], width: number): RowRange[] {
 		let previousSection: SettingSection | undefined;
 		const blocks: RowRange[] = [];
+
 		for (const [index, setting] of SETTINGS.entries()) {
 			// A section heading belongs to its first setting's block, so arrows reach it.
 			let headingStart: number | undefined;
+
 			if (setting.section !== previousSection) {
 				if (previousSection) {
 					lines.push("");
 				}
+
 				headingStart = lines.length;
 				this.appendWrapped(
 					lines,
@@ -450,20 +499,25 @@ export class AskSettingsList {
 				);
 				previousSection = setting.section;
 			}
+
 			const start = headingStart ?? lines.length;
 			lines.push(...this.renderSetting(setting, index, width));
 			const indent = fitIndent(ROW_INDENT, width);
+
 			for (const line of wrapTextWithAnsi(
 				this.theme.fg("muted", setting.description),
 				Math.max(1, width - indent.length)
 			)) {
 				lines.push(`${indent}${line}`);
 			}
+
 			blocks.push({ start, end: lines.length });
+
 			if (width < COMPACT_WIDTH && index < SETTINGS.length - 1) {
 				lines.push("");
 			}
 		}
+
 		return blocks;
 	}
 
@@ -486,6 +540,7 @@ export class AskSettingsList {
 			this.config.keymaps.global[action]
 				.map(formatKeybindingLabel)
 				.join(" / ") || "unbound";
+
 		this.appendWrapped(
 			lines,
 			this.theme.fg("muted", `${label}: ${keys}`),
@@ -496,6 +551,7 @@ export class AskSettingsList {
 	/** Load warnings and save errors stay pinned above the key hints. */
 	private renderNotices(width: number): string[] {
 		const lines: string[] = [];
+
 		if (this.notice) {
 			this.appendWrapped(
 				lines,
@@ -506,9 +562,11 @@ export class AskSettingsList {
 				width
 			);
 		}
+
 		if (this.error) {
 			this.appendWrapped(lines, this.theme.fg("error", this.error), width);
 		}
+
 		return lines;
 	}
 
@@ -520,6 +578,7 @@ export class AskSettingsList {
 	): void {
 		const margin = width >= 2 ? " " : "";
 		const textWidth = Math.max(1, width - margin.length);
+
 		for (const line of wrapTextWithAnsi(content, textWidth)) {
 			lines.push(`${margin}${options.center ? center(line, textWidth) : line}`);
 		}
@@ -531,18 +590,23 @@ export class AskSettingsList {
 		innerWidth: number
 	): string[] {
 		const selected = index === this.focusIndex;
+
 		const prefix = selected
 			? this.theme.fg("accent", UI_TEXT.cursor)
 			: ROW_INDENT;
+
 		const continuationPrefix = ROW_INDENT;
 		// Actions show their label like toggles: every label is shown in full.
 		const value = this.renderSettingValue(setting, selected);
 		const valueWidth = visibleWidth(value);
+
 		const labelWidth = Math.max(
 			1,
 			innerWidth - visibleWidth(prefix) - valueWidth - 2
 		);
+
 		const room = innerWidth - visibleWidth(prefix) - valueWidth - 2;
+
 		if (room < Math.ceil(innerWidth / 2)) {
 			return this.renderNarrowSetting(
 				setting.label,
@@ -551,15 +615,20 @@ export class AskSettingsList {
 				innerWidth
 			);
 		}
+
 		const labelLines = wrapTextWithAnsi(setting.label, labelWidth);
 		const firstLabelLine = labelLines[0] ?? "";
+
 		const gap = " ".repeat(
 			Math.max(1, labelWidth - visibleWidth(firstLabelLine) + 1)
 		);
+
 		const firstLine = `${prefix}${firstLabelLine}${gap}${value}`;
+
 		const continuationLines = labelLines
 			.slice(1)
 			.map((line) => `${continuationPrefix}${line}`);
+
 		return [firstLine, ...continuationLines];
 	}
 
@@ -574,10 +643,12 @@ export class AskSettingsList {
 		const prefix = width >= 6 ? pointer : "";
 		const textWidth = Math.max(1, width - visibleWidth(prefix));
 		const pad = " ".repeat(visibleWidth(prefix));
+
 		const rows = [
 			...wrapTextWithAnsi(label, textWidth),
 			...wrapTextWithAnsi(value, textWidth),
 		];
+
 		return rows.map((row, index) => `${index === 0 ? prefix : pad}${row}`);
 	}
 
@@ -588,14 +659,18 @@ export class AskSettingsList {
 				selected
 			);
 		}
-		return this.renderValue(this.getSettingValue(setting.key), selected);
+
+		return this.renderValue(
+			this.getSettingValue(setting.key) ? "on" : "off",
+			selected
+		);
 	}
 
-	private renderValue(value: boolean | string, selected: boolean): string {
-		const valueText = formatSettingValue(value);
+	private renderValue(valueText: string, selected: boolean): string {
 		const styledValue = selected
 			? this.theme.bg("selectedBg", this.theme.fg("accent", valueText))
 			: this.theme.fg("muted", valueText);
+
 		return `${this.theme.fg("dim", "[")}${styledValue}${this.theme.fg("dim", "]")}`;
 	}
 
@@ -610,19 +685,24 @@ export class AskSettingsList {
 		if (event.type !== "wheel" || !event.wheelDelta) {
 			return;
 		}
+
 		const { maxTop, top } = this.scroll;
 		const next = Math.max(0, Math.min(maxTop, top + event.wheelDelta));
+
 		if (next === top) {
 			return;
 		}
+
 		this.scroll = { ...this.scroll, followFocus: false, top: next };
 		this.tui.requestRender();
+
 		return { handled: true };
 	}
 
 	/** The form's arrow edge rule: scroll at the edges and through tall blocks first. */
 	private arrow(delta: 1 | -1): void {
 		const { blocks, maxTop, regionRows, top } = this.scroll;
+
 		const next = getArrowScrollTop({
 			direction: delta,
 			focus: blocks[this.focusIndex],
@@ -632,10 +712,13 @@ export class AskSettingsList {
 			regionRows,
 			top,
 		});
+
 		if (next === undefined) {
 			this.moveFocus(delta);
+
 			return;
 		}
+
 		this.resetConfirmUntil = 0;
 		this.scroll = { ...this.scroll, followFocus: false, top: next };
 		this.tui.requestRender();
@@ -651,13 +734,17 @@ export class AskSettingsList {
 
 	private activateSelectedSetting(): void {
 		const setting = SETTINGS[this.focusIndex];
+
 		if (!setting) {
 			return;
 		}
+
 		if (setting.type === "action") {
 			this.resetConfigWithConfirmation();
+
 			return;
 		}
+
 		this.resetConfirmUntil = 0;
 		this.saveSetting(setting.key, !this.getSettingValue(setting.key));
 		this.tui.requestRender();
@@ -667,8 +754,10 @@ export class AskSettingsList {
 		if (!this.isResetConfirmationActive()) {
 			this.resetConfirmUntil = Date.now() + RESET_CONFIRMATION_MS;
 			this.tui.requestRender();
+
 			return;
 		}
+
 		this.resetConfirmUntil = 0;
 		this.saveConfig(normalizeAskConfig(DEFAULT_ASK_CONFIG));
 	}
@@ -694,6 +783,7 @@ export class AskSettingsList {
 							[key]: enabled,
 						},
 					};
+
 		this.saveConfig(nextConfig);
 	}
 
@@ -707,9 +797,9 @@ export class AskSettingsList {
 				this.notice = undefined;
 				this.tui.requestRender();
 			})
-			.catch((error: unknown) => {
+			.catch((cause: unknown) => {
 				this.config = previousConfig;
-				this.error = error instanceof Error ? error.message : String(error);
+				this.error = cause instanceof Error ? cause.message : String(cause);
 				this.tui.requestRender();
 			});
 	}
@@ -725,9 +815,11 @@ export class AskSettingsList {
 	private line(content: string, innerWidth: number): string {
 		// Safety guard only: every caller wraps its content to the inner width.
 		const clipped = truncateToWidth(content, innerWidth, "");
+
 		if (!this.bordered) {
 			return padToWidth(clipped, innerWidth);
 		}
+
 		return `${this.theme.fg("border", "│")}${padToWidth(clipped, innerWidth)}${this.theme.fg("border", "│")}`;
 	}
 
@@ -735,22 +827,17 @@ export class AskSettingsList {
 		if (this.closed) {
 			return;
 		}
+
 		this.closed = true;
 		this.onClose();
 	}
-}
-
-function formatSettingValue(value: boolean | string): string {
-	if (typeof value === "string") {
-		return value;
-	}
-	return value ? "on" : "off";
 }
 
 function center(text: string, width: number): string {
 	const padding = Math.max(0, width - visibleWidth(text));
 	const left = Math.floor(padding / 2);
 	const right = padding - left;
+
 	return `${" ".repeat(left)}${text}${" ".repeat(right)}`;
 }
 

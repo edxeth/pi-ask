@@ -1,31 +1,57 @@
 import assert from "node:assert/strict";
 import test from "node:test";
-import { Container, type TuiMouseEvent, VStack } from "@earendil-works/pi-tui";
+import {
+	type Component,
+	Container,
+	type TuiMouseEvent,
+	VStack,
+} from "@earendil-works/pi-tui";
 import { DEFAULT_ASK_CONFIG } from "../src/config/defaults.ts";
 import { getAskConfigStore } from "../src/config/store.ts";
+import type { AskResult } from "../src/types.ts";
 import { runAskFlow } from "../src/ui/controller.ts";
+import { execResult } from "./pi-host-fakes.ts";
 
 const theme = {
 	fg: (_: string, value: string) => value,
 	bg: (_: string, value: string) => value,
 	bold: (value: string) => value,
 };
+
 const ALT_QUESTION = "\x1b?";
 const BUTTON = "[-]";
 
-interface FlowComponent {
+interface FlowComponent extends Component {
 	handleInput(data: string): void;
 	handleMouse(event: Partial<TuiMouseEvent>): { handled: true } | undefined;
-	render(width: number): string[];
 }
+
 interface Overlay {
 	handleInput(data: string): void;
 }
+
+interface FakeTui {
+	layoutRoot: VStack | undefined;
+	terminal: { columns: number; rows: number };
+	requestRender(): void;
+}
+
+/**
+ * The `ctx.ui.custom` factory as these tests call it: TUI and theme fakes, no
+ * keybindings. The first call returns the ask component, later ones an overlay.
+ */
+type FlowFactory = (
+	tui: FakeTui,
+	fakeTheme: typeof theme,
+	keybindings: Record<string, never>,
+	done: (result: AskResult) => void
+) => FlowComponent | Overlay;
 
 const options = Array.from({ length: 16 }, (_, index) => ({
 	value: String(index + 1),
 	label: `Option ${index + 1}`,
 }));
+
 const questions = [
 	{ id: "q1", prompt: "First?", options: options.slice(0, 2) },
 	{ id: "q2", prompt: "Second?", options },
@@ -41,39 +67,54 @@ async function openFlow(layout?: PiLayout) {
 	getAskConfigStore().setConfig(DEFAULT_ASK_CONFIG);
 	let component: FlowComponent | undefined;
 	const overlays: Overlay[] = [];
-	const flow = runAskFlow(
-		{
-			cwd: process.cwd(),
-			mode: "tui",
-			ui: {
-				notify() {
-					// Not used by these flows.
-				},
-				custom(factory: (...args: unknown[]) => unknown) {
-					return new Promise((resolve) => {
-						const tui = {
-							layoutRoot: layout?.layoutRoot,
-							terminal: { rows: 18, columns: 80 },
-							requestRender() {
-								// The test renders on demand.
-							},
-						};
-						const created = factory(tui, theme, {}, resolve);
-						if (component) {
-							overlays.push(created as Overlay);
-						} else {
-							component = created as FlowComponent;
-							layout?.editorSlot.addChild(component as never);
-						}
-					});
-				},
+
+	const ctx = {
+		cwd: process.cwd(),
+		mode: "tui" as const,
+		ui: {
+			notify() {
+				// Not used by these flows.
 			},
-		} as never,
+			custom(factory: FlowFactory) {
+				return new Promise<AskResult>((resolve) => {
+					const tui: FakeTui = {
+						layoutRoot: layout?.layoutRoot,
+						terminal: { rows: 18, columns: 80 },
+						requestRender() {
+							// The test renders on demand.
+						},
+					};
+
+					const created = factory(tui, theme, {}, resolve);
+
+					if (component) {
+						overlays.push(created);
+					} else {
+						assert.ok(
+							"handleMouse" in created,
+							"the first factory call returns the ask component"
+						);
+						component = created;
+						layout?.editorSlot.addChild(component);
+					}
+				});
+			},
+		},
+	};
+
+	const flow = runAskFlow(
+		// SAFETY: runAskFlow and the settings it opens read only cwd, mode, ui.custom and
+		// ui.notify (ui.setStatus is optional). The form reads only terminal, layoutRoot
+		// and requestRender of the TUI and fg, bg and bold of the theme, and schema-checks
+		// the keybindings and layoutRoot.
+		ctx as never,
 		{ title: "Demo", questions },
-		{ exec: async () => ({ stdout: "", stderr: "", code: 0, killed: false }) }
+		{ exec: async () => execResult({ code: 0, killed: false }) }
 	);
+
 	await new Promise((resolve) => setImmediate(resolve));
 	assert.ok(component);
+
 	return { component, flow, overlays };
 }
 
@@ -81,9 +122,10 @@ function click(component: FlowComponent, x: number, y: number) {
 	return component.handleMouse({ type: "click", button: "left", x, y });
 }
 
-function buttonCell(lines: string[]) {
+function buttonCell(lines: readonly string[]) {
 	const y = lines.findIndex((line) => line.includes(BUTTON));
 	assert.ok(y >= 0);
+
 	return { x: (lines[y] ?? "").indexOf(BUTTON) + 2, y };
 }
 
@@ -130,9 +172,11 @@ test("a press and release on the button minimize once", async () => {
 test("minimize key and Enter restore the same tab, focus, scroll and editor text", async () => {
 	const { component, flow } = await openFlow();
 	component.handleInput("\t");
+
 	for (let index = 0; index < 16; index++) {
 		component.handleInput("\x1b[B");
 	}
+
 	component.handleInput("a");
 	component.handleInput("b");
 	component.handleInput("c");
@@ -217,11 +261,13 @@ test("wheel over the minimized bar is left to pi", async () => {
 test("the minimized form renders exactly one row at the measured widths", async () => {
 	const { component, flow } = await openFlow();
 	component.handleInput("\u001b?");
+
 	for (const width of [46, 48, 69, 98, 109]) {
 		const lines = component.render(width);
 		assert.equal(lines.length, 1, `width ${width}`);
 		assert.ok(lines[0]?.includes("waiting"), `width ${width}`);
 	}
+
 	component.handleInput("\u0003");
 	await flow;
 });
@@ -232,10 +278,12 @@ test("the minimized form renders exactly one row at the measured widths", async 
 test("the minimized bar leaves no blank editor-slot rows in pi's fullscreen dock", async () => {
 	const editorSlot = new Container();
 	const dock = new VStack([{ component: editorSlot, shrink: 1, minSize: 3 }]);
+
 	const layoutRoot = new VStack([
 		{ component: new Container(), basis: 0, grow: 1, shrink: 1, minSize: 1 },
 		{ component: dock, basis: "auto", grow: 0, shrink: 1, minSize: 1 },
 	]);
+
 	const { component, flow } = await openFlow({ editorSlot, layoutRoot });
 	component.handleInput(ALT_QUESTION);
 	assert.equal(dock.render(80).length, 1);

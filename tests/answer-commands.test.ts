@@ -2,21 +2,39 @@ import assert from "node:assert/strict";
 import { dirname } from "node:path";
 import test from "node:test";
 import { fileURLToPath } from "node:url";
+import type { ExtensionAPI } from "@earendil-works/pi-coding-agent";
+import { Value } from "typebox/value";
 import { registerAnswerCommands } from "../src/answer-commands.ts";
+import {
+	type CustomFactory,
+	inputOnlyTui,
+	noKeybindings,
+	plainTheme,
+	RecordingEventBus,
+	SkillRequestSchema,
+	StartedFlowSchema,
+	execResult,
+} from "./pi-host-fakes.ts";
 
 function registerCommands() {
 	const commands = new Map<
 		string,
 		{ handler: (args: string, ctx: any) => Promise<void> }
 	>();
-	registerAnswerCommands({
+
+	const pi: Pick<ExtensionAPI, "registerCommand"> = {
 		registerCommand(
 			name: string,
 			command: { handler: (args: string, ctx: any) => Promise<void> }
 		) {
 			commands.set(name, command);
 		},
-	} as never);
+	};
+
+	// SAFETY: registerAnswerCommands calls only registerCommand on pi, and outside TUI mode
+	// the commands only notify through ctx.
+	registerAnswerCommands(pi as ExtensionAPI);
+
 	return commands;
 }
 
@@ -24,6 +42,7 @@ test("answer commands do not open custom UI outside TUI mode", async () => {
 	const commands = registerCommands();
 	const notifications: Array<{ message: string; type: string }> = [];
 	let customOpened = false;
+
 	const ctx = {
 		mode: "rpc",
 		ui: {
@@ -51,84 +70,76 @@ test("answer commands do not open custom UI outside TUI mode", async () => {
 test("/answer replay loads the skill in its user message", async () => {
 	const { DEFAULT_ASK_CONFIG } = await import("../src/config/defaults.ts");
 	const { getAskConfigStore } = await import("../src/config/store.ts");
+
 	const { createRemoteAskRuntime, PI_ASK_STARTED_EVENT, PI_ASK_SUBMIT_EVENT } =
 		await import("../src/remote-ask.ts");
+
 	const configStore = getAskConfigStore();
 	configStore.setConfig({
 		...DEFAULT_ASK_CONFIG,
 		notifications: { ...DEFAULT_ASK_CONFIG.notifications, enabled: false },
 	});
-	const handlers = new Map<string, Array<(data: unknown) => void>>();
-	const bus = {
-		on(channel: string, callback: (data: unknown) => void) {
-			const list = handlers.get(channel) ?? [];
-			list.push(callback);
-			handlers.set(channel, list);
-			return () => {
-				handlers.set(
-					channel,
-					list.filter((handler) => handler !== callback)
-				);
-			};
-		},
-		emit(channel: string, data: unknown) {
-			for (const handler of handlers.get(channel) ?? []) {
-				handler(data);
-			}
-		},
-	};
-	const remote = createRemoteAskRuntime(bus as never);
+	const bus = new RecordingEventBus();
+	const remote = createRemoteAskRuntime(bus);
+
 	const commands = new Map<
 		string,
 		{ handler: (args: string, ctx: any) => Promise<void> }
 	>();
+
 	let sent = "";
 	let idle = true;
 	const requests: string[][] = [];
-	registerAnswerCommands(
-		{
-			events: bus,
-			registerCommand(
-				name: string,
-				command: { handler: (args: string, ctx: any) => Promise<void> }
-			) {
-				commands.set(name, command);
-			},
-			getCommands() {
-				return [
-					{
-						name: "skill:tdd",
-						source: "skill",
-						sourceInfo: {
-							path: fileURLToPath(
-								new URL("./fixtures/skill/SKILL.md", import.meta.url)
-							),
-							source: "test",
-							scope: "user",
-							origin: "top-level",
-						},
+
+	const pi: Pick<
+		ExtensionAPI,
+		"events" | "exec" | "getCommands" | "registerCommand" | "sendUserMessage"
+	> = {
+		events: bus,
+		registerCommand(
+			name: string,
+			command: { handler: (args: string, ctx: any) => Promise<void> }
+		) {
+			commands.set(name, command);
+		},
+		getCommands() {
+			return [
+				{
+					name: "skill:tdd",
+					source: "skill",
+					sourceInfo: {
+						path: fileURLToPath(
+							new URL("./fixtures/skill/SKILL.md", import.meta.url)
+						),
+						source: "test",
+						scope: "user",
+						origin: "top-level",
 					},
-				];
-			},
-			sendUserMessage(text: string) {
-				sent = text;
-			},
-			exec: async () => ({ stdout: "", stderr: "", code: 0, killed: false }),
-		} as never,
-		remote
-	);
+				},
+			];
+		},
+		sendUserMessage(text: string) {
+			sent = text;
+		},
+		exec: async () => execResult({ code: 0, killed: false }),
+	};
+
+	// SAFETY: the commands use only these members of pi: they register, replay the stored
+	// form, deliver skills over events and send the answers as a user message.
+	registerAnswerCommands(pi as ExtensionAPI, remote);
 	bus.on(PI_ASK_STARTED_EVENT, (data) => {
-		const started = data as { flowId: string };
+		assert(Value.Check(StartedFlowSchema, data));
 		bus.emit(PI_ASK_SUBMIT_EVENT, {
 			version: 1,
 			requestId: "answer-1",
-			flowId: started.flowId,
+			flowId: data.flowId,
 			response: {
 				kind: "answer",
 				answers: { goal: { values: ["speed"], note: "Use /skill:tdd" } },
 			},
 		});
 	});
+
 	const params = {
 		questions: [
 			{
@@ -139,6 +150,7 @@ test("/answer replay loads the skill in its user message", async () => {
 			},
 		],
 	};
+
 	const ctx = {
 		cwd: process.cwd(),
 		mode: "tui",
@@ -165,37 +177,24 @@ test("/answer replay loads the skill in its user message", async () => {
 			setWorkingVisible() {
 				/* This test does not render a working row. */
 			},
-			custom(callback: (...args: any[]) => unknown) {
+			custom(factory: CustomFactory) {
 				return new Promise((resolve) => {
-					callback(
-						{
-							requestRender() {
-								/* This test does not render the screen. */
-							},
-						},
-						{
-							bg: (_color: string, text: string) => text,
-							fg: (_color: string, text: string) => text,
-						},
-						{},
-						resolve
-					);
+					factory(inputOnlyTui(), plainTheme(), noKeybindings(), resolve);
 				});
 			},
 		},
 	};
+
 	try {
 		await commands.get("answer:again")?.handler("", ctx);
 		assert.equal(
 			sent,
 			`Goal: Speed\nGoal note: Use /skill:tdd\n\n<skill name="tdd" location="${fileURLToPath(new URL("./fixtures/skill/SKILL.md", import.meta.url))}">\nReferences are relative to ${dirname(fileURLToPath(new URL("./fixtures/skill/SKILL.md", import.meta.url)))}.\n\n# Test first\nStart with a failing test.\n</skill>`
 		);
-		bus.on("pi-better-skills:request", (request: unknown) => {
-			const r = request as {
-				operation: string;
-				names?: string[];
-				reply: (value: unknown) => void;
-			};
+		bus.on("pi-better-skills:request", (request) => {
+			assert(Value.Check(SkillRequestSchema, request));
+			const r = request;
+
 			if (r.operation === "probe") {
 				r.reply({
 					version: 1,
@@ -204,6 +203,7 @@ test("/answer replay loads the skill in its user message", async () => {
 					versions: [1],
 				});
 			}
+
 			if (r.operation === "deliver") {
 				requests.push(r.names ?? []);
 				r.reply({
@@ -233,7 +233,8 @@ test("replay shortcut uses the command replay path including the missing notice"
 	const store = getAskConfigStore();
 	const notifications: Array<{ message: string; type: string }> = [];
 	const shortcuts = new Map<string, (ctx: any) => Promise<void>>();
-	const pi = {
+
+	const pi: Pick<ExtensionAPI, "registerShortcut"> = {
 		registerShortcut(
 			key: string,
 			options: { handler: (ctx: any) => Promise<void> }
@@ -241,6 +242,7 @@ test("replay shortcut uses the command replay path including the missing notice"
 			shortcuts.set(key, options.handler);
 		},
 	};
+
 	const ctx = {
 		mode: "tui",
 		sessionManager: { getBranch: () => [] },
@@ -250,9 +252,14 @@ test("replay shortcut uses the command replay path including the missing notice"
 			},
 		},
 	};
+
+	// SAFETY: registerReplayShortcut calls only registerShortcut on pi, and the replay finds no
+	// stored form, so it only notifies through ctx.
+	const shortcutHost = pi as ExtensionAPI;
+
 	try {
 		store.setConfig(DEFAULT_ASK_CONFIG);
-		await registerReplayShortcut(pi as never);
+		await registerReplayShortcut(shortcutHost);
 		assert.deepEqual([...shortcuts.keys()], ["ctrl+shift+r"]);
 		await shortcuts.get("ctrl+shift+r")?.(ctx);
 		assert.deepEqual(notifications, [
@@ -263,11 +270,11 @@ test("replay shortcut uses the command replay path including the missing notice"
 		]);
 		shortcuts.clear();
 		store.setConfig({ ...DEFAULT_ASK_CONFIG, shortcuts: { replay: "alt+f7" } });
-		await registerReplayShortcut(pi as never);
+		await registerReplayShortcut(shortcutHost);
 		assert.deepEqual([...shortcuts.keys()], ["alt+f7"]);
 		shortcuts.clear();
 		store.setConfig({ ...DEFAULT_ASK_CONFIG, shortcuts: { replay: null } });
-		await registerReplayShortcut(pi as never);
+		await registerReplayShortcut(shortcutHost);
 		assert.equal(shortcuts.size, 0);
 	} finally {
 		store.setConfig(DEFAULT_ASK_CONFIG);

@@ -14,6 +14,7 @@ function remapped(edit: (config: AskConfig) => void): AskConfig {
 	edit(config);
 	const result = normalizeConfiguredKeymaps(config.keymaps);
 	assert.ok(result.ok, result.ok ? "" : result.error);
+
 	return config;
 }
 
@@ -25,6 +26,7 @@ test("minimized: Esc is ignored when global.dismiss is remapped to esc", () => {
 		c.keymaps.editor.close = ["q"];
 		c.keymaps.noteEditor.close = ["q"];
 	});
+
 	assert.equal(getMinimizedInputCommand(config, "\x1b"), "ignore");
 	assert.equal(getMinimizedInputCommand(config, KITTY_ESC), "ignore");
 });
@@ -37,6 +39,7 @@ test("minimized: Enter restores when global.dismiss is remapped to enter", () =>
 		c.keymaps.editor.submit = ["ctrl+k"];
 		c.keymaps.noteEditor.save = ["ctrl+k"];
 	});
+
 	assert.equal(getMinimizedInputCommand(config, "\r"), "restore");
 	assert.equal(getMinimizedInputCommand(config, KITTY_ENTER), "restore");
 });
@@ -50,6 +53,7 @@ test("minimized: Esc is ignored when global.minimize is remapped to esc", () => 
 		c.keymaps.noteEditor.close = ["q"];
 		c.keymaps.settingsModal.close = ["q", "ctrl+c", "?"];
 	});
+
 	assert.equal(getMinimizedInputCommand(config, "\x1b"), "ignore");
 });
 
@@ -59,6 +63,7 @@ test("minimized: remapped minimize and dismiss keys other than Enter and Esc kee
 		c.keymaps.global.dismiss = ["ctrl+d"];
 		c.keymaps.global.minimize = ["ctrl+g"];
 	});
+
 	assert.equal(getMinimizedInputCommand(config, "\x04"), "dismiss");
 	assert.equal(getMinimizedInputCommand(config, "\x07"), "restore");
 	assert.equal(getMinimizedInputCommand(config, "\x03"), "ignore");

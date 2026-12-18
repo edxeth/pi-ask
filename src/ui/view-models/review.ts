@@ -7,7 +7,7 @@ import {
 } from "../../state/result.ts";
 import type { AskState } from "../../types.ts";
 
-export interface ReviewSelectionModel {
+interface ReviewSelectionModel {
 	label: string;
 	note?: string;
 }
@@ -29,6 +29,7 @@ export interface ReviewScreenModel {
 
 export function buildReviewScreenModel(state: AskState): ReviewScreenModel {
 	const showAllNotes = state.activeSubmitActionIndex === 1;
+
 	return {
 		actions: SUBMIT_CHOICES.map((label, index) => ({
 			label,

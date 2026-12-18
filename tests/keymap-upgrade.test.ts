@@ -31,6 +31,7 @@ function keymapsBeforeNewActions(): PartialKeymaps {
 	keymaps.global.minimize = undefined;
 	keymaps.main.previewLeft = undefined;
 	keymaps.main.previewRight = undefined;
+
 	return keymaps;
 }
 
@@ -58,11 +59,13 @@ test("schema v5 keymaps keep a user's < binding and leave previewLeft unbound wi
 	assert.equal(result.config.behaviour.showFooterHints, false);
 	assert.match(result.notice ?? "", PREVIEW_LEFT_NOTICE);
 	assert.doesNotMatch(result.notice ?? "", DEFAULT_KEYMAPS_FALLBACK);
+
 	const state = createInitialState({
 		questions: [
 			{ id: "q", prompt: "Pick", options: [{ value: "a", label: "A" }] },
 		],
 	});
+
 	assert.equal(
 		getInputCommand(state, result.config, "<").kind,
 		"openOptionNote"
@@ -129,6 +132,7 @@ test("an upgraded config keeps its keymaps through normalize, save and reload, a
 	keymaps.global.dismiss = ["ctrl+c", "alt+/"];
 	const content = `${JSON.stringify(v5File(keymaps), null, 2)}\n`;
 	await writeFile(path, content);
+
 	try {
 		const store = new AskConfigStore(path);
 		const loaded = await store.ensureLoaded();
@@ -172,11 +176,14 @@ test("the pan hint shows only the bound key when previewLeft stays unbound", () 
 test("legacy flat keymaps keep optionNote on < and confirm on ctrl+k, leaving previewLeft unbound", async () => {
 	const dir = await mkdtemp(join(tmpdir(), "pi-ask-flat-upgrade-"));
 	const path = join(dir, "pi-ask.json");
+
 	const content = JSON.stringify({
 		schemaVersion: 3,
 		keymaps: { optionNote: "<", confirm: "ctrl+k" },
 	});
+
 	await writeFile(path, content);
+
 	try {
 		const { config, notice } = await new AskConfigStore(path).ensureLoaded();
 		assert.equal(await readFile(path, "utf-8"), content);
@@ -200,6 +207,7 @@ test("legacy flat dismiss on alt+? keeps its key and binds minimize only to alt+
 		schemaVersion: 3,
 		keymaps: { dismiss: "alt+?", confirm: "ctrl+k" },
 	});
+
 	assert.deepEqual(result.config.keymaps.global.dismiss, ["alt+?"]);
 	assert.deepEqual(result.config.keymaps.main.confirm, ["ctrl+k"]);
 	assert.deepEqual(result.config.keymaps.global.minimize, ["alt+/"]);
@@ -213,6 +221,7 @@ test("schema v1 flat questionNote on > keeps its key and leaves previewRight unb
 		schemaVersion: 1,
 		keymaps: { questionNote: ">" },
 	});
+
 	assert.deepEqual(result.config.keymaps.main.questionNote, [">"]);
 	assert.deepEqual(result.config.keymaps.main.previewRight, []);
 	assert.deepEqual(result.config.keymaps.main.previewLeft, ["<"]);
@@ -225,6 +234,7 @@ test("legacy flat cancel on ? keeps its key and leaves global.settings unbound",
 		schemaVersion: 3,
 		keymaps: { cancel: "?", confirm: "ctrl+k" },
 	});
+
 	assert.deepEqual(result.config.keymaps.main.cancel, ["?"]);
 	assert.deepEqual(result.config.keymaps.editor.close, ["?"]);
 	assert.deepEqual(result.config.keymaps.main.confirm, ["ctrl+k"]);

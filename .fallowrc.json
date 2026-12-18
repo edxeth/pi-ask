@@ -1,0 +1,11 @@
+{
+	"$schema": "./node_modules/fallow/schema.json",
+	"supportEntry": [
+		"scripts/behavior/run.mjs",
+		"scripts/behavior/bridge.ts",
+		"scripts/behavior/upstream-rpc.ts"
+	],
+	"ignorePatterns": ["tools/oxlint/anti-slop/**"],
+	"ignoreDependencies": ["@oxlint/plugins"],
+	"usedClassMembers": ["invalidate", "subscribe"]
+}

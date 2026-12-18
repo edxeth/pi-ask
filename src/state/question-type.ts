@@ -2,7 +2,7 @@ import type { AskQuestionType, AskState, AskStateAnswer } from "../types.ts";
 import { isAnswerEmpty } from "./answers.ts";
 import { getAnswer, getCurrentQuestion, isSubmitTab } from "./selectors.ts";
 
-export interface QuestionTypeChangeResult {
+interface QuestionTypeChangeResult {
 	needsConfirmation: boolean;
 	notice?: string;
 	state: AskState;
@@ -17,18 +17,22 @@ export function cycleCurrentQuestionType(
 	}
 
 	const question = getCurrentQuestion(state);
+
 	if (!question) {
 		return { needsConfirmation: false, state };
 	}
 
 	const nextType = getNextQuestionType(question);
+
 	if (nextType === question.type) {
 		return { needsConfirmation: false, state };
 	}
 
 	const answer = getAnswer(state, question.id);
+
 	const requiresConfirmation =
 		nextType === "single" && countCommittedAnswers(answer) > 1;
+
 	if (requiresConfirmation && !options.confirmed) {
 		return {
 			needsConfirmation: true,
@@ -52,9 +56,11 @@ function getNextQuestionType(question: {
 	type: AskQuestionType;
 }): AskQuestionType {
 	const requestedType = question.requestedType ?? question.type;
+
 	if (requestedType === "preview") {
 		return question.type === "preview" ? "multi" : "preview";
 	}
+
 	switch (question.type) {
 		case "single":
 			return "multi";
@@ -71,6 +77,7 @@ function countCommittedAnswers(answer: AskStateAnswer | undefined): number {
 	if (!answer) {
 		return 0;
 	}
+
 	return (
 		answer.selected.length +
 		(answer.customSelected && answer.customText?.trim() ? 1 : 0)
@@ -87,7 +94,9 @@ function setQuestionType(
 		if (question.id !== questionId) {
 			return question;
 		}
+
 		const requestedType = question.requestedType ?? question.type;
+
 		return {
 			...question,
 			type,
@@ -97,6 +106,7 @@ function setQuestionType(
 	});
 
 	const currentAnswer = state.answers[questionId];
+
 	if (!(options.clearSelectedOptions && currentAnswer)) {
 		return { ...state, questions };
 	}
@@ -106,7 +116,9 @@ function setQuestionType(
 		customSelected: currentAnswer.customText?.trim() ? true : undefined,
 		selected: [],
 	};
+
 	const answers = { ...state.answers };
+
 	if (isAnswerEmpty(nextAnswer)) {
 		delete answers[questionId];
 	} else {

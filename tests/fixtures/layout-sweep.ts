@@ -1,11 +1,12 @@
 import assert from "node:assert/strict";
-import { visibleWidth } from "@earendil-works/pi-tui";
+import { type Editor, type TUI, visibleWidth } from "@earendil-works/pi-tui";
 import { DEFAULT_ASK_CONFIG } from "../../src/config/defaults.ts";
 import { createInitialState } from "../../src/state/create.ts";
 import { getFormRowBudget } from "../../src/state/form-layout.ts";
 import { enterInputMode, moveOption } from "../../src/state/transitions.ts";
 import type { AskState } from "../../src/types.ts";
 import { type AskViewport, renderAskScreen } from "../../src/ui/render.ts";
+import type { Theme } from "../../src/ui/render-types.ts";
 import { SkillReferenceEditor } from "../../src/ui/skill-reference-editor.ts";
 
 /*
@@ -18,23 +19,30 @@ import { SkillReferenceEditor } from "../../src/ui/skill-reference-editor.ts";
  * and is never split across rows.
  */
 
+// SAFETY: the form reads only fg, bg and bold of its theme.
 const theme = {
 	fg: (_: string, value: string) => value,
 	bg: (_: string, value: string) => value,
 	bold: (value: string) => value,
-} as never;
-const emptyEditor = { getText: () => "", render: () => [] } as never;
+} as Theme;
+
+// SAFETY: renderAskScreen reads only getText and render of the editor.
+const emptyEditor: Editor = { getText: () => "", render: () => [] } as never;
+
+const identity = (text: string): string => text;
 const ESC = "\u001b";
 
 let nextToken = 0x4e_00;
+
 /** `count` fresh tokens, each a distinct CJK grapheme. */
 function tokens(count: number): string[] {
 	return Array.from({ length: count }, () => String.fromCodePoint(nextToken++));
 }
+
 const ascii = (count: number, word: string) =>
 	Array.from({ length: count }, (_, index) => `${word}${index}`).join(" ");
 
-export interface Fixture {
+interface Fixture {
 	editor?: SkillReferenceEditor;
 	footerNotice?: string;
 	name: string;
@@ -48,6 +56,7 @@ export function fixtures(): Fixture[] {
 	const labels = tokens(3);
 	const descriptions = tokens(3);
 	const notice = tokens(3);
+
 	const longTitle: Fixture = {
 		name: "long title, wide prompt and options, notice",
 		state: createInitialState({
@@ -75,11 +84,15 @@ export function fixtures(): Fixture[] {
 		// The title is header text, cut to one row by design, so its tokens need not all show.
 		tokens: [...prompt, ...labels, ...descriptions, ...notice],
 	};
+
 	const previewTokens = tokens(6);
+
 	const ansiPreview = previewTokens
 		.map((token, index) => `${ESC}[3${(index % 6) + 1}m${token}x${ESC}[0m`)
 		.join(" ");
+
 	const previewLabel = tokens(2);
+
 	const preview: Fixture = {
 		name: "ANSI preview text",
 		state: createInitialState({
@@ -101,27 +114,43 @@ export function fixtures(): Fixture[] {
 		}),
 		tokens: [...previewTokens, previewLabel[0] ?? ""],
 	};
+
 	const typed = tokens(6);
+
+	const tui = {
+		requestRender() {
+			/* no paint loop */
+		},
+		terminal: { rows: 10_000 },
+	};
+
 	const editor = new SkillReferenceEditor(
+		// SAFETY: pi-tui's Editor reads only `terminal.rows` and calls
+		// `requestRender` on its TUI, and the fake provides both.
+		tui as TUI,
 		{
-			requestRender() {
-				/* no paint loop */
+			borderColor: identity,
+			selectList: {
+				description: identity,
+				noMatch: identity,
+				scrollInfo: identity,
+				selectedPrefix: identity,
+				selectedText: identity,
 			},
-			terminal: { rows: 10_000 },
-		} as never,
-		{
-			borderColor: (value: string) => value,
-			selectList: {},
-		} as never
+		}
 	);
+
 	editor.focused = true;
 	editor.setText(`${ascii(3, "typed")} ${typed.join(" ")} ${ascii(3, "x")}`);
+
 	let typing = createInitialState({
 		questions: [
 			{ id: "q", prompt: "Pick", options: [{ value: "a", label: "A" }] },
 		],
 	});
+
 	typing = enterInputMode(moveOption(typing, 1), "q");
+
 	const answer: Fixture = {
 		editor,
 		footerNotice: "Draft",
@@ -129,6 +158,7 @@ export function fixtures(): Fixture[] {
 		state: typing,
 		tokens: typed,
 	};
+
 	return [longTitle, preview, answer];
 }
 
@@ -169,19 +199,22 @@ export function sweep(fixture: Fixture) {
 /** Every scroll offset of one terminal size. */
 function sweepOneSize(fixture: Fixture, width: number, rows: number) {
 	const viewport = viewportFor(rows);
+
 	const args = {
 		config: DEFAULT_ASK_CONFIG,
-		editor: (fixture.editor as never) ?? emptyEditor,
+		editor: fixture.editor ?? emptyEditor,
 		footerNotice: fixture.footerNotice,
 		state: fixture.state,
 		theme,
 		viewport,
 		width,
 	};
+
 	const seen = new Set<string>();
 	const at = `${fixture.name}: width ${width}, rows ${rows}`;
 	checkFrame(renderAskScreen(args), `${at}, first render`, width, rows);
 	collectTokens(renderAskScreen(args), fixture.tokens, seen);
+
 	for (let top = 0; top <= viewport.maxTop; top++) {
 		viewport.scrollTop = top;
 		viewport.followFocus = false;
@@ -189,6 +222,7 @@ function sweepOneSize(fixture: Fixture, width: number, rows: number) {
 		checkFrame(frame, `${at}, top ${top}`, width, rows);
 		collectTokens(frame, fixture.tokens, seen);
 	}
+
 	const missing = fixture.tokens.filter((token) => !seen.has(token));
 	assert.deepEqual(missing, [], at);
 }
@@ -198,6 +232,7 @@ function checkFrame(frame: string[], at: string, width: number, rows: number) {
 		frame.length <= getFormRowBudget(rows),
 		`${at}: ${frame.length} rows`
 	);
+
 	for (const line of frame) {
 		assert.ok(visibleWidth(line) <= width, `${at}: ${JSON.stringify(line)}`);
 	}
@@ -205,6 +240,7 @@ function checkFrame(frame: string[], at: string, width: number, rows: number) {
 
 function collectTokens(frame: string[], tokens: string[], seen: Set<string>) {
 	const text = frame.join("\n");
+
 	for (const token of tokens) {
 		if (text.includes(token)) {
 			seen.add(token);

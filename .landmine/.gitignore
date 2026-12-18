@@ -1,0 +1,3 @@
+# landmine: raw GitHub/registry responses and this machine's install registry; index.json and cards/ can be committed
+cache/
+installed.json

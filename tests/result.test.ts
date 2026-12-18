@@ -92,6 +92,7 @@ test("submitted results surface every question when all are unanswered", () => {
 		],
 		answers: {},
 	};
+
 	assert.equal(
 		summarizeResult(result),
 		"Scope: (no answer)\nTests: (no answer)"
@@ -652,6 +653,7 @@ test("elaboration preserves recommendation metadata", () => {
 			},
 		],
 	});
+
 	state = enterOptionNoteMode(state, "framework", "react");
 	state = saveNote(state, "Explain this preference");
 	state = { ...state, mode: "elaborate" };

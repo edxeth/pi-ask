@@ -7,33 +7,41 @@ import {
 	enterQuestionNoteMode,
 	submitCustomAnswer,
 } from "../src/state/transitions.ts";
+import type { Editor } from "@earendil-works/pi-tui";
+import type { Theme } from "../src/ui/render-types.ts";
 import { buildQuestionScreenModel } from "../src/ui/view-models/question.ts";
 
 function buildContext(state: ReturnType<typeof createInitialState>) {
+	// SAFETY: buildQuestionScreenModel reads neither the editor nor the theme.
+	const editor: Editor = {
+		getText() {
+			return "";
+		},
+		render() {
+			return [];
+		},
+	} as never;
+
+	// SAFETY: buildQuestionScreenModel reads neither the editor nor the theme.
+	const theme = {
+		fg(_color: string, text: string) {
+			return text;
+		},
+		bg(_color: string, text: string) {
+			return text;
+		},
+		bold(text: string) {
+			return text;
+		},
+	} as Theme;
+
 	return {
-		editor: {
-			getText() {
-				return "";
-			},
-			render() {
-				return [];
-			},
-		} as never,
+		editor,
 		lines: [],
 		options: getRenderableOptions(state.questions[0]),
 		question: state.questions[0],
 		state,
-		theme: {
-			fg(_color: string, text: string) {
-				return text;
-			},
-			bg(_color: string, text: string) {
-				return text;
-			},
-			bold(text: string) {
-				return text;
-			},
-		} as never,
+		theme,
 		width: 80,
 	};
 }
@@ -48,6 +56,7 @@ test("question view model marks active custom option as inline editor", () => {
 			},
 		],
 	});
+
 	state = applyNumberShortcut(state, 2);
 
 	const model = buildQuestionScreenModel(buildContext(state));
@@ -67,6 +76,7 @@ test("question view model marks multi custom answer as checked", () => {
 			},
 		],
 	});
+
 	state = applyNumberShortcut(state, 2);
 	state = submitCustomAnswer(state, "Other answer");
 
@@ -89,6 +99,7 @@ test("question view model exposes saved question notes", () => {
 		}),
 		"q1"
 	);
+
 	state = {
 		...state,
 		view: { kind: "navigate" },
@@ -122,5 +133,6 @@ test("preview view model selects stacked vs custom layouts", () => {
 			view: { kind: "input", questionId: "q1" },
 		})
 	);
+
 	assert.equal(custom.previewLayout, "custom");
 });

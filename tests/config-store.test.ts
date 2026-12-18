@@ -15,6 +15,7 @@ import {
 
 const DEFAULT_KEYMAPS_NOTICE_PATTERN =
 	/Using default ask keymaps for this session/;
+
 const SAVE_FAILURE_PATTERN =
 	/Unable to save ask config .* managed outside pi-ask/;
 
@@ -35,6 +36,7 @@ async function makeTempPath(name: string): Promise<string> {
 	const root = await import("node:fs/promises").then(({ mkdtemp }) =>
 		mkdtemp(join(tmpdir(), name))
 	);
+
 	return join(root, "pi-ask.json");
 }
 
@@ -42,7 +44,9 @@ test("default config discovery prioritizes fork file before upstream locations",
 	const root = await import("node:fs/promises").then(({ mkdtemp }) =>
 		mkdtemp(join(tmpdir(), "pi-ask-discovery-"))
 	);
+
 	const previousAgentDir = process.env.PI_CODING_AGENT_DIR;
+
 	try {
 		process.env.PI_CODING_AGENT_DIR = root;
 		assert.equal(getAskConfigPath(), join(root, "pi-ask.json"));
@@ -57,6 +61,7 @@ test("default config discovery prioritizes fork file before upstream locations",
 		} else {
 			process.env.PI_CODING_AGENT_DIR = previousAgentDir;
 		}
+
 		await rm(root, { force: true, recursive: true });
 	}
 });
@@ -65,6 +70,7 @@ test("resetAskConfigStore reloads the global store from disk", async () => {
 	const root = await import("node:fs/promises").then(({ mkdtemp }) =>
 		mkdtemp(join(tmpdir(), "pi-ask-config-reset-"))
 	);
+
 	const path = join(root, "extensions", "pi-ask.json");
 	await mkdir(dirname(path), { recursive: true });
 	await writeFile(
@@ -115,6 +121,7 @@ test("config store uses defaults when initial config creation fails", async () =
 			);
 		}
 	}
+
 	const path = await makeTempPath("pi-ask-config-initial-save-failure-");
 	const store = new FailingInitialSaveStore(path);
 
@@ -190,6 +197,7 @@ test("config store leaves broken json unchanged and loads defaults", async () =>
 test("config store loads migrated config without rewriting", async () => {
 	const path = await makeTempPath("pi-ask-config-current-");
 	await mkdir(dirname(path), { recursive: true });
+
 	const content = JSON.stringify({
 		schemaVersion: 1,
 		behaviour: {
@@ -200,6 +208,7 @@ test("config store loads migrated config without rewriting", async () => {
 		},
 		keymaps: DEFAULT_ASK_CONFIG.keymaps,
 	});
+
 	await writeFile(path, content);
 	const store = new AskConfigStore(path);
 
@@ -221,6 +230,7 @@ test("config store reads legacy root config without copying it", async () => {
 	const root = await import("node:fs/promises").then(({ mkdtemp }) =>
 		mkdtemp(join(tmpdir(), "pi-ask-config-legacy-"))
 	);
+
 	const path = join(root, "extensions", "pi-ask.json");
 	const legacyPath = join(root, "eko24ive-pi-ask.json");
 	await writeFile(
@@ -256,6 +266,7 @@ test("config store leaves legacy root config when extensions config exists", asy
 	const root = await import("node:fs/promises").then(({ mkdtemp }) =>
 		mkdtemp(join(tmpdir(), "pi-ask-config-conflict-"))
 	);
+
 	const path = join(root, "extensions", "pi-ask.json");
 	const legacyPath = join(root, "eko24ive-pi-ask.json");
 	await mkdir(dirname(path), { recursive: true });
@@ -302,9 +313,11 @@ test("upstream extensions config loads as fallback and save leaves it byte-ident
 	const root = await import("node:fs/promises").then(({ mkdtemp }) =>
 		mkdtemp(join(tmpdir(), "pi-ask-fork-legacy-"))
 	);
+
 	const path = join(root, "pi-ask.json");
 	const legacyPath = join(root, "extensions", "eko24ive-pi-ask.json");
 	const previousAgentDir = process.env.PI_CODING_AGENT_DIR;
+
 	const legacyBytes = JSON.stringify({
 		...expectedConfigFile(),
 		behaviour: {
@@ -312,6 +325,7 @@ test("upstream extensions config loads as fallback and save leaves it byte-ident
 			autoSubmitWhenAnsweredWithoutNotes: true,
 		},
 	});
+
 	try {
 		process.env.PI_CODING_AGENT_DIR = root;
 		await mkdir(dirname(legacyPath), { recursive: true });
@@ -343,6 +357,7 @@ test("upstream extensions config loads as fallback and save leaves it byte-ident
 		} else {
 			process.env.PI_CODING_AGENT_DIR = previousAgentDir;
 		}
+
 		await rm(root, { force: true, recursive: true });
 	}
 });
@@ -351,9 +366,11 @@ test("current config in the agent directory wins over upstream extensions config
 	const root = await import("node:fs/promises").then(({ mkdtemp }) =>
 		mkdtemp(join(tmpdir(), "pi-ask-fork-current-"))
 	);
+
 	const path = join(root, "pi-ask.json");
 	const legacyPath = join(root, "extensions", "eko24ive-pi-ask.json");
 	const previousAgentDir = process.env.PI_CODING_AGENT_DIR;
+
 	try {
 		process.env.PI_CODING_AGENT_DIR = root;
 		await mkdir(dirname(legacyPath), { recursive: true });
@@ -380,6 +397,7 @@ test("current config in the agent directory wins over upstream extensions config
 		} else {
 			process.env.PI_CODING_AGENT_DIR = previousAgentDir;
 		}
+
 		await rm(root, { force: true, recursive: true });
 	}
 });
@@ -428,10 +446,12 @@ test("config store falls back only keymaps when configured keymaps are invalid",
 
 test("config store persists a disabled replay shortcut and leaves an existing file untouched on load", async () => {
 	const path = await makeTempPath("pi-ask-shortcut-");
+
 	const content = JSON.stringify({
 		...expectedConfigFile(),
 		shortcuts: { replay: null },
 	});
+
 	await writeFile(path, content);
 	const store = new AskConfigStore(path);
 	assert.equal((await store.getConfig()).shortcuts.replay, null);
@@ -451,10 +471,12 @@ test("earlier extensions/pi-ask.json loads as fallback; save writes the agent-di
 	const root = await import("node:fs/promises").then(({ mkdtemp }) =>
 		mkdtemp(join(tmpdir(), "pi-ask-agent-dir-"))
 	);
+
 	const path = join(root, "pi-ask.json");
 	const earlierPath = join(root, "extensions", "pi-ask.json");
 	const upstreamPath = join(root, "extensions", "eko24ive-pi-ask.json");
 	const previousAgentDir = process.env.PI_CODING_AGENT_DIR;
+
 	const withAutoSubmit = (value: boolean) =>
 		JSON.stringify({
 			...expectedConfigFile(),
@@ -463,7 +485,9 @@ test("earlier extensions/pi-ask.json loads as fallback; save writes the agent-di
 				autoSubmitWhenAnsweredWithoutNotes: value,
 			},
 		});
+
 	const earlierBytes = withAutoSubmit(true);
+
 	try {
 		process.env.PI_CODING_AGENT_DIR = root;
 		await mkdir(dirname(earlierPath), { recursive: true });
@@ -486,6 +510,7 @@ test("earlier extensions/pi-ask.json loads as fallback; save writes the agent-di
 		} else {
 			process.env.PI_CODING_AGENT_DIR = previousAgentDir;
 		}
+
 		await rm(root, { force: true, recursive: true });
 	}
 });

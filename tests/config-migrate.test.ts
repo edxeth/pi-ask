@@ -27,6 +27,7 @@ test("existing v5 keymaps receive only the new paging and preview defaults", () 
 				!["pageUp", "pageDown", "previewUp", "previewDown"].includes(action)
 		)
 	);
+
 	const result = migrateAskConfig({
 		...currentConfigFile,
 		keymaps: {
@@ -34,9 +35,11 @@ test("existing v5 keymaps receive only the new paging and preview defaults", () 
 			main: { ...main, confirm: ["ctrl+k"] },
 		},
 	});
+
 	assert.equal(result.migrated, false);
 	assert.equal(result.notice, undefined);
 	assert.deepEqual(result.config.keymaps.main.confirm, ["ctrl+k"]);
+
 	for (const action of [
 		"pageUp",
 		"pageDown",
@@ -59,6 +62,7 @@ test("config migration maps previous-version config files into current shape", (
 		questionNote: "shift+x",
 		toggle: "ctrl+t",
 	};
+
 	const cases = [
 		{
 			name: "v1",
@@ -114,6 +118,7 @@ test("config migration adds v5 defaults to v4 configs", () => {
 			([key]) => key !== "changeQuestionType"
 		)
 	);
+
 	const result = migrateAskConfig({
 		schemaVersion: 4,
 		answer: DEFAULT_ASK_CONFIG.answer,
@@ -207,6 +212,7 @@ test("invalid replay shortcut leaves other settings intact and warns", () => {
 		shortcuts: { replay: "not+a+key" },
 		behaviour: { showFooterHints: false },
 	});
+
 	assert.equal(result.config.shortcuts.replay, "ctrl+shift+r");
 	assert.equal(result.config.behaviour.showFooterHints, false);
 	assert.match(result.notice ?? "", INVALID_REPLAY_SHORTCUT_PATTERN);

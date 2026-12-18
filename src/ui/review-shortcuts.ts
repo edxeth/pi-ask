@@ -3,7 +3,7 @@ import { SUBMIT_CHOICES } from "../constants/text.ts";
 const REVIEW_SHORTCUT_DIGIT_MIN = 1;
 const REVIEW_SHORTCUT_DIGIT_MAX = 3;
 
-export interface ReviewShortcutResolution {
+interface ReviewShortcutResolution {
 	actionIndex?: number;
 	confirmed: boolean;
 	pendingActionIndex?: number;
@@ -18,6 +18,7 @@ export function resolveReviewShortcutDoublePress(
 	}
 
 	const actionIndex = digit - 1;
+
 	if (pendingActionIndex === actionIndex) {
 		return { actionIndex, confirmed: true };
 	}
@@ -35,6 +36,7 @@ export function getReviewShortcutHint(pendingActionIndex?: number): string {
 	}
 
 	const actionLabel = SUBMIT_CHOICES[pendingActionIndex];
+
 	if (!actionLabel) {
 		return "Press 1, 2, or 3 twice to confirm a review action.";
 	}
