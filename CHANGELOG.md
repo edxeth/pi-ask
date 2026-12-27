@@ -15,6 +15,7 @@
 ### Bug Fixes
 
 * After a question-type change, Esc or Ctrl+C on a form with answers shows the unsaved-answers warning before it discards the ask. Before, the type-change notice counted as that warning, so the first press threw the answers away.
+* In pi fullscreen mode, the keys that jump to the previous or next message (`ctrl+shift+up` and `ctrl+shift+down` by default) stop at the explanation above an `ask_user` form. Before, they skipped it and went to the message before it.
 
 # 1.2.0 (2026-10-31)
 

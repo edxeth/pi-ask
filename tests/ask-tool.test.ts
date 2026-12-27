@@ -76,9 +76,10 @@ const BLANK_CONTEXT_ISSUE = {
 		"Context is required: write the explanation that the chat shows above the form",
 };
 
-// Strips SGR escape codes, so rendered rows compare as plain text.
+// Strips SGR escape codes and the OSC 133 markers around messages, so rendered rows compare as
+// plain text.
 // oxlint-disable-next-line no-control-regex -- ANSI escapes start with ESC.
-const ANSI_RE = /\x1b\[[0-9;]*m/g;
+const ANSI_RE = /\x1b\[[0-9;]*m|\x1b\]133;[ABC]\x07/g;
 const BG_TAG_RE = /<tool\w+Bg>/g;
 
 const noop = () => {
@@ -1014,6 +1015,25 @@ test("ask_user draws its own rows: the context as a message above the tool heade
 		),
 		[" The ADR names deepseek-v4.1-flash.", "", " ▸ Ask 2 questions"]
 	);
+});
+
+// pi's fullscreen previous/next message keys stop only at rows that start with OSC 133;A, and pi
+// marks no assistant message that holds a tool call. One-row contexts must be found too.
+test("the message jump keys stop at the first row of the context", () => {
+	initTheme("dark");
+	const { tool } = registerMockTool();
+
+	for (const context of ["One row.", "First row.\n\nLast row."]) {
+		const lines = tool
+			.renderCall({ context, questions: twoQuestions }, plainTheme, pending)
+			.render(60);
+
+		const stops = lines.flatMap((line, row) =>
+			line.startsWith("\x1b]133;A\x07") ? [row] : []
+		);
+
+		assert.deepEqual(stops, [0], context);
+	}
 });
 
 // DESIGN.md Transcript rows, Header: `▸ Ask`, the bold title, `· N questions`; no labels; `▸ Ask`
