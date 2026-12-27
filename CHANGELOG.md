@@ -1,5 +1,11 @@
 # Changelog
 
+# Unreleased
+
+### Bug Fixes
+
+* In pi fullscreen mode, the keys that jump to the previous or next message (`ctrl+shift+up` and `ctrl+shift+down` by default) stop at the explanation above an `ask_user` form. Before, they skipped it and went to the message before it.
+
 # 1.3.0 (2026-12-19)
 
 This release is the work of @edxeth (#20). Thank you, edxeth! Across 34 commits you made the ask form fit every terminal, from a phone to a full-screen pane, taught pi to tell Herdr when it is waiting for you, and gave the transcript rows the same look as pi's own tools. You also moved the project to a stricter lint toolchain, added 25 new test files, and built a live terminal test kit that checks the form at real sizes. The care shows in every corner, down to wide characters at tiny widths and terminals that send the same bytes for two keys.

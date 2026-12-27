@@ -362,6 +362,37 @@ class AskBoxPart implements Component {
 	}
 }
 
+// The zone markers pi puts around its own user and assistant messages.
+const OSC133_ZONE_START = "\x1b]133;A\x07";
+const OSC133_ZONE_END = "\x1b]133;B\x07\x1b]133;C\x07";
+
+/**
+ * The call's `context` as a message, with a blank row below it. pi's fullscreen keys for the
+ * previous and next message stop at rows that start with the zone start marker. pi leaves the
+ * markers off an assistant message with a tool call, so without these the keys skip the context.
+ */
+class AskContextMessage extends Container {
+	constructor(context: string, pad: number) {
+		super();
+		this.addChild(new Markdown(context, pad, 0, getMarkdownTheme()));
+		this.addChild(new Spacer(1));
+	}
+
+	override render(width: number): string[] {
+		// pi may share a container's rows between frames, so they are copied, not changed.
+		const rows = super.render(width);
+		const last = rows.length - 1;
+
+		return rows.map((row, index) => {
+			if (index === 0) {
+				return OSC133_ZONE_START + row;
+			}
+
+			return index === last ? OSC133_ZONE_END + row : row;
+		});
+	}
+}
+
 /**
  * ask_user draws its own rows (`renderShell: "self"`): the call's `context` renders as a
  * message, then the box with the header row. The box ends below the header until a result
@@ -395,8 +426,7 @@ export function renderAskToolCall(
 	}
 
 	const rows = new Container();
-	rows.addChild(new Markdown(context, pad, 0, getMarkdownTheme()));
-	rows.addChild(new Spacer(1));
+	rows.addChild(new AskContextMessage(context, pad));
 	rows.addChild(header);
 
 	return rows;
