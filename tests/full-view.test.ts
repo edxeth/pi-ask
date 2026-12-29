@@ -22,7 +22,7 @@ import type {
 	AskState,
 } from "../src/types.ts";
 import { type AskViewport, renderAskScreen } from "../src/ui/render.ts";
-import { execResult } from "./pi-host-fakes.ts";
+import { execResult, useHalfHeight } from "./pi-host-fakes.ts";
 
 const RULE_ROW = /^─+$/;
 const COUNT_BELOW = /↓ \d+$/;
@@ -330,6 +330,8 @@ test("↑ from option 1 scrolls back to a scrolling prompt's first line at 46x33
 			},
 			{ terminal: { rows, columns: 46, kittyProtocolActive: false } }
 		);
+
+		useHalfHeight(component, 46);
 
 		// Move to option 1's view: ↓ scrolls until option 1 shows.
 		for (

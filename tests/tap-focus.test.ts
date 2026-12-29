@@ -7,7 +7,7 @@ import type { TuiMouseEvent } from "@earendil-works/pi-tui";
 import { Type } from "typebox";
 import { Value } from "typebox/value";
 import type { AskParams, AskResult } from "../src/types.ts";
-import { execResult } from "./pi-host-fakes.ts";
+import { execResult, useHalfHeight } from "./pi-host-fakes.ts";
 
 // DESIGN.md "Tap to focus" (preview scroll round 2): in fullscreen mode a
 // left press and release on an option focuses it as the arrows do, a tab
@@ -501,6 +501,7 @@ function readTopology(): AskParams {
 
 test("side by side at 109x24: a tap on the option column focuses the option drawn there after the preview scrolled", async () => {
 	const flow = await openFlow(readTopology(), 109, 24);
+	useHalfHeight(flow.component, 109);
 
 	for (let press = 0; press < 3; press++) {
 		flow.component.handleInput(DOWN);
@@ -526,6 +527,7 @@ test("side by side at 109x24: a tap on the option column focuses the option draw
 
 test("stacked at 46x29: a tap on the sticky label row keeps focus and the view", async () => {
 	const flow = await openFlow(readTopology(), 46, 29);
+	useHalfHeight(flow.component, 46);
 	const label = "▶ 1. Primary plus two replicas";
 	let frame = flow.component.render(46);
 

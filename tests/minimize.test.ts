@@ -1,5 +1,6 @@
 import assert from "node:assert/strict";
 import test from "node:test";
+import { VERSION } from "@earendil-works/pi-coding-agent";
 import {
 	type Component,
 	Container,
@@ -30,7 +31,12 @@ interface Overlay {
 	handleInput(data: string): void;
 }
 
+interface MainEditor {
+	onExtensionShortcut?: (data: string) => boolean;
+}
+
 interface FakeTui {
+	getFocusedComponent(): MainEditor;
 	layoutRoot: VStack | undefined;
 	terminal: { columns: number; rows: number };
 	requestRender(): void;
@@ -63,7 +69,7 @@ interface PiLayout {
 	layoutRoot: VStack;
 }
 
-async function openFlow(layout?: PiLayout) {
+async function openFlow(layout?: PiLayout, mainEditor: MainEditor = {}) {
 	getAskConfigStore().setConfig(DEFAULT_ASK_CONFIG);
 	let component: FlowComponent | undefined;
 	const overlays: Overlay[] = [];
@@ -78,6 +84,7 @@ async function openFlow(layout?: PiLayout) {
 			custom(factory: FlowFactory) {
 				return new Promise<AskResult>((resolve) => {
 					const tui: FakeTui = {
+						getFocusedComponent: () => mainEditor,
 						layoutRoot: layout?.layoutRoot,
 						terminal: { rows: 18, columns: 80 },
 						requestRender() {
@@ -299,18 +306,9 @@ test("the minimized bar leaves no blank editor-slot rows in pi's fullscreen dock
 
 const ALT_M = "\x1bm";
 
-// Requirement: Alt+M and a click on [^] give the form every available row and
-// show [v]; again returns it to half height; minimize and restore keep full height.
-test("full height: key and [^] toggle every available row, and restore keeps it", async () => {
+test("asks start maximized and remember the last key or header toggle across forms", async () => {
 	const { component, flow } = await openFlow();
 	component.handleInput("\t");
-	const half = component.render(80);
-	assert.equal(half.length, 10);
-	// [-] leads the header row and the toggle sits alone at its right end.
-	assert.ok(
-		half.some((line) => line.startsWith("[-] Demo") && line.endsWith(" [^]"))
-	);
-	component.handleInput(ALT_M);
 	const full = component.render(80);
 	assert.equal(full.length, 17);
 	assert.ok(
@@ -319,19 +317,70 @@ test("full height: key and [^] toggle every available row, and restore keeps it"
 	component.handleInput(ALT_QUESTION);
 	assert.equal(component.render(80).length, 1);
 	component.handleInput("\r");
-	assert.equal(component.render(80).length, 17);
+	assert.deepEqual(component.render(80), full);
 	component.handleInput(ALT_M);
 	assert.equal(component.render(80).length, 10);
-	const y = half.findIndex((line) => line.includes("[^]"));
-	const x = (half[y] ?? "").indexOf("[^]") + 1;
-	assert.deepEqual(click(component, x, y), { handled: true });
-	assert.equal(component.render(80).length, 17);
 	component.handleInput("\u0003");
 	await flow;
-	// Every new ask opens at half height.
+
 	const next = await openFlow();
 	next.component.handleInput("\t");
-	assert.equal(next.component.render(80).length, 10);
+	const half = next.component.render(80);
+	assert.equal(half.length, 10);
+
+	const y = half.findIndex(
+		(line) => line.startsWith("[-] Demo") && line.endsWith(" [^]")
+	);
+
+	assert.notEqual(y, -1);
+	const x = (half[y] ?? "").indexOf("[^]") + 1;
+	assert.deepEqual(click(next.component, x, y), { handled: true });
+	assert.equal(next.component.render(80).length, 17);
 	next.component.handleInput("\u0003");
 	await next.flow;
+
+	const last = await openFlow();
+	last.component.handleInput("\t");
+	assert.equal(last.component.render(80).length, 17);
+	last.component.handleInput("\u0003");
+	await last.flow;
+});
+
+test("extension shortcuts work in the form, editor and bar without taking ask keys or draft text", async () => {
+	const shortcuts: string[] = [];
+
+	const editor: MainEditor = {};
+	const { component, flow } = await openFlow(undefined, editor);
+
+	// Startup recovery can open a form before pi installs the shortcut handler.
+	editor.onExtensionShortcut = (data) => {
+		shortcuts.push(data);
+
+		return true;
+	};
+
+	component.handleInput("\x1b[114;6u"); // Ctrl+Shift+R belongs to the main editor.
+	const shortcut = "\x1bk";
+	component.handleInput(shortcut);
+	component.handleInput("n");
+	component.handleInput("a");
+	component.handleInput(shortcut);
+	component.handleInput("b");
+	assert.ok(component.render(80).join("\n").includes("ab"));
+	component.handleInput(ALT_QUESTION);
+	assert.equal(component.render(80).length, 1);
+	component.handleInput(shortcut);
+	component.handleInput("\r");
+	assert.ok(component.render(80).join("\n").includes("ab"));
+
+	// The floor cannot restore an ask after a second inline dialog.
+	if (VERSION === "0.99.0") {
+		assert.deepEqual(shortcuts, []);
+	} else {
+		assert.deepEqual(shortcuts, [shortcut, shortcut, shortcut]);
+	}
+
+	component.handleInput("\u0003");
+	component.handleInput("\u0003");
+	await flow;
 });

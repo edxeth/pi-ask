@@ -20,6 +20,20 @@ import {
 	type RemoteAskSubmitResultEvent,
 } from "../src/remote-ask.ts";
 
+/** Use a half-height viewport for checks that need a short scroll region. */
+export function useHalfHeight(
+	component: {
+		render(width: number): readonly string[];
+		handleInput(data: string): void;
+	},
+	width: number
+) {
+	if (component.render(width).some((line) => line.endsWith("[v]"))) {
+		component.handleInput("\x1bm");
+		component.render(width);
+	}
+}
+
 /** The component factory that pi's ui.custom receives. */
 export type CustomFactory = Parameters<ExtensionUIContext["custom"]>[0];
 

@@ -9,7 +9,7 @@ import { DEFAULT_ASK_CONFIG } from "../src/config/defaults.ts";
 import { getAskConfigStore } from "../src/config/store.ts";
 import type { AskParams, AskResult } from "../src/types.ts";
 import { runAskFlow } from "../src/ui/controller.ts";
-import { execResult } from "./pi-host-fakes.ts";
+import { execResult, useHalfHeight } from "./pi-host-fakes.ts";
 
 const theme = {
 	fg: (_: string, value: string) => value,
@@ -126,8 +126,6 @@ test("full height leaves one transcript row beside pi's status and footer", asyn
 		{ above: [status], below: [footer] }
 	);
 
-	component.render(80);
-	component.handleInput(ALT_M);
 	assert.equal(component.render(80).length, 28 - 1 - 2 - 1);
 	component.handleInput("\u0003");
 	await flow;
@@ -151,6 +149,7 @@ test("full height keeps the top line of the view when the pinned rows change", a
 		{ columns: 50, rows: 28 }
 	);
 
+	useHalfHeight(component, 50);
 	component.render(50);
 	component.handleMouse({ type: "wheel", wheelDelta: 20, x: 4, y: 5 });
 	const half = component.render(50);
@@ -174,6 +173,7 @@ test("half height comes back to the same view after a full-height form that fits
 		{ columns: 80, rows: 28 }
 	);
 
+	useHalfHeight(component, 80);
 	component.render(80);
 	component.handleMouse({ type: "wheel", wheelDelta: 8, x: 4, y: 5 });
 	const before = component.render(80);
@@ -198,6 +198,7 @@ test("half height comes back to the list's end after a clamped full-height view"
 		{ columns: 80, rows: 28 }
 	);
 
+	useHalfHeight(component, 80);
 	component.render(80);
 	component.handleMouse({ type: "wheel", wheelDelta: 100, x: 4, y: 5 });
 	const before = component.render(80);
@@ -229,6 +230,7 @@ test("a height toggle after a tab change opens the new tab at its top", async ()
 		{ columns: 80, rows: 28 }
 	);
 
+	useHalfHeight(component, 80);
 	component.render(80);
 	component.handleMouse({ type: "wheel", wheelDelta: 8, x: 4, y: 5 });
 	component.render(80);
