@@ -15,7 +15,7 @@ import { FULLSCREEN_TRANSCRIPT_ACTIONS } from "../src/ui/controller.ts";
 import type { AskParams, AskQuestionInput } from "../src/types.ts";
 import { getInputCommand } from "../src/ui/input.ts";
 import { type AskViewport, renderAskScreen } from "../src/ui/render.ts";
-import { execResult } from "./pi-host-fakes.ts";
+import { execResult, useHalfHeight } from "./pi-host-fakes.ts";
 
 const COUNT_ABOVE_IN_REGION = /↑ \d+ [│┃]$/;
 const SETTINGS_COUNT_IN_REGION = /settings\s*↑ \d+ [│┃]$/;
@@ -422,6 +422,7 @@ test("review page key scrolls to the last answers; a key brings Submit back", as
 	}));
 
 	const { component, flow } = await openFlow({ title: "Demo", questions }, {});
+	useHalfHeight(component, 80);
 
 	for (let index = 0; index < questions.length; index++) {
 		component.handleInput("\t");
@@ -516,6 +517,7 @@ test("preview keys scroll the form's region by half its height without changing 
 
 	await new Promise((resolve) => setImmediate(resolve));
 	assert.ok(component);
+	useHalfHeight(component, 80);
 
 	const lineNumbers = (frame: string[]) =>
 		frame.flatMap((line) => {
@@ -663,6 +665,7 @@ test("ask render takes at most half of the rows left by pi's footer, status, and
 
 	await new Promise((resolve) => setImmediate(resolve));
 	assert.ok(component);
+	useHalfHeight(component, 160);
 	const dock = () => hostRows.reduce((sum, count) => sum + count, 0);
 
 	for (const [rows, width] of [
@@ -724,6 +727,7 @@ test("in fullscreen, Shift+Down scrolls the form while PageUp/PageDown stay with
 		{ matches: () => false, getKeys: () => [] }
 	);
 
+	useHalfHeight(component, 80);
 	assert.ok(component.render(80).join("\n").includes("1. Option 1"));
 	component.handleInput("\x1b[1;2B");
 	const scrolled = component.render(80).join("\n");

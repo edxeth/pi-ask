@@ -73,7 +73,8 @@ type MinimizedInputCommand = "restore" | "dismiss" | "ignore";
 /**
  * Keys while the form is minimized. Enter always restores and Esc always does
  * nothing, before any configured binding on those keys; the minimize key
- * restores, the dismiss key dismisses, and other keys do nothing.
+ * restores and the dismiss key dismisses. The controller checks unused keys
+ * for extension shortcuts.
  */
 export function getMinimizedInputCommand(
 	config: AskConfig,

@@ -2,12 +2,14 @@ import {
 	type ExtensionAPI,
 	type ExtensionContext,
 	getSelectListTheme,
+	VERSION,
 } from "@earendil-works/pi-coding-agent";
 import {
 	type Component,
 	Container,
 	type Editor,
 	matchesKey,
+	parseKey,
 	type TuiMouseEvent,
 } from "@earendil-works/pi-tui";
 import { Type } from "typebox";
@@ -102,6 +104,37 @@ const KeybindingMatcherSchema = Type.Object({
 	matches: Type.Function([Type.String(), Type.String()], Type.Boolean()),
 });
 
+// A reload replaces this module, but only exiting pi should reset the height.
+const HEIGHT_KEY = Symbol.for("pi-ask.maximized");
+
+// SAFETY: Only pi-ask writes this symbol, and it stores a boolean.
+const runtime = globalThis as { [HEIGHT_KEY]?: boolean };
+
+// Before pi 1.4 a second inline dialog displaced the ask permanently (pi#11166).
+const SINGLE_DIALOG_PI = /^(?:0\.|1\.[0-3]\.)/u;
+
+const FocusHostSchema = Type.Object({
+	getFocusedComponent: Type.Function([], Type.Unknown()),
+});
+
+const ShortcutEditorSchema = Type.Object({
+	onExtensionShortcut: Type.Function([Type.String()], Type.Boolean()),
+});
+
+// Capture the editor before pi replaces it with our component. Never send
+// input to the editor itself: it would edit the hidden prompt.
+function extensionShortcutHandler(tui: Tui) {
+	const editor =
+		!SINGLE_DIALOG_PI.test(VERSION) && Value.Check(FocusHostSchema, tui)
+			? tui.getFocusedComponent()
+			: undefined;
+
+	// During startup recovery pi may install its handler after the form opens.
+	return (data: string) =>
+		Value.Check(ShortcutEditorSchema, editor) &&
+		editor.onExtensionShortcut(data);
+}
+
 interface AskFlowOptions {
 	allowFreeform?: boolean;
 	exec: ExtensionAPI["exec"];
@@ -134,6 +167,7 @@ interface AskFlowController {
 	dismissNotice?: string;
 	done: Done;
 	editor: Editor;
+	extensionShortcut: (data: string) => boolean;
 	finished: boolean;
 	flowOptions: AskFlowOptions;
 	/** Pi's keybindings; absent when the host's keybindings cannot match keys. */
@@ -246,6 +280,7 @@ function createAskFlowController(
 			params.cwd,
 			params.flowOptions.getCommands?.() ?? []
 		),
+		extensionShortcut: extensionShortcutHandler(tui),
 		settingsOpen: false,
 		finished: false,
 		minimized: false,
@@ -343,6 +378,7 @@ function createAskViewport(rows: number): AskViewport {
 		// A new ask opens at the top, so a scrolling prompt is read first.
 		followFocus: false,
 		formRows: 0,
+		maximized: runtime[HEIGHT_KEY] ?? true,
 		maxTop: 0,
 		optionStarts: [],
 		regionRows: 0,
@@ -630,6 +666,7 @@ function isWithin(x: number, range: { end: number; start: number }): boolean {
 function toggleMaximized(controller: AskFlowController) {
 	const { viewport } = controller;
 	viewport.maximized = !viewport.maximized;
+	runtime[HEIGHT_KEY] = viewport.maximized;
 	viewport.anchorBodyTop = viewport.anchorBodyTop ?? viewport.bodyTop;
 	refresh(controller);
 }
@@ -717,8 +754,30 @@ function getWheelTarget(
 	return;
 }
 
+// Only offer shortcut chords and function keys, never draft text or pastes.
+const EXTENSION_KEY = /^(?:shift\+)?(?:ctrl\+|alt\+|super\+|f\d+$)/u;
+
+function tryExtensionShortcut(controller: AskFlowController, data: string) {
+	const { extensionShortcut, config } = controller;
+
+	if (!EXTENSION_KEY.test(parseKey(data) ?? "")) {
+		return false;
+	}
+
+	// Replay belongs to the main editor. Don't nest another ask.
+	const { replay } = config.shortcuts;
+
+	return !(replay && matchesKey(data, replay)) && extensionShortcut(data);
+}
+
 function handleMinimizedInput(controller: AskFlowController, data: string) {
 	const command = getMinimizedInputCommand(controller.config, data);
+
+	if (command === "ignore") {
+		tryExtensionShortcut(controller, data);
+
+		return;
+	}
 
 	if (command === "restore") {
 		toggleMinimized(controller);
@@ -773,6 +832,16 @@ function handleControllerInput(controller: AskFlowController, data: string) {
 
 	controller.editor.disableSubmit = !isNativeEditorSubmitEnabled(controller);
 	const command = resolveInputCommand(controller, data);
+
+	if (
+		(command.kind === "ignore" ||
+			(command.kind === "delegateToEditor" &&
+				!isPasteImageKey(controller, data) &&
+				!matchesKey(data, "enter"))) &&
+		tryExtensionShortcut(controller, data)
+	) {
+		return;
+	}
 
 	if (command.kind !== "maximize" && command.kind !== "minimize") {
 		// Any other key may move the view: the next height toggle anchors on the new view.

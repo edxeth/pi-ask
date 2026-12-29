@@ -10,7 +10,7 @@ import { DEFAULT_ASK_CONFIG } from "../src/config/defaults.ts";
 import { createInitialState } from "../src/state/create.ts";
 import type { AskParams, AskResult } from "../src/types.ts";
 import { type AskViewport, renderAskScreen } from "../src/ui/render.ts";
-import { execResult } from "./pi-host-fakes.ts";
+import { execResult, useHalfHeight } from "./pi-host-fakes.ts";
 
 // DESIGN.md "Option column beside a preview" and "Sticky label above a
 // stacked preview" (preview scroll round 1): beside the options the list
@@ -266,6 +266,11 @@ test("side by side at 109x24: a page key scrolls the preview and keeps focus bes
 });
 
 test("stacked at 46x29: the focused label sticks on the region's top row while the preview scrolls, and is shown once", async () => {
+	// Start at the top of a fresh half-height ask, not at the toggle's scroll anchor.
+	const previous = await openTopology(46, 29);
+	useHalfHeight(previous.component, 46);
+	await previous.close();
+
 	const { close, component } = await openTopology(46, 29);
 	const frames = walkDown(component, 46, 1);
 	let stuck = 0;
